@@ -21,6 +21,7 @@ import { ViewRoute } from '../../types/skillquest';
 import { LevelEmblem } from '../gamification/LevelEmblem';
 import { SafeImage } from '../ui/SafeImage';
 import { SkillQuestLogo } from '../ui/SkillQuestLogo';
+import { PiSignInButton } from '../../pi/PiAuth';
 
 export function LandingTopBar() {
   const { currentView, navigate } = useSkillQuest();
@@ -65,6 +66,7 @@ export function LandingTopBar() {
         </nav>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          <PiSignInButton />
           <button
             type="button"
             onClick={() => navigate('dashboard')}

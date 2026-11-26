@@ -10,6 +10,7 @@ import { AmbientBackdrop } from './components/ui/AmbientBackdrop';
 import { ToastBanner } from './components/ui/ToastBanner';
 import { AuthProvider } from './context/AuthContext';
 import { SkillQuestProvider, useSkillQuest } from './context/SkillQuestContext';
+import { PiAuthProvider } from './pi/PiAuth';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { AssessmentPage } from './pages/AssessmentPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -91,7 +92,9 @@ export default function App() {
   return (
     <AuthProvider>
       <SkillQuestProvider>
-        <SkillQuestShell />
+        <PiAuthProvider>
+          <SkillQuestShell />
+        </PiAuthProvider>
       </SkillQuestProvider>
     </AuthProvider>
   );
