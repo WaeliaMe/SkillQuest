@@ -1,0 +1,8 @@
+{
+  "name": "SkillQuest",
+  "description": "An AI-powered gamified career learning platform for Pi Browser to build real-world skills, complete practical quests, and prove your value.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

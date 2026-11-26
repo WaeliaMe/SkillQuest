@@ -1,0 +1,557 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Gift,
+  Lock,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  BadgeArtworkSvg,
+  RARITY_THEMES,
+} from '../components/gamification/AchievementBadge';
+import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
+import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
+import {
+  AssetIcon,
+  AssetIconName,
+  KitStatChip,
+  PlatformStage,
+} from '../components/ui/AssetKitPrimitives';
+import { EmptyState } from '../components/ui/EmptyState';
+import { useSkillQuest } from '../context/SkillQuestContext';
+import {
+  ACHIEVEMENTS,
+  getAchievementProgress,
+  SPECIAL_REWARD_MILESTONES,
+} from '../data/catalog';
+import { Achievement, AchievementCategory, BadgeRarity } from '../types/skillquest';
+
+const CATEGORY_TABS: {
+  id: 'All' | AchievementCategory;
+  label: string;
+  asset: AssetIconName;
+}[] = [
+  { id: 'All', label: 'All', asset: 'sq-emblem-3d' },
+  { id: 'Learning', label: 'Learning', asset: 'learn-books' },
+  { id: 'Quests', label: 'Quests', asset: 'target' },
+  { id: 'Projects', label: 'Projects', asset: 'project-layers' },
+  { id: 'Skills', label: 'Skills', asset: 'growth-chart' },
+  { id: 'Streak', label: 'Streak', asset: 'streak-flame' },
+  { id: 'Career', label: 'Career', asset: 'briefcase' },
+];
+
+const RARITIES: BadgeRarity[] = ['Legendary', 'Epic', 'Rare', 'Common'];
+
+const ROUTE_ACTION_LABELS: Record<string, string> = {
+  assessment: 'Open Skill Assessment',
+  quests: 'Browse Quests',
+  explore: 'Explore Learning Paths',
+  'my-learning': 'View My Learning',
+  portfolio: 'Open Portfolio',
+  'skill-map': 'Open My Skill Map',
+  dashboard: 'Go to Dashboard',
+  profile: 'View Profile',
+};
+
+export function AchievementsPage() {
+  const { profile, claimSpecialReward, navigate } = useSkillQuest();
+  const [statusFilter, setStatusFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
+  const [rarityFilter, setRarityFilter] = useState<BadgeRarity | 'All'>('All');
+  const [categoryFilter, setCategoryFilter] = useState<'All' | AchievementCategory>('All');
+  const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
+
+  const unlockedCount = profile.unlockedAchievementIds.length;
+  const totalCount = ACHIEVEMENTS.length;
+  const lockedCount = totalCount - unlockedCount;
+  const overallPercent = Math.round((unlockedCount / Math.max(1, totalCount)) * 100);
+
+  const rarityCounts = useMemo(() => {
+    const counts: Record<BadgeRarity, number> = {
+      Legendary: 0,
+      Epic: 0,
+      Rare: 0,
+      Common: 0,
+    };
+    ACHIEVEMENTS.forEach((a) => {
+      counts[a.rarity] += 1;
+    });
+    return counts;
+  }, []);
+
+  const filteredAchievements = useMemo(() => {
+    return ACHIEVEMENTS.filter((ach) => {
+      const isUnlocked = profile.unlockedAchievementIds.includes(ach.id);
+      if (statusFilter === 'unlocked' && !isUnlocked) return false;
+      if (statusFilter === 'locked' && isUnlocked) return false;
+      if (rarityFilter !== 'All' && ach.rarity !== rarityFilter) return false;
+      if (categoryFilter !== 'All' && ach.category !== categoryFilter) return false;
+      return true;
+    }).sort((a, b) => {
+      const aUnlocked = profile.unlockedAchievementIds.includes(a.id) ? 1 : 0;
+      const bUnlocked = profile.unlockedAchievementIds.includes(b.id) ? 1 : 0;
+      return bUnlocked - aUnlocked;
+    });
+  }, [categoryFilter, profile.unlockedAchievementIds, rarityFilter, statusFilter]);
+
+  const claimedMilestones = profile.claimedRewardMilestones ?? [];
+  const claimableMilestone = SPECIAL_REWARD_MILESTONES.find(
+    (m) => unlockedCount >= m.threshold && !claimedMilestones.includes(m.threshold)
+  );
+  const nextMilestone =
+    claimableMilestone ??
+    SPECIAL_REWARD_MILESTONES.find((m) => unlockedCount < m.threshold) ??
+    SPECIAL_REWARD_MILESTONES[SPECIAL_REWARD_MILESTONES.length - 1];
+
+  const remainingToReward = Math.max(0, nextMilestone.threshold - unlockedCount);
+  const rewardProgressPct = Math.min(
+    100,
+    Math.round((unlockedCount / Math.max(1, nextMilestone.threshold)) * 100)
+  );
+  const allRewardsClaimed =
+    !claimableMilestone &&
+    unlockedCount >= nextMilestone.threshold &&
+    claimedMilestones.includes(nextMilestone.threshold);
+
+  const selectedProgress = selectedAchievement
+    ? getAchievementProgress(selectedAchievement, profile)
+    : null;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
+      {/* Top Header + Achievement Progress Summary Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <div className="lg:col-span-6 flex items-center gap-4">
+          <GamificationIconContainer size="lg" tone="gold">
+            <AssetIcon name="trophy-laurel" size="lg" glow="gold" />
+          </GamificationIconContainer>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
+                Achievements
+              </h1>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full border border-[#8B5CF6]/35 bg-[#151C34] text-[#DDD6FE]">
+                {profile.displayName.split(' ')[0]} · Demo Profile
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1">
+              Collect badges, prove your progress, and unlock exclusive rewards.
+            </p>
+          </div>
+        </div>
+
+        {/* Achievement Progress Card with 3D Trophy Pedestal */}
+        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+          <PlatformStage asset="trophy-laurel" size="sm" glow="gold" float={false} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline justify-between gap-2 mb-1.5">
+              <div>
+                <h2 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
+                  Achievement Progress
+                </h2>
+                <p className="font-mono-num text-xs text-[#D1D5DB] mt-0.5">
+                  {unlockedCount} / {totalCount} Unlocked
+                </p>
+              </div>
+              <span className="font-mono-num text-base sm:text-lg font-extrabold text-[#B6F36A]">
+                {overallPercent}%
+              </span>
+            </div>
+            <XpProgressTrack variant="compact" percent={overallPercent} />
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split: Left Filters + Next Reward | Right Category Strip + Badge Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT RAIL */}
+        <aside className="lg:col-span-3 space-y-5">
+          {/* Status & Rarity Filter Panel */}
+          <div className="sq-kit-card rounded-2xl p-4 space-y-4">
+            <div className="space-y-1.5" role="group" aria-label="Filter by badge unlock status">
+              {(
+                [
+                  { id: 'all', label: 'All Badges', count: totalCount, icon: Sparkles },
+                  { id: 'unlocked', label: 'Unlocked', count: unlockedCount, icon: CheckCircle2 },
+                  { id: 'locked', label: 'Locked', count: lockedCount, icon: Lock },
+                ] as const
+              ).map((row) => {
+                const Icon = row.icon;
+                const active = statusFilter === row.id;
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => setStatusFilter(row.id)}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-xl flex items-center justify-between text-xs font-semibold transition-all ${
+                      active
+                        ? 'sq-btn-primary text-white'
+                        : 'text-[#D1D5DB] hover:bg-white/5'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{row.label}</span>
+                    </span>
+                    <span
+                      className={`font-mono-num text-xs px-2 py-0.5 rounded-md ${
+                        active ? 'bg-black/25 text-white' : 'bg-white/5 text-[#9CA3AF]'
+                      }`}
+                    >
+                      {row.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-3 border-t border-white/10">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] px-2 mb-2">
+                By Rarity
+              </p>
+              <div className="space-y-1" role="group" aria-label="Filter by rarity">
+                {RARITIES.map((rarity) => {
+                  const theme = RARITY_THEMES[rarity];
+                  const active = rarityFilter === rarity;
+                  return (
+                    <button
+                      key={rarity}
+                      type="button"
+                      onClick={() => setRarityFilter(active ? 'All' : rarity)}
+                      className={`w-full min-h-[38px] px-3 py-1.5 rounded-xl flex items-center justify-between text-xs font-medium transition-colors ${
+                        active
+                          ? 'bg-[#8B5CF6]/20 border border-[#8B5CF6]/50 text-[#F3F4F6]'
+                          : 'text-[#D1D5DB] hover:bg-white/5 border border-transparent'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <span
+                          className="w-3 h-3 rounded-[3px] rotate-45 shrink-0"
+                          style={{
+                            backgroundColor: theme.gemColor,
+                            boxShadow: `0 0 8px ${theme.glow}`,
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span>{rarity}</span>
+                      </span>
+                      <span className="font-mono-num text-xs text-[#9CA3AF]">
+                        {rarityCounts[rarity]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Next Reward Panel with Crown on 3D Pedestal */}
+          <div className="sq-kit-card rounded-2xl p-5 text-center relative overflow-hidden">
+            <div
+              className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-36 h-36 rounded-full bg-[#8B5CF6]/30 blur-2xl"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 flex flex-col items-center space-y-3">
+              <PlatformStage asset="crown" size="sm" glow="gold" />
+              <div>
+                <h2 className="font-display text-base font-bold text-[#F3F4F6]">
+                  Next Reward
+                </h2>
+                <p className="text-xs font-semibold text-[#DDD6FE] mt-0.5">
+                  {nextMilestone.title} (+{nextMilestone.xpReward} XP)
+                </p>
+                <p className="text-xs text-[#9CA3AF] mt-1 leading-relaxed">
+                  {claimableMilestone
+                    ? 'Milestone reached! Claim your special XP reward now.'
+                    : allRewardsClaimed
+                    ? 'All badge milestone rewards claimed!'
+                    : `Unlock ${remainingToReward} more badge${
+                        remainingToReward === 1 ? '' : 's'
+                      } to claim a Special Reward!`}
+                </p>
+              </div>
+
+              <div className="w-full">
+                <XpProgressTrack
+                  variant="compact"
+                  percent={rewardProgressPct}
+                  currentValueLabel="Milestone"
+                  targetValueLabel={`${Math.min(unlockedCount, nextMilestone.threshold)} / ${
+                    nextMilestone.threshold
+                  }`}
+                />
+              </div>
+
+              {claimableMilestone && (
+                <button
+                  type="button"
+                  onClick={() => claimSpecialReward(claimableMilestone.threshold)}
+                  className="sq-btn-primary w-full min-h-[42px] px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2"
+                >
+                  <Gift className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
+                  <span>Claim +{claimableMilestone.xpReward} XP</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </aside>
+
+        {/* RIGHT MAIN AREA */}
+        <div className="lg:col-span-9 space-y-5">
+          {/* Category Filter Bar with Extracted 3D Icons */}
+          <div
+            role="group"
+            aria-label="Filter badges by category"
+            className="flex items-center gap-2 overflow-x-auto pb-1"
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const active = categoryFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 border transition-all ${
+                    active
+                      ? 'sq-btn-primary text-white border-[#C4B5FD]/40'
+                      : 'bg-[#151C34]/90 border-[#8B5CF6]/25 text-[#D1D5DB] hover:border-[#8B5CF6]/55 hover:text-white'
+                  }`}
+                >
+                  <AssetIcon name={tab.asset} size="xs" glow={active ? 'lime' : 'purple'} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Collectible Badges Grid */}
+          {filteredAchievements.length === 0 ? (
+            <EmptyState
+              icon={Sparkles}
+              title="No badges match these filters"
+              description="Reset your status, rarity, or category filters to explore every collectible badge."
+              actionLabel="Show All Badges"
+              onAction={() => {
+                setStatusFilter('all');
+                setRarityFilter('All');
+                setCategoryFilter('All');
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              {filteredAchievements.map((ach) => {
+                const progress = getAchievementProgress(ach, profile);
+                const theme = RARITY_THEMES[ach.rarity];
+
+                return (
+                  <button
+                    key={ach.id}
+                    type="button"
+                    onClick={() => setSelectedAchievement(ach)}
+                    className={`group text-left rounded-2xl border p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden transition-all duration-200 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-[#8B5CF6] ${
+                      progress.unlocked
+                        ? `bg-gradient-to-b ${theme.cardBg} ${theme.cardBorder} shadow-[0_14px_30px_-14px_rgba(0,0,0,0.85)]`
+                        : 'bg-gradient-to-b from-[#131932]/90 to-[#0B0F1E]/95 border-white/10 hover:border-[#8B5CF6]/45'
+                    }`}
+                  >
+                    {progress.unlocked && (
+                      <div
+                        className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-32 h-32 rounded-full blur-2xl opacity-30 group-hover:opacity-45 transition-opacity"
+                        style={{ background: theme.rimMid }}
+                        aria-hidden="true"
+                      />
+                    )}
+
+                    {/* Top-Right Status Seal */}
+                    <div className="relative z-10 flex items-center justify-between w-full mb-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+                        {ach.category}
+                      </span>
+                      {progress.unlocked ? (
+                        <span
+                          className="w-6 h-6 rounded-full bg-[#B6F36A] text-[#0B0F1E] flex items-center justify-center shadow-[0_0_12px_rgba(182,243,106,0.75)]"
+                          aria-label="Unlocked"
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </span>
+                      ) : (
+                        <span
+                          className="w-6 h-6 rounded-full bg-[#1C233D] border border-white/15 text-[#9CA3AF] flex items-center justify-center"
+                          aria-label="Locked"
+                        >
+                          <Lock className="w-3 h-3" />
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Centered Collectible Artwork + Rarity Tag + Copy */}
+                    <div className="relative z-10 flex flex-col items-center text-center my-2">
+                      <div className="transition-transform duration-300 group-hover:scale-105">
+                        <BadgeArtworkSvg
+                          artwork={ach.artwork}
+                          rarity={ach.rarity}
+                          unlocked={progress.unlocked}
+                          size="lg"
+                        />
+                      </div>
+
+                      <span
+                        className={`mt-2.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                          progress.unlocked
+                            ? theme.tagClass
+                            : 'bg-white/5 text-[#9CA3AF] border-white/15'
+                        }`}
+                      >
+                        {ach.rarity}
+                      </span>
+
+                      <h3 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6] mt-2.5 leading-snug">
+                        {ach.title}
+                      </h3>
+                      <p className="text-xs text-[#9CA3AF] mt-1 leading-relaxed line-clamp-2">
+                        {ach.description}
+                      </p>
+                    </div>
+
+                    {/* Bottom Reward (Unlocked) or Progress Bar (Locked) */}
+                    <div className="relative z-10 mt-4 pt-3 border-t border-white/10 w-full flex justify-center">
+                      {progress.unlocked ? (
+                        <KitStatChip
+                          icon="sq-emblem-3d"
+                          label={`+${ach.xpBonus} XP`}
+                          tone="lime"
+                        />
+                      ) : (
+                        <div className="w-full">
+                          <XpProgressTrack
+                            variant="compact"
+                            percent={progress.percent}
+                            currentValueLabel={ach.criteriaLabel}
+                            targetValueLabel={`${progress.current} / ${progress.target}`}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Detailed Collectible Badge Modal with 3D Pedestal Showcase */}
+      {selectedAchievement && selectedProgress && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="badge-modal-title"
+          className="fixed inset-0 z-50 bg-[#070A14]/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div className="sq-kit-card sq-level-pop max-w-md w-full rounded-3xl p-6 sm:p-7 relative overflow-hidden">
+            <div
+              className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full blur-3xl opacity-35"
+              style={{ background: RARITY_THEMES[selectedAchievement.rarity].rimMid }}
+              aria-hidden="true"
+            />
+
+            <div className="relative z-10">
+              <div className="flex items-center justify-between mb-4">
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                    RARITY_THEMES[selectedAchievement.rarity].tagClass
+                  }`}
+                >
+                  {selectedAchievement.rarity} · {selectedAchievement.category}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAchievement(null)}
+                  aria-label="Close badge details"
+                  className="w-9 h-9 rounded-xl border border-white/10 bg-[#0D1322]/80 flex items-center justify-center text-[#9CA3AF] hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-col items-center text-center">
+                <PlatformStage
+                  size="lg"
+                  glow={selectedProgress.unlocked ? 'gold' : 'purple'}
+                >
+                  <BadgeArtworkSvg
+                    artwork={selectedAchievement.artwork}
+                    rarity={selectedAchievement.rarity}
+                    unlocked={selectedProgress.unlocked}
+                    size="xl"
+                  />
+                </PlatformStage>
+
+                <h2
+                  id="badge-modal-title"
+                  className="font-display text-xl sm:text-2xl font-extrabold text-[#F3F4F6] mt-4"
+                >
+                  {selectedAchievement.title}
+                </h2>
+                <p className="text-sm text-[#D1D5DB] mt-2 leading-relaxed">
+                  {selectedAchievement.description}
+                </p>
+
+                <div className="w-full mt-5 rounded-2xl border border-white/10 bg-[#0C1122]/90 p-4 space-y-3 text-left">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#9CA3AF]">Unlock Requirement</span>
+                    <span className="font-semibold text-[#F3F4F6]">
+                      {selectedAchievement.criteriaLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#9CA3AF]">Completion Reward</span>
+                    <KitStatChip
+                      icon="sq-emblem-3d"
+                      label={`+${selectedAchievement.xpBonus} XP`}
+                      tone="lime"
+                    />
+                  </div>
+                  <XpProgressTrack
+                    variant="compact"
+                    percent={selectedProgress.percent}
+                    currentValueLabel={
+                      selectedProgress.unlocked ? 'Unlocked' : 'In Progress'
+                    }
+                    targetValueLabel={`${selectedProgress.current} / ${selectedProgress.target}`}
+                  />
+                </div>
+
+                <div className="w-full mt-5 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAchievement(null)}
+                    className="sq-glass-btn flex-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold text-[#F3F4F6]"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const dest = selectedAchievement.actionRoute;
+                      setSelectedAchievement(null);
+                      navigate(dest);
+                    }}
+                    className="sq-btn-primary flex-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <span>
+                      {ROUTE_ACTION_LABELS[selectedAchievement.actionRoute] ?? 'Open'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
