@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Circle,
   Compass,
+  Play,
 } from 'lucide-react';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
@@ -19,10 +20,21 @@ import {
 import { EmptyState } from '../components/ui/EmptyState';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { LEARNING_PATHS, QUESTS } from '../data/catalog';
+import { getContinueLessonForSubSkill, getSubSkillById } from '../data/taxonomy';
 
 export function MyLearningPage() {
-  const { profile, navigate } = useSkillQuest();
+  const { profile, navigate, openSubSkillLesson } = useSkillQuest();
   const enrolledPaths = LEARNING_PATHS.filter((p) => profile.enrolledPathIds.includes(p.id));
+
+  const startedSubSkills = useMemo(() => {
+    const ids = new Set<string>(Object.keys(profile.lastLessonBySubSkill ?? {}));
+    if (profile.activeSubSkillId) {
+      ids.add(profile.activeSubSkillId);
+    }
+    return Array.from(ids)
+      .map((id) => getSubSkillById(id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+  }, [profile.activeSubSkillId, profile.lastLessonBySubSkill]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-8">
@@ -37,8 +49,8 @@ export function MyLearningPage() {
               My Learning Paths
             </h1>
             <p className="text-sm text-[#9CA3AF] mt-1">
-              Follow your enrolled roadmaps step by step and complete every quest to unlock verified
-              portfolio proof.
+              Continue from your last completed lesson, follow your enrolled roadmaps step by step,
+              and unlock verified portfolio proof.
             </p>
           </div>
         </div>
@@ -49,9 +61,86 @@ export function MyLearningPage() {
           className="sq-glass-btn min-h-[44px] px-4 py-2 rounded-full text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 self-start md:self-auto whitespace-nowrap shrink-0"
         >
           <Compass className="w-4 h-4 text-[#8B5CF6]" aria-hidden="true" />
-          <span>Add More Paths</span>
+          <span>Explore 20 Categories</span>
         </button>
       </div>
+
+      {/* Active Sub-Skills: Continue Where You Left Off */}
+      {startedSubSkills.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-lg font-bold text-[#F3F4F6]">
+              Continue Sub-Skill Learning
+            </h2>
+            <span className="font-mono-num text-xs text-[#B6F36A]">
+              {startedSubSkills.length} active track{startedSubSkills.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {startedSubSkills.map((sub) => {
+              const info = getContinueLessonForSubSkill(
+                sub.id,
+                profile.completedLessonIds ?? [],
+                profile.lastLessonBySubSkill ?? {}
+              );
+              const assetName = getCategoryAssetName(sub.categoryId);
+
+              return (
+                <div
+                  key={sub.id}
+                  className="sq-kit-card rounded-2xl p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <GamificationIconContainer size="md" tone="lime">
+                        <AssetIcon name={assetName} size="md" glow="lime" />
+                      </GamificationIconContainer>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <KitCategoryBadge categoryId={sub.categoryId} />
+                          <KitDifficultyBadge difficulty={sub.difficulty} />
+                        </div>
+                        <h3 className="font-display text-base font-bold text-[#F3F4F6]">
+                          {sub.name}
+                        </h3>
+                        <p className="text-xs text-[#9CA3AF]">
+                          {info.lastCompletedLesson
+                            ? `Last completed: L${info.lastCompletedLesson.order} · ${info.lastCompletedLesson.title}`
+                            : 'Ready to begin Module 1'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <KitCircularProgress percent={info.progressPercent} size={44} strokeWidth={4} />
+                  </div>
+
+                  <XpProgressTrack
+                    variant="compact"
+                    percent={info.progressPercent}
+                    currentValueLabel={`${info.completedCount}/${info.totalCount} lessons`}
+                    targetValueLabel={`Next: L${info.nextLesson.order}`}
+                  />
+
+                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    <span className="text-xs text-[#D1D5DB] truncate">
+                      Up next: <span className="text-[#F3F4F6] font-medium">{info.nextLesson.title}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openSubSkillLesson(sub.id, info.nextLesson.id)}
+                      className="sq-btn-primary min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Continue Lesson</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {enrolledPaths.length === 0 ? (
         <EmptyState

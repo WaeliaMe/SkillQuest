@@ -1,5 +1,6 @@
 import React from 'react';
-import { SkillCategoryId } from '../../types/skillquest';
+import { normalizeCategoryId } from '../../data/taxonomy';
+import { AnySkillCategoryId } from '../../types/skillquest';
 
 export type IconTone = 'purple' | 'blue' | 'emerald' | 'amber' | 'indigo' | 'lime';
 
@@ -24,18 +25,37 @@ const TONE_CLASSES: Record<IconTone, string> = {
     'from-[#B6F36A]/25 to-lime-700/30 border-[#B6F36A]/45 text-[#B6F36A] shadow-[0_0_18px_-4px_rgba(182,243,106,0.35)]',
 };
 
-export function getCategoryIconTone(categoryId: SkillCategoryId): IconTone {
-  switch (categoryId) {
-    case 'ai-productivity':
+export function getCategoryIconTone(categoryId: AnySkillCategoryId | string): IconTone {
+  const normalized = normalizeCategoryId(categoryId);
+  switch (normalized) {
+    case 'artificial-intelligence':
+    case 'design-creativity':
+    case '3d-animation':
       return 'purple';
     case 'digital-marketing':
+    case 'cloud-infrastructure':
+    case 'data-analytics':
       return 'blue';
-    case 'professional-communication':
+    case 'languages-communication':
+    case 'science-research':
+    case 'productivity-personal':
       return 'emerald';
-    case 'business-entrepreneurship':
+    case 'entrepreneurship-pm':
+    case 'finance-business':
+    case 'ecommerce':
+    case 'sales-negotiation':
       return 'amber';
-    case 'technology-digital':
+    case 'programming-software':
+    case 'cybersecurity':
+    case 'blockchain-web3':
+    case 'engineering-robotics':
       return 'indigo';
+    case 'sports-fitness':
+    case 'content-media':
+    case 'architecture-spatial':
+      return 'lime';
+    default:
+      return 'purple';
   }
 }
 

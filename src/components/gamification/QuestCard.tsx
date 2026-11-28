@@ -3,12 +3,11 @@ import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Quest } from '../../types/skillquest';
 import {
   AssetIcon,
-  getCategoryAssetName,
+  getQuestPedestalSpritePath,
   KitCategoryBadge,
   KitDifficultyBadge,
   KitStatChip,
 } from '../ui/AssetKitPrimitives';
-import { GamificationIconContainer } from './GamificationIcons';
 import { XpProgressTrack } from './XpProgressTrack';
 
 interface QuestCardProps {
@@ -24,7 +23,7 @@ export function QuestCard({
   checkedCount,
   onOpen,
 }: QuestCardProps) {
-  const assetName = getCategoryAssetName(quest.categoryId);
+  const pedestalSpriteSrc = getQuestPedestalSpritePath(quest.id, quest.categoryId);
   const totalReqs = quest.requirements.length;
   const inProgress = !completed && checkedCount > 0;
   const stepPercent = completed
@@ -50,7 +49,7 @@ export function QuestCard({
           onOpen(quest.id);
         }
       }}
-      className={`sq-kit-card-interactive rounded-2xl p-5 flex flex-col justify-between cursor-pointer group relative overflow-hidden ${
+      className={`sq-kit-card-interactive rounded-2xl p-4 sm:p-5 flex flex-col justify-between cursor-pointer group relative overflow-hidden ${
         completed ? 'border-[#B6F36A]/45' : ''
       }`}
     >
@@ -61,86 +60,90 @@ export function QuestCard({
       />
 
       <div className="relative z-10">
-        {/* Top row: Extracted 3D Asset Icon + Category & Difficulty Badges + XP Chip */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <GamificationIconContainer
-              size="md"
-              tone={completed ? 'lime' : 'purple'}
-              className="group-hover:scale-105 transition-transform"
-            >
-              <AssetIcon
-                name={assetName}
-                size="md"
-                glow={completed ? 'lime' : 'purple'}
-              />
-            </GamificationIconContainer>
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <KitCategoryBadge categoryId={quest.categoryId} />
-                {quest.isDailyQuest && (
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B6F36A] bg-[#B6F36A]/10 border border-[#B6F36A]/35 px-2 py-0.5 rounded-full">
-                    Daily
-                  </span>
-                )}
-              </div>
-              {completed && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B6F36A]">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Completed
-                </span>
-              )}
-            </div>
+        {/* Top Row: Category Badge (+ Daily/Done) left, +XP pill right */}
+        <div className="flex items-center justify-between gap-2 mb-3.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <KitCategoryBadge categoryId={quest.categoryId} />
+            {quest.isDailyQuest && (
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B6F36A] bg-[#0B1218]/90 border border-[#B6F36A]/45 px-2 py-0.5 rounded-full">
+                Daily
+              </span>
+            )}
+            {completed && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#B6F36A] bg-[#0B1218]/85 border border-[#B6F36A]/35 px-2 py-0.5 rounded-full">
+                <CheckCircle2 className="w-3 h-3" />
+                Done
+              </span>
+            )}
           </div>
-
           <KitStatChip
             icon={completed ? 'verified-shield' : 'sq-emblem-3d'}
             label={`+${quest.xpReward} XP`}
             tone="lime"
+            className="shrink-0"
           />
         </div>
 
-        {/* Title + Summary */}
-        <h3 className="text-base font-bold text-[#F3F4F6] mt-4 group-hover:text-white transition-colors leading-snug">
-          {quest.title}
-        </h3>
-        <p className="text-xs text-[#9CA3AF] mt-2 leading-relaxed line-clamp-2">
-          {quest.summary}
-        </p>
-
-        {/* Difficulty Badge + Time Stat Chip */}
-        <div className="flex flex-wrap items-center gap-2 mt-4">
-          <KitDifficultyBadge difficulty={quest.difficulty} />
-          <KitStatChip icon="clock" label={`${quest.estimatedMinutes} min`} />
-        </div>
-
-        {/* Step Progress Bar when started or completed */}
-        {(inProgress || completed) && (
-          <div className="mt-4">
-            <XpProgressTrack
-              variant="compact"
-              percent={stepPercent}
-              currentValueLabel="Checklist"
-              targetValueLabel={`${checkedCount}/${totalReqs} steps`}
+        {/* Side-by-side 3D Pedestal Artwork + Quest Details */}
+        <div className="flex items-center gap-3.5 sm:gap-4">
+          <div className="relative w-24 h-24 sm:w-28 sm:h-24 flex items-center justify-center shrink-0">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-2 rounded-full bg-[#8B5CF6]/35 blur-xl"
+            />
+            <img
+              src={pedestalSpriteSrc}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_22px_rgba(139,92,246,0.5)] transition-transform duration-300 group-hover:scale-105"
             />
           </div>
-        )}
+
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-[15px] sm:text-base font-bold text-[#F3F4F6] group-hover:text-white transition-colors leading-snug">
+              {quest.title}
+            </h3>
+            <p className="text-xs text-[#9CA3AF] mt-1.5 leading-relaxed line-clamp-2 sm:line-clamp-3">
+              {quest.summary}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+              <KitDifficultyBadge difficulty={quest.difficulty} />
+              <span aria-hidden="true" className="text-white/20 text-xs">
+                |
+              </span>
+              <KitStatChip icon="clock" label={`${quest.estimatedMinutes} min`} />
+            </div>
+          </div>
+        </div>
+
+        {/* Checklist Progress Track */}
+        <div className="mt-4">
+          <XpProgressTrack
+            variant="compact"
+            percent={stepPercent}
+            currentValueLabel="Checklist"
+            targetValueLabel={`${checkedCount}/${totalReqs} steps`}
+          />
+        </div>
       </div>
 
       {/* Footer CTA */}
-      <div className="relative z-10 mt-5 pt-3.5 border-t border-[#8B5CF6]/20 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] text-[#9CA3AF]">
+      <div className="relative z-10 mt-4 pt-3.5 border-t border-[#8B5CF6]/20 flex items-center justify-between gap-2.5">
+        <span className="inline-flex items-center gap-1.5 text-xs text-[#D1D5DB] min-w-0">
           <AssetIcon
             name={completed ? 'verified-shield' : 'quest-checklist'}
             size="xs"
             glow="none"
           />
-          <span>
+          <span className="truncate">
             {completed ? 'Deliverable logged' : `${totalReqs} requirements`}
           </span>
         </span>
         <span
-          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-full transition-all ${
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full transition-all whitespace-nowrap shrink-0 ${
             completed
               ? 'bg-white/5 text-[#D1D5DB] border border-white/15 group-hover:border-[#B6F36A]/45'
               : 'sq-btn-primary text-white'
@@ -182,13 +185,23 @@ export function DailyQuestSpotlightCard({
       />
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="flex items-start gap-4 flex-1 min-w-0">
-          <GamificationIconContainer size="lg" tone={completed ? 'lime' : 'purple'}>
-            <AssetIcon
-              name="target-growth"
-              size="lg"
-              glow={completed ? 'lime' : 'purple'}
+          <div className="relative w-20 h-20 sm:w-28 sm:h-24 flex items-center justify-center shrink-0">
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-1.5 rounded-full blur-xl ${
+                completed ? 'bg-[#B6F36A]/30' : 'bg-[#8B5CF6]/40'
+              }`}
             />
-          </GamificationIconContainer>
+            <img
+              src={getQuestPedestalSpritePath(quest.id, quest.categoryId)}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_22px_rgba(139,92,246,0.55)]"
+            />
+          </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">

@@ -142,10 +142,33 @@ export function AchievementsPage() {
           </div>
         </div>
 
-        {/* Achievement Progress Card with 3D Trophy Pedestal */}
-        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
-          <PlatformStage asset="trophy-laurel" size="sm" glow="gold" float={false} />
-          <div className="flex-1 min-w-0">
+        {/* Achievement Progress Card with Extracted Trophy Laurel */}
+        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-4 sm:p-5 flex items-center gap-4 relative overflow-hidden">
+          <img
+            src="/assets/ui-elements/pattern-dot-matrix.webp"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="pointer-events-none absolute right-2 top-1 w-32 h-24 object-cover opacity-15 mix-blend-screen"
+          />
+          <div className="relative z-10 w-20 h-18 sm:w-24 sm:h-20 flex items-center justify-center shrink-0">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-1 rounded-full bg-[#8B5CF6]/35 blur-xl"
+            />
+            <img
+              src="/assets/aistudio/file_0000000002e48243ab8dec328165e399_3be94f8e.png"
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_20px_rgba(139,92,246,0.55)]"
+            />
+          </div>
+          <div className="relative z-10 flex-1 min-w-0">
             <div className="flex items-baseline justify-between gap-2 mb-1.5">
               <div>
                 <h2 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
@@ -247,14 +270,24 @@ export function AchievementsPage() {
             </div>
           </div>
 
-          {/* Next Reward Panel with Crown on 3D Pedestal */}
+          {/* Next Reward Panel with Mystery Box Illustration */}
           <div className="sq-kit-card rounded-2xl p-5 text-center relative overflow-hidden">
             <div
               className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-36 h-36 rounded-full bg-[#8B5CF6]/30 blur-2xl"
               aria-hidden="true"
             />
             <div className="relative z-10 flex flex-col items-center space-y-3">
-              <PlatformStage asset="crown" size="sm" glow="gold" />
+              <div className="w-36 h-22 rounded-xl overflow-hidden border border-[#8B5CF6]/35 bg-[#0D1026] shadow-[0_8px_24px_-6px_rgba(139,92,246,0.5)]">
+                <img
+                  src="/assets/illustrations/ill-mystery-box.webp"
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  className="w-full h-full object-cover"
+                />
+              </div>
               <div>
                 <h2 className="font-display text-base font-bold text-[#F3F4F6]">
                   Next Reward
@@ -330,6 +363,7 @@ export function AchievementsPage() {
           {filteredAchievements.length === 0 ? (
             <EmptyState
               icon={Sparkles}
+              illustration="/assets/illustrations/ill-checklist-verified.webp"
               title="No badges match these filters"
               description="Reset your status, rarity, or category filters to explore every collectible badge."
               actionLabel="Show All Badges"

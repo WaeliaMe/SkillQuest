@@ -1,8 +1,50 @@
-import { getInitialProfile } from '../data/catalog';
+import { getInitialProfile, normalizeCategoryId } from '../data/catalog';
 import { DataRepository, DemoPersonaId, LearnerProfile } from '../types/skillquest';
 
 const ACTIVE_PERSONA_KEY = 'skillquest.v1.activePersona';
 const PROFILE_KEY_PREFIX = 'skillquest.v1.profile.';
+
+function normalizeStoredProfile(rawProfile: LearnerProfile): LearnerProfile {
+  return {
+    ...rawProfile,
+    completedLessonIds: rawProfile.completedLessonIds ?? [],
+    lessonQuizScores: rawProfile.lessonQuizScores ?? {},
+    lastLessonBySubSkill: rawProfile.lastLessonBySubSkill ?? {},
+    portfolioProjects: (rawProfile.portfolioProjects ?? []).map((p) => ({
+      ...p,
+      categoryId: normalizeCategoryId(p.categoryId),
+    })),
+    skillsProgress: (rawProfile.skillsProgress ?? []).map((s) => ({
+      ...s,
+      categoryId: normalizeCategoryId(s.categoryId),
+    })),
+    assessmentResult: rawProfile.assessmentResult
+      ? {
+          ...rawProfile.assessmentResult,
+          answers: {
+            ...rawProfile.assessmentResult.answers,
+            focusCategory: normalizeCategoryId(rawProfile.assessmentResult.answers.focusCategory),
+          },
+        }
+      : null,
+    learningMemory: rawProfile.learningMemory
+      ? {
+          understoodTopics: Array.isArray(rawProfile.learningMemory.understoodTopics)
+            ? rawProfile.learningMemory.understoodTopics
+            : [],
+          needsReviewTopics: Array.isArray(rawProfile.learningMemory.needsReviewTopics)
+            ? rawProfile.learningMemory.needsReviewTopics
+            : [],
+          learningGoals: Array.isArray(rawProfile.learningMemory.learningGoals)
+            ? rawProfile.learningMemory.learningGoals
+            : [],
+          recommendedNextStep: rawProfile.learningMemory.recommendedNextStep,
+          lastCoachSummary: rawProfile.learningMemory.lastCoachSummary,
+          updatedAt: rawProfile.learningMemory.updatedAt,
+        }
+      : undefined,
+  };
+}
 
 /**
  * LocalStorage implementation of DataRepository.
@@ -30,7 +72,7 @@ export const storageRepository: DataRepository = {
         this.saveProfile(fresh);
         return fresh;
       }
-      return JSON.parse(raw) as LearnerProfile;
+      return normalizeStoredProfile(JSON.parse(raw) as LearnerProfile);
     } catch {
       return getInitialProfile(personaId);
     }

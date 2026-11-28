@@ -1,10 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  BarChart3,
+  ChevronRight,
+  Code2,
   Compass,
+  Cpu,
+  Database,
+  GraduationCap,
   Layers,
+  MessageSquare,
   Sparkles,
   Target,
+  TrendingUp,
   Zap,
 } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
@@ -12,7 +20,8 @@ import { LEARNING_PATHS, QUESTS, SKILL_CATEGORIES } from '../../data/catalog';
 import { SkillCategoryId } from '../../types/skillquest';
 import {
   AssetIcon,
-  getCategoryAssetName,
+  getCategorySectorPedestalPath,
+  getQuestPedestalSpritePath,
   KitCategoryBadge,
   KitDifficultyBadge,
   KitStatChip,
@@ -30,8 +39,18 @@ interface PlanetStyle {
   ringTilt: number;
 }
 
-const PLANET_THEMES: Record<SkillCategoryId, PlanetStyle> = {
-  'ai-productivity': {
+const FEATURED_UNIVERSE_IDS = [
+  'artificial-intelligence',
+  'digital-marketing',
+  'languages-communication',
+  'entrepreneurship-pm',
+  'programming-software',
+] as const satisfies readonly SkillCategoryId[];
+
+type FeaturedUniverseId = (typeof FEATURED_UNIVERSE_IDS)[number];
+
+const PLANET_THEMES: Record<FeaturedUniverseId, PlanetStyle> = {
+  'artificial-intelligence': {
     coreLight: '#DDD6FE',
     coreMid: '#8B5CF6',
     coreDeep: '#2E1065',
@@ -53,7 +72,7 @@ const PLANET_THEMES: Record<SkillCategoryId, PlanetStyle> = {
     yPct: 39,
     ringTilt: 22,
   },
-  'professional-communication': {
+  'languages-communication': {
     coreLight: '#ECFCCB',
     coreMid: '#B6F36A',
     coreDeep: '#14532D',
@@ -61,10 +80,10 @@ const PLANET_THEMES: Record<SkillCategoryId, PlanetStyle> = {
     glowColor: 'rgba(182, 243, 106, 0.6)',
     accentText: 'text-[#B6F36A]',
     xPct: 72,
-    yPct: 80,
+    yPct: 77,
     ringTilt: -14,
   },
-  'business-entrepreneurship': {
+  'entrepreneurship-pm': {
     coreLight: '#FEF08A',
     coreMid: '#F59E0B',
     coreDeep: '#451A03',
@@ -72,21 +91,78 @@ const PLANET_THEMES: Record<SkillCategoryId, PlanetStyle> = {
     glowColor: 'rgba(245, 158, 11, 0.65)',
     accentText: 'text-[#FDE68A]',
     xPct: 28,
-    yPct: 80,
+    yPct: 77,
     ringTilt: 16,
   },
-  'technology-digital': {
+  'programming-software': {
     coreLight: '#F5D0FE',
     coreMid: '#A855F7',
     coreDeep: '#311B5C',
     ringColor: '#E879F9',
     glowColor: 'rgba(168, 85, 247, 0.68)',
     accentText: 'text-[#F5D0FE]',
-    xPct: 17,
+    xPct: 18,
     yPct: 39,
     ringTilt: -24,
   },
 };
+
+function getPlanetTheme(categoryId: SkillCategoryId): PlanetStyle {
+  return (
+    PLANET_THEMES[categoryId as FeaturedUniverseId] ?? PLANET_THEMES['artificial-intelligence']
+  );
+}
+
+const MOBILE_ORBIT_SPRITES: Record<FeaturedUniverseId, string> = {
+  'artificial-intelligence': '/assets/skill-categories/orbit-ai-chip.png',
+  'digital-marketing': '/assets/skill-categories/orbit-marketing-megaphone.png',
+  'languages-communication': '/assets/skill-categories/orbit-languages-bubbles.png',
+  'entrepreneurship-pm': '/assets/skill-categories/orbit-business-briefcase.png',
+  'programming-software': '/assets/skill-categories/orbit-code-diamond.png',
+};
+
+function getMobileOrbitSprite(categoryId: SkillCategoryId): string {
+  return (
+    MOBILE_ORBIT_SPRITES[categoryId as FeaturedUniverseId] ??
+    '/assets/skill-categories/orbit-ai-chip.png'
+  );
+}
+
+const MOBILE_NODE_DOT_CLASSES: Record<FeaturedUniverseId, string> = {
+  'artificial-intelligence':
+    'bg-[#A855F7] shadow-[0_0_12px_rgba(168,85,247,0.9)]',
+  'digital-marketing':
+    'bg-[#38BDF8] shadow-[0_0_12px_rgba(56,189,248,0.85)]',
+  'languages-communication':
+    'bg-[#B6F36A] shadow-[0_0_12px_rgba(182,243,106,0.85)]',
+  'entrepreneurship-pm':
+    'bg-[#FBBF24] shadow-[0_0_12px_rgba(251,191,36,0.85)]',
+  'programming-software':
+    'bg-[#C084FC] shadow-[0_0_12px_rgba(192,132,252,0.88)]',
+};
+
+function renderSkillPillIcon(skillName: string) {
+  const lower = skillName.toLowerCase();
+  if (lower.includes('data') || lower.includes('schema') || lower.includes('modeling')) {
+    return <Database className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" aria-hidden="true" />;
+  }
+  if (lower.includes('kpi') || lower.includes('analytics') || lower.includes('economics') || lower.includes('pricing')) {
+    return <BarChart3 className="w-3.5 h-3.5 text-[#B6F36A] shrink-0" aria-hidden="true" />;
+  }
+  if (lower.includes('prompt') || lower.includes('ai') || lower.includes('automation')) {
+    return <Cpu className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" aria-hidden="true" />;
+  }
+  if (lower.includes('code') || lower.includes('spec') || lower.includes('systems')) {
+    return <Code2 className="w-3.5 h-3.5 text-[#A78BFA] shrink-0" aria-hidden="true" />;
+  }
+  if (lower.includes('copy') || lower.includes('memo') || lower.includes('story') || lower.includes('stakeholder')) {
+    return <MessageSquare className="w-3.5 h-3.5 text-[#7DD3FC] shrink-0" aria-hidden="true" />;
+  }
+  if (lower.includes('campaign') || lower.includes('discovery') || lower.includes('growth')) {
+    return <TrendingUp className="w-3.5 h-3.5 text-[#B6F36A] shrink-0" aria-hidden="true" />;
+  }
+  return <Layers className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" aria-hidden="true" />;
+}
 
 const STAR_PARTICLES = [
   { top: '8%', left: '12%', size: 2, delay: '0s' },
@@ -110,17 +186,15 @@ interface PlanetOrbProps {
 }
 
 function PlanetOrb({ categoryId, active, size = 'md' }: PlanetOrbProps) {
-  const theme = PLANET_THEMES[categoryId];
-  const assetName = getCategoryAssetName(categoryId);
+  const theme = getPlanetTheme(categoryId);
+  const spriteSrc = getMobileOrbitSprite(categoryId);
 
   const dims =
     size === 'sm'
       ? 'w-14 h-14'
       : size === 'lg'
-      ? 'w-20 h-20'
-      : 'w-16 h-16 lg:w-[76px] lg:h-[76px]';
-
-  const iconSize = size === 'sm' ? 'sm' : size === 'lg' ? 'lg' : 'md';
+      ? 'w-22 h-22'
+      : 'w-16 h-16 lg:w-[74px] lg:h-[74px]';
 
   return (
     <div
@@ -128,10 +202,10 @@ function PlanetOrb({ categoryId, active, size = 'md' }: PlanetOrbProps) {
         active ? 'scale-110' : 'group-hover:scale-105'
       }`}
     >
-      {/* Atmospheric outer aura */}
+      {/* Atmospheric outer aura matching category color */}
       <div
         className={`pointer-events-none absolute -inset-3 rounded-full blur-xl transition-opacity duration-300 ${
-          active ? 'opacity-85' : 'opacity-35 group-hover:opacity-65'
+          active ? 'opacity-85' : 'opacity-40 group-hover:opacity-70'
         }`}
         style={{ background: theme.glowColor }}
         aria-hidden="true"
@@ -140,7 +214,7 @@ function PlanetOrb({ categoryId, active, size = 'md' }: PlanetOrbProps) {
       {/* Tilted holographic orbital ring */}
       <svg
         viewBox="0 0 120 120"
-        className="pointer-events-none absolute -inset-3.5 w-[calc(100%+28px)] h-[calc(100%+28px)]"
+        className="pointer-events-none absolute -inset-3 w-[calc(100%+24px)] h-[calc(100%+24px)]"
         style={{ transform: `rotate(${theme.ringTilt}deg)` }}
         aria-hidden="true"
       >
@@ -151,51 +225,48 @@ function PlanetOrb({ categoryId, active, size = 'md' }: PlanetOrbProps) {
           ry="19"
           fill="none"
           stroke={theme.ringColor}
-          strokeOpacity={active ? 0.88 : 0.42}
-          strokeWidth={active ? 2.2 : 1.3}
-          strokeDasharray={categoryId === 'technology-digital' ? '6 4' : undefined}
+          strokeOpacity={active ? 0.94 : 0.5}
+          strokeWidth={active ? 2.2 : 1.4}
+          strokeDasharray={categoryId === 'programming-software' ? '6 4' : undefined}
         />
-        {active && <circle cx="112" cy="57" r="3.4" fill="#B6F36A" />}
+        {active && <circle cx="112" cy="57" r="3.6" fill="#B6F36A" />}
       </svg>
 
-      {/* 3D Planet Sphere */}
-      <div
-        className="relative w-full h-full rounded-full flex items-center justify-center overflow-hidden border transition-all duration-300"
-        style={{
-          background: `radial-gradient(circle at 30% 26%, ${theme.coreLight} 0%, ${theme.coreMid} 42%, ${theme.coreDeep} 100%)`,
-          borderColor: active ? '#F3F4F6' : `${theme.ringColor}66`,
-          boxShadow: active
-            ? `inset -8px -10px 18px rgba(6, 9, 22, 0.78), inset 4px 4px 12px rgba(255,255,255,0.4), 0 0 28px ${theme.glowColor}`
-            : `inset -7px -9px 16px rgba(6, 9, 22, 0.8), inset 3px 3px 8px rgba(255,255,255,0.28), 0 0 16px ${theme.glowColor}`,
-        }}
-      >
-        <div
-          className="pointer-events-none absolute -top-2 -left-2 w-2/3 h-2/3 rounded-full opacity-35 blur-[2px]"
-          style={{
-            background: 'radial-gradient(circle, rgba(255,255,255,0.75) 0%, transparent 70%)',
-          }}
-          aria-hidden="true"
-        />
-
-        {/* Extracted 3D Asset Icon inside dark glass core disc */}
-        <div className="relative z-10 w-[70%] h-[70%] rounded-full bg-[#090D1D]/70 backdrop-blur-sm border border-white/20 flex items-center justify-center">
-          <AssetIcon name={assetName} size={iconSize} glow="purple" />
-        </div>
-      </div>
+      {/* Crisp 3D Orbital Category Asset */}
+      <img
+        src={spriteSrc}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className="relative z-10 w-[90%] h-[90%] object-contain select-none drop-shadow-[0_10px_22px_rgba(139,92,246,0.55)]"
+      />
     </div>
   );
 }
 
 export function SkillUniverseSection() {
   const { navigate } = useSkillQuest();
-  const [selectedCategoryId, setSelectedCategoryId] = useState<SkillCategoryId>('ai-productivity');
+  const universeCategories = useMemo(
+    () =>
+      FEATURED_UNIVERSE_IDS.map((id) => SKILL_CATEGORIES.find((c) => c.id === id)).filter(
+        (c): c is NonNullable<typeof c> => Boolean(c)
+      ),
+    []
+  );
+  const [selectedCategoryId, setSelectedCategoryId] =
+    useState<SkillCategoryId>('artificial-intelligence');
 
   const selectedCategory = useMemo(
-    () => SKILL_CATEGORIES.find((c) => c.id === selectedCategoryId) ?? SKILL_CATEGORIES[0],
-    [selectedCategoryId]
+    () =>
+      universeCategories.find((c) => c.id === selectedCategoryId) ??
+      universeCategories[0] ??
+      SKILL_CATEGORIES[0],
+    [selectedCategoryId, universeCategories]
   );
 
-  const selectedTheme = PLANET_THEMES[selectedCategory.id];
+  const selectedTheme = getPlanetTheme(selectedCategory.id);
   const categoryPaths = useMemo(
     () => LEARNING_PATHS.filter((p) => p.categoryId === selectedCategory.id),
     [selectedCategory.id]
@@ -216,6 +287,22 @@ export function SkillUniverseSection() {
     >
       {/* Cosmic Nebula & Twinkling Particles Backdrop */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <img
+          src="/assets/backgrounds/section-cosmic-flare.webp"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-cover opacity-[0.14] mix-blend-screen"
+        />
+        <img
+          src="/assets/decorative/deco-mountain-ridge.png"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-x-0 bottom-0 w-full max-h-48 object-cover object-bottom opacity-30 mix-blend-screen"
+        />
         <div
           className="absolute inset-0"
           style={{
@@ -267,181 +354,150 @@ export function SkillUniverseSection() {
             className="sq-glass-btn min-h-[44px] px-5 py-2 rounded-full text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 self-start md:self-auto whitespace-nowrap shrink-0"
           >
             <Compass className="w-4 h-4 text-[#C4B5FD]" strokeWidth={1.85} aria-hidden="true" />
-            <span>Explore All Skills</span>
+            <span>Explore All 20 Categories</span>
           </button>
         </div>
 
         {/* DESKTOP & TABLET: Constellation Stage + Holographic Detail Panel */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-          {/* LEFT 7 COLS (Desktop Constellation) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          {/* LEFT 7 COLS (Desktop Constellation matching Mobile 3D Orbital Explorer) */}
           <div className="hidden md:block lg:col-span-7">
-            <div className="relative w-full h-[530px] lg:h-[570px] rounded-3xl border border-[#8B5CF6]/30 bg-[#0A0F23]/65 backdrop-blur-md overflow-hidden shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)]">
-              {/* Central & Outer Orbital SVG Paths */}
-              <svg
-                viewBox="0 0 600 540"
-                className="pointer-events-none absolute inset-0 w-full h-full"
-                preserveAspectRatio="none"
+            <div className="relative w-full h-[580px] lg:h-[620px] rounded-3xl border border-[#8B5CF6]/30 bg-gradient-to-b from-[#0E132B]/90 via-[#080C1F]/95 to-[#060917]/95 backdrop-blur-md overflow-hidden shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)]">
+              {/* Subtle Purple Mountain Horizon matching mobile */}
+              <img
+                src="/assets/decorative/mountain-silhouette-purple.png"
+                alt=""
                 aria-hidden="true"
-              >
-                <defs>
-                  <radialGradient id="universe-core-glow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.35" />
-                    <stop offset="60%" stopColor="#4C1D95" stopOpacity="0.1" />
-                    <stop offset="100%" stopColor="#070B19" stopOpacity="0" />
-                  </radialGradient>
-                </defs>
-
-                <circle cx="300" cy="270" r="245" fill="url(#universe-core-glow)" />
-
-                <circle
-                  cx="300"
-                  cy="270"
-                  r="204"
-                  fill="none"
-                  stroke="#8B5CF6"
-                  strokeOpacity="0.22"
-                  strokeWidth="1.2"
-                />
-                <circle
-                  cx="300"
-                  cy="270"
-                  r="164"
-                  fill="none"
-                  stroke="#C4B5FD"
-                  strokeOpacity="0.22"
-                  strokeWidth="1"
-                  strokeDasharray="6 8"
-                  className="sq-orbit-spin"
-                />
-                <circle
-                  cx="300"
-                  cy="270"
-                  r="94"
-                  fill="none"
-                  stroke="#8B5CF6"
-                  strokeOpacity="0.3"
-                  strokeWidth="1"
-                  strokeDasharray="3 6"
-                  className="sq-orbit-spin-reverse"
-                />
-
-                <polygon
-                  points={SKILL_CATEGORIES.map((cat) => {
-                    const t = PLANET_THEMES[cat.id];
-                    return `${t.xPct * 6},${t.yPct * 5.4}`;
-                  }).join(' ')}
-                  fill="none"
-                  stroke="#8B5CF6"
-                  strokeOpacity="0.18"
-                  strokeWidth="1"
-                  strokeDasharray="4 6"
-                />
-
-                {SKILL_CATEGORIES.map((cat) => {
-                  const t = PLANET_THEMES[cat.id];
-                  const px = t.xPct * 6;
-                  const py = t.yPct * 5.4;
-                  const isActive = cat.id === selectedCategory.id;
-                  const ctrlX = (300 + px) / 2 + (py - 270) * 0.14;
-                  const ctrlY = (270 + py) / 2 - (px - 300) * 0.14;
-                  const d = `M 300 270 Q ${ctrlX} ${ctrlY} ${px} ${py}`;
-
-                  return (
-                    <g key={cat.id}>
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke={isActive ? t.ringColor : '#8B5CF6'}
-                        strokeOpacity={isActive ? 0.85 : 0.25}
-                        strokeWidth={isActive ? 2.6 : 1.2}
-                        strokeDasharray={isActive ? undefined : '4 5'}
-                      />
-                      {isActive && (
-                        <circle
-                          cx={px}
-                          cy={py}
-                          r="44"
-                          fill="none"
-                          stroke={t.ringColor}
-                          strokeOpacity="0.38"
-                          strokeWidth="1.5"
-                        />
-                      )}
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {/* Center 3D SkillQuest Emblem Core */}
-              <div
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center pointer-events-none"
-                aria-hidden="true"
-              >
-                <div className="relative w-24 h-24 lg:w-28 lg:h-28 rounded-full bg-gradient-to-b from-[#2A1759] via-[#151238] to-[#0A0E20] border border-[#C4B5FD]/45 flex items-center justify-center shadow-[0_0_48px_rgba(139,92,246,0.65)]">
-                  <div className="absolute -inset-2 rounded-full border border-[#8B5CF6]/35 animate-ping opacity-20" />
-                  <AssetIcon name="sq-emblem-3d" size="xl" glow="purple" />
-                </div>
-                <span className="mt-2 font-display text-[11px] font-bold uppercase tracking-[0.22em] text-[#DDD6FE]">
-                  SkillQuest Core
-                </span>
-              </div>
-
-              {/* 5 Interactive Glowing Planet Nodes */}
-              {SKILL_CATEGORIES.map((category) => {
-                const theme = PLANET_THEMES[category.id];
-                const isSelected = category.id === selectedCategory.id;
-                return (
-                  <button
-                    key={category.id}
-                    type="button"
-                    onClick={() => setSelectedCategoryId(category.id)}
-                    aria-pressed={isSelected}
-                    style={{
-                      left: `${theme.xPct}%`,
-                      top: `${theme.yPct}%`,
-                    }}
-                    className="group absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B6F36A] rounded-2xl p-1"
-                  >
-                    <div className={isSelected ? 'sq-float-slow' : ''}>
-                      <PlanetOrb categoryId={category.id} active={isSelected} size="md" />
-                    </div>
-                    <div className="mt-2.5 text-center max-w-[146px]">
-                      <p
-                        className={`font-display text-xs lg:text-[13px] font-bold leading-tight transition-colors ${
-                          isSelected ? 'text-[#F3F4F6]' : 'text-[#D1D5DB] group-hover:text-white'
-                        }`}
-                      >
-                        {category.name}
-                      </p>
-                      <p className="font-mono-num text-[10px] text-[#9CA3AF] mt-0.5 tabular-nums">
-                        {category.skillCount} skills · {category.questCount} quests
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* MOBILE: Vertical Orbital Exploration Layout */}
-          <div className="md:hidden space-y-4">
-            <div className="flex flex-col items-center text-center pb-1">
-              <div className="relative w-16 h-16 rounded-full bg-gradient-to-b from-[#2A1759] to-[#0D1226] border border-[#C4B5FD]/50 flex items-center justify-center shadow-[0_0_32px_rgba(139,92,246,0.65)]">
-                <AssetIcon name="sq-emblem-3d" size="lg" glow="purple" />
-              </div>
-              <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C4B5FD]">
-                Tap a Planet to Explore
-              </p>
-            </div>
-
-            <div className="relative pl-3">
-              <div
-                className="pointer-events-none absolute left-[39px] top-6 bottom-6 w-px bg-gradient-to-b from-[#8B5CF6] via-[#38BDF8]/60 to-[#B6F36A]/70"
-                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-36 object-cover object-bottom opacity-45 select-none"
               />
-              <div className="space-y-3.5">
-                {SKILL_CATEGORIES.map((category, idx) => {
-                  const theme = PLANET_THEMES[category.id];
+
+              {/* Centered Aspect-Matched Orbital Stage so SVG circles remain true circles */}
+              <div className="relative w-full h-full max-w-[688px] mx-auto">
+                {/* Central & Outer Orbital SVG Paths */}
+                <svg
+                  viewBox="0 0 600 540"
+                  className="pointer-events-none absolute inset-0 w-full h-full"
+                  preserveAspectRatio="xMidYMid meet"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <radialGradient id="universe-core-glow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.38" />
+                      <stop offset="60%" stopColor="#4C1D95" stopOpacity="0.12" />
+                      <stop offset="100%" stopColor="#070B19" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+
+                  <circle cx="300" cy="270" r="245" fill="url(#universe-core-glow)" />
+
+                  <circle
+                    cx="300"
+                    cy="270"
+                    r="204"
+                    fill="none"
+                    stroke="#8B5CF6"
+                    strokeOpacity="0.22"
+                    strokeWidth="1.2"
+                  />
+                  <circle
+                    cx="300"
+                    cy="270"
+                    r="164"
+                    fill="none"
+                    stroke="#C4B5FD"
+                    strokeOpacity="0.24"
+                    strokeWidth="1"
+                    strokeDasharray="6 8"
+                    className="sq-orbit-spin"
+                  />
+                  <circle
+                    cx="300"
+                    cy="270"
+                    r="94"
+                    fill="none"
+                    stroke="#8B5CF6"
+                    strokeOpacity="0.32"
+                    strokeWidth="1"
+                    strokeDasharray="3 6"
+                    className="sq-orbit-spin-reverse"
+                  />
+
+                  <polygon
+                    points={universeCategories
+                      .map((cat) => {
+                        const t = getPlanetTheme(cat.id);
+                        return `${t.xPct * 6},${t.yPct * 5.4}`;
+                      })
+                      .join(' ')}
+                    fill="none"
+                    stroke="#8B5CF6"
+                    strokeOpacity="0.18"
+                    strokeWidth="1"
+                    strokeDasharray="4 6"
+                  />
+
+                  {universeCategories.map((cat) => {
+                    const t = getPlanetTheme(cat.id);
+                    const px = t.xPct * 6;
+                    const py = t.yPct * 5.4;
+                    const isActive = cat.id === selectedCategory.id;
+                    const ctrlX = (300 + px) / 2 + (py - 270) * 0.14;
+                    const ctrlY = (270 + py) / 2 - (px - 300) * 0.14;
+                    const d = `M 300 270 Q ${ctrlX} ${ctrlY} ${px} ${py}`;
+
+                    return (
+                      <g key={cat.id}>
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={isActive ? t.ringColor : '#8B5CF6'}
+                          strokeOpacity={isActive ? 0.88 : 0.28}
+                          strokeWidth={isActive ? 2.6 : 1.2}
+                          strokeDasharray={isActive ? undefined : '4 5'}
+                        />
+                        {isActive && (
+                          <circle
+                            cx={px}
+                            cy={py}
+                            r="44"
+                            fill="none"
+                            stroke={t.ringColor}
+                            strokeOpacity="0.42"
+                            strokeWidth="1.5"
+                          />
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {/* Center 3D SkillQuest Crystal Core matching Mobile */}
+                <div
+                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <div className="relative w-32 h-24 lg:w-36 lg:h-28 flex items-center justify-center">
+                    <div className="absolute inset-2 rounded-full bg-[#8B5CF6]/35 blur-2xl" />
+                    <img
+                      src="/assets/icons/orbit-core-crystal.png"
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className="relative z-10 w-full h-full object-contain mix-blend-lighten drop-shadow-[0_12px_28px_rgba(139,92,246,0.7)] sq-float-slow"
+                    />
+                  </div>
+                  <span className="mt-1 px-2.5 py-0.5 rounded-full border border-[#8B5CF6]/40 bg-[#0D1228]/90 font-display text-[10px] font-bold uppercase tracking-[0.2em] text-[#DDD6FE] whitespace-nowrap">
+                    SkillQuest Core
+                  </span>
+                </div>
+
+                {/* 5 Interactive Glowing Orbital Nodes with Glass Info Badges */}
+                {universeCategories.map((category, idx) => {
+                  const theme = getPlanetTheme(category.id);
                   const isSelected = category.id === selectedCategory.id;
                   return (
                     <button
@@ -449,27 +505,37 @@ export function SkillUniverseSection() {
                       type="button"
                       onClick={() => setSelectedCategoryId(category.id)}
                       aria-pressed={isSelected}
-                      className={`group relative w-full min-h-[76px] rounded-2xl p-3.5 flex items-center gap-4 text-left transition-all border ${
-                        isSelected
-                          ? 'sq-kit-card border-[#A855F7]/75'
-                          : 'bg-[#0C1124]/80 border-white/10 hover:border-[#8B5CF6]/45'
-                      }`}
+                      style={{
+                        left: `${theme.xPct}%`,
+                        top: `${theme.yPct}%`,
+                      }}
+                      className="group absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B6F36A] rounded-2xl p-1"
                     >
-                      <PlanetOrb categoryId={category.id} active={isSelected} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono-num text-[10px] text-[#9CA3AF]">
-                            Orbit 0{idx + 1}
+                      <div className={isSelected ? 'sq-float-slow' : ''}>
+                        <PlanetOrb categoryId={category.id} active={isSelected} size="md" />
+                      </div>
+                      <div
+                        className={`mt-2 rounded-xl px-2.5 py-1.5 border backdrop-blur-md text-center max-w-[164px] transition-all ${
+                          isSelected
+                            ? 'bg-[#151B3A]/95 border-[#A855F7]/85 shadow-[0_0_20px_-4px_rgba(139,92,246,0.65)]'
+                            : 'bg-[#0B1024]/85 border-white/15 group-hover:border-[#8B5CF6]/55'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-1.5 text-[10px] font-mono-num">
+                          <span className="text-[#9CA3AF]">Orbit 0{idx + 1}</span>
+                          <span aria-hidden="true" className="text-white/25">
+                            ·
                           </span>
-                          <span className={`font-mono-num text-[11px] font-semibold ${theme.accentText}`}>
-                            {category.skillCount} skills · {category.questCount} quests
+                          <span className={`font-semibold tabular-nums ${theme.accentText}`}>
+                            {category.skillCount}s · {category.questCount}q
                           </span>
                         </div>
-                        <p className="font-display text-sm font-bold text-[#F3F4F6] mt-0.5 truncate">
+                        <p
+                          className={`font-display text-[11px] lg:text-xs font-bold leading-tight mt-0.5 transition-colors ${
+                            isSelected ? 'text-[#F3F4F6]' : 'text-[#D1D5DB] group-hover:text-white'
+                          }`}
+                        >
                           {category.name}
-                        </p>
-                        <p className="text-xs text-[#9CA3AF] truncate mt-0.5">
-                          {category.outcomeSummary}
                         </p>
                       </div>
                     </button>
@@ -479,11 +545,166 @@ export function SkillUniverseSection() {
             </div>
           </div>
 
-          {/* RIGHT 5 COLS (Desktop) / Below Spine (Mobile): Holographic Category Inspector */}
+          {/* MOBILE: Spacious Orbital Category Explorer */}
+          <div className="md:hidden space-y-4">
+            {/* Core Crystal Header + Mountain Horizon + Tap Prompt */}
+            <div className="relative flex flex-col items-center text-center pt-1 pb-2 overflow-hidden">
+              <img
+                src="/assets/decorative/mountain-silhouette-purple.png"
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 w-64 h-16 object-contain opacity-65 select-none"
+              />
+              <div className="relative z-10 w-20 h-16 flex items-center justify-center">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-1 rounded-full bg-[#8B5CF6]/40 blur-xl"
+                />
+                <img
+                  src="/assets/icons/orbit-core-crystal.png"
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  className="relative z-10 w-full h-full object-contain drop-shadow-[0_6px_18px_rgba(139,92,246,0.65)]"
+                />
+              </div>
+              <div className="relative z-10 mt-1.5 w-full flex items-center justify-center gap-3 px-2">
+                <span
+                  aria-hidden="true"
+                  className="h-px flex-1 max-w-[64px] bg-gradient-to-r from-transparent to-[#8B5CF6]/60"
+                />
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DDD6FE] whitespace-nowrap">
+                  Tap a Planet to Explore
+                </p>
+                <span
+                  aria-hidden="true"
+                  className="h-px flex-1 max-w-[64px] bg-gradient-to-l from-transparent to-[#8B5CF6]/60"
+                />
+              </div>
+            </div>
+
+            {/* Vertical Orbital Spine + Spacious Glass Category Cards */}
+            <div className="relative pl-6">
+              <div
+                className="pointer-events-none absolute left-[7px] top-10 bottom-10 w-[1.5px] bg-gradient-to-b from-[#A855F7] via-[#38BDF8]/70 via-[#B6F36A]/75 to-[#C084FC]/80"
+                aria-hidden="true"
+              />
+              <div className="space-y-3">
+                {universeCategories.map((category, idx) => {
+                  const theme = getPlanetTheme(category.id);
+                  const isSelected = category.id === selectedCategory.id;
+                  const spriteSrc = getMobileOrbitSprite(category.id);
+                  const dotClass =
+                    MOBILE_NODE_DOT_CLASSES[category.id as FeaturedUniverseId] ??
+                    MOBILE_NODE_DOT_CLASSES['artificial-intelligence'];
+
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      onClick={() => setSelectedCategoryId(category.id)}
+                      aria-pressed={isSelected}
+                      className={`group relative w-full min-h-[84px] rounded-2xl p-3.5 flex items-center gap-3 text-left transition-all border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A] ${
+                        isSelected
+                          ? 'sq-kit-card border-[#A855F7]/85 shadow-[0_0_24px_-6px_rgba(139,92,246,0.58)]'
+                          : 'bg-[#0C1124]/85 border-white/10 hover:border-[#8B5CF6]/50'
+                      }`}
+                    >
+                      {/* Orbital Spine Node Dot */}
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute -left-[22px] top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-[#070B19] transition-transform ${dotClass} ${
+                          isSelected ? 'scale-125 ring-2 ring-white/40' : 'opacity-85'
+                        }`}
+                      />
+
+                      {/* Category 3D Icon + Colored Orbital Ring */}
+                      <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
+                        <div
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-0 rounded-full blur-md transition-opacity ${
+                            isSelected ? 'opacity-75' : 'opacity-40 group-hover:opacity-65'
+                          }`}
+                          style={{ background: theme.glowColor }}
+                        />
+                        <svg
+                          viewBox="0 0 100 100"
+                          className="pointer-events-none absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)]"
+                          style={{ transform: `rotate(${theme.ringTilt}deg)` }}
+                          aria-hidden="true"
+                        >
+                          <ellipse
+                            cx="50"
+                            cy="50"
+                            rx="46"
+                            ry="17"
+                            fill="none"
+                            stroke={theme.ringColor}
+                            strokeOpacity={isSelected ? 0.92 : 0.55}
+                            strokeWidth={isSelected ? 2 : 1.5}
+                          />
+                        </svg>
+                        <img
+                          src={spriteSrc}
+                          alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                          decoding="async"
+                          draggable={false}
+                          className={`relative z-10 w-12 h-12 object-contain select-none transition-transform duration-200 ${
+                            isSelected ? 'scale-105' : 'group-hover:scale-105'
+                          }`}
+                        />
+                      </div>
+
+                      {/* Category Content */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono-num text-[11px] font-medium text-[#9CA3AF]">
+                            Orbit 0{idx + 1}
+                          </span>
+                          <span
+                            className={`font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-white/10 bg-[#070B19]/80 whitespace-nowrap shrink-0 ${theme.accentText}`}
+                          >
+                            {category.skillCount} skills · {category.questCount} quests
+                          </span>
+                        </div>
+                        <p className="font-display text-[15px] font-bold text-[#F3F4F6] leading-snug mt-1">
+                          {category.name}
+                        </p>
+                        <p className="text-xs text-[#9CA3AF] leading-relaxed mt-0.5 line-clamp-2">
+                          {category.outcomeSummary}
+                        </p>
+                      </div>
+
+                      {/* Clickable Arrow Indicator */}
+                      <span
+                        aria-hidden="true"
+                        className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                          isSelected
+                            ? 'border-[#C4B5FD]/75 bg-[#8B5CF6]/25 text-white shadow-[0_0_12px_rgba(139,92,246,0.45)]'
+                            : 'border-white/15 bg-[#121730]/85 text-[#9CA3AF] group-hover:border-[#8B5CF6]/60 group-hover:text-white'
+                        }`}
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT 5 COLS (Desktop) / Below Spine (Mobile): Holographic Category Detail Section */}
           <div className="lg:col-span-5">
             <div
               key={selectedCategory.id}
-              className="sq-kit-card rounded-3xl p-6 sm:p-7 relative overflow-hidden transition-all duration-300"
+              className="sq-kit-card rounded-3xl p-5 sm:p-6 lg:p-7 relative overflow-hidden transition-all duration-300"
             >
               <div
                 className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full blur-3xl opacity-35 transition-colors duration-300"
@@ -492,74 +713,105 @@ export function SkillUniverseSection() {
               />
 
               <div className="relative z-10 space-y-5">
-                {/* Category Identity Header */}
-                <div className="flex items-center gap-4">
-                  <PlanetOrb categoryId={selectedCategory.id} active size="sm" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                {/* Category Identity Header with 3D Pedestal Showcase */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="relative w-28 h-24 sm:w-32 sm:h-28 flex items-center justify-center shrink-0 mx-auto sm:mx-0">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-2 rounded-full blur-2xl opacity-55"
+                      style={{ background: selectedTheme.glowColor }}
+                    />
+                    <img
+                      src={getCategorySectorPedestalPath(selectedCategory.id)}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className="relative z-10 w-full h-full object-contain drop-shadow-[0_12px_26px_rgba(139,92,246,0.58)]"
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
                       <KitCategoryBadge categoryId={selectedCategory.id} />
-                      <span className={`text-[11px] font-semibold ${selectedTheme.accentText}`}>
-                        Active Sector
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[#B6F36A]/35 bg-[#0F1B24]/90 ${selectedTheme.accentText}`}
+                      >
+                        <Zap className="w-3 h-3 text-[#B6F36A]" aria-hidden="true" />
+                        <span>Active Sector</span>
                       </span>
                     </div>
-                    <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#F3F4F6] leading-tight">
+                    <h3 className="font-display text-xl sm:text-[22px] font-extrabold text-[#F3F4F6] leading-tight">
                       {selectedCategory.name}
                     </h3>
-                    <p className="font-mono-num text-xs text-[#9CA3AF] mt-1">
+                    <p className="font-mono-num text-xs text-[#9CA3AF] mt-1 tabular-nums">
                       {selectedCategory.skillCount} Skills · {selectedCategory.questCount} Practical Quests
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed mt-2">
+                      {selectedCategory.description}
                     </p>
                   </div>
                 </div>
 
-                {/* Description */}
-                <p className="text-sm text-[#D1D5DB] leading-relaxed">
-                  {selectedCategory.description}
-                </p>
-
-                {/* Available Skills */}
+                {/* Available Core Skills Presentation */}
                 {categorySkills.length > 0 && (
-                  <div className="space-y-2">
+                  <div className="space-y-2.5 pt-1">
                     <p className="text-xs font-semibold text-[#C4B5FD] inline-flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-[#B6F36A]" aria-hidden="true" />
+                      <Layers className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
                       <span>Available Core Skills</span>
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {categorySkills.map((skill) => (
                         <span
                           key={skill}
-                          className="text-xs font-medium text-[#F3F4F6] bg-[#141C38]/90 border border-[#8B5CF6]/30 px-3 py-1 rounded-full"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F3F4F6] bg-[#121834]/95 border border-[#8B5CF6]/35 px-3 py-1.5 rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                         >
-                          {skill}
+                          {renderSkillPillIcon(skill)}
+                          <span>{skill}</span>
                         </span>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {/* Learning Path & Practical Quests */}
-                <div className="space-y-3 pt-2 border-t border-white/10">
+                {/* Learning Path & Practical Quests Presentation */}
+                <div className="space-y-3.5 pt-3 border-t border-white/10">
                   {categoryPaths.map((path) => (
                     <div
                       key={path.id}
-                      className="rounded-xl border border-[#8B5CF6]/25 bg-[#0B1022]/85 p-3.5 flex items-center justify-between gap-3"
+                      className="relative overflow-hidden rounded-2xl border border-[#8B5CF6]/30 bg-gradient-to-br from-[#111633]/95 via-[#0C1026]/95 to-[#171236]/95 p-4 flex items-center justify-between gap-3"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[11px] font-semibold text-[#B6F36A] inline-flex items-center gap-1">
-                            <Layers className="w-3 h-3" aria-hidden="true" />
+                      <img
+                        src="/assets/decorative/mountain-silhouette-purple.png"
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        className="pointer-events-none absolute -right-4 bottom-0 w-40 h-16 object-cover object-bottom opacity-45 select-none"
+                      />
+                      <div className="relative z-10 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                          <span className="text-[11px] font-semibold text-[#B6F36A] inline-flex items-center gap-1.5">
+                            <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Learning Path</span>
                           </span>
                           <KitDifficultyBadge difficulty={path.difficulty} />
                         </div>
-                        <p className="font-display text-sm font-bold text-[#F3F4F6] truncate">
+                        <p className="font-display text-sm sm:text-[15px] font-bold text-[#F3F4F6] leading-snug">
                           {path.title}
                         </p>
                       </div>
-                      <KitStatChip icon="clock" label={`${path.estimatedHours}h`} />
+                      <KitStatChip
+                        icon="clock"
+                        label={`${path.estimatedHours}h`}
+                        className="relative z-10 shrink-0"
+                      />
                     </div>
                   ))}
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <p className="text-xs font-semibold text-[#C4B5FD] inline-flex items-center gap-1.5">
                       <Target className="w-3.5 h-3.5 text-[#B6F36A]" aria-hidden="true" />
                       <span>Practical Quests</span>
@@ -570,23 +822,40 @@ export function SkillUniverseSection() {
                           key={quest.id}
                           type="button"
                           onClick={() => navigate('quest-detail', { questId: quest.id })}
-                          className="w-full min-h-[44px] rounded-xl border border-[#8B5CF6]/25 bg-[#0D1328]/90 hover:border-[#8B5CF6]/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors group"
+                          className="w-full min-h-[56px] rounded-2xl border border-[#8B5CF6]/25 bg-[#0D1328]/90 hover:border-[#8B5CF6]/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-all group"
                         >
-                          <div className="min-w-0">
-                            <p className="text-xs sm:text-sm font-semibold text-[#F3F4F6] group-hover:text-[#B6F36A] truncate transition-colors">
+                          <div className="w-10 h-10 rounded-xl bg-[#131935]/90 border border-[#8B5CF6]/30 p-1 flex items-center justify-center shrink-0">
+                            <img
+                              src={getQuestPedestalSpritePath(quest.id, quest.categoryId)}
+                              alt=""
+                              aria-hidden="true"
+                              loading="lazy"
+                              decoding="async"
+                              draggable={false}
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs sm:text-sm font-semibold text-[#F3F4F6] group-hover:text-[#B6F36A] leading-snug line-clamp-2 sm:truncate transition-colors">
                               {quest.title}
                             </p>
-                            <p className="text-[11px] text-[#9CA3AF] inline-flex items-center gap-2 mt-0.5">
+                            <p className="text-[11px] text-[#9CA3AF] inline-flex items-center gap-2 mt-0.5 tabular-nums">
                               <span>{quest.difficulty}</span>
                               <span aria-hidden="true">·</span>
-                              <span>{quest.estimatedMinutes}m</span>
+                              <span>{quest.estimatedMinutes} min</span>
                             </p>
                           </div>
-                          <KitStatChip
-                            icon="sq-emblem-3d"
-                            label={`+${quest.xpReward} XP`}
-                            tone="lime"
-                          />
+                          <div className="flex items-center gap-2 shrink-0">
+                            <KitStatChip
+                              icon="sq-emblem-3d"
+                              label={`+${quest.xpReward} XP`}
+                              tone="lime"
+                            />
+                            <ChevronRight
+                              className="w-4 h-4 text-[#9CA3AF] group-hover:text-white transition-transform group-hover:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          </div>
                         </button>
                       ))}
                     </div>
@@ -599,7 +868,7 @@ export function SkillUniverseSection() {
                   onClick={() =>
                     navigate('explore', { categoryFilter: selectedCategory.id })
                   }
-                  className="sq-btn-primary w-full min-h-[46px] px-5 py-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2"
+                  className="sq-btn-primary w-full min-h-[46px] px-5 py-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <span>Explore {selectedCategory.shortName}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />

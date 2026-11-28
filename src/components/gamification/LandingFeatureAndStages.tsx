@@ -142,6 +142,15 @@ export function FeaturePillarsBlueprintSection() {
             onClick={() => navigate(panel.route)}
             className="sq-kit-card-interactive group relative text-left rounded-2xl p-5 sm:p-6 flex items-center justify-between gap-4 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A]"
           >
+            <img
+              src="/assets/ui-elements/pattern-dot-matrix.webp"
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="pointer-events-none absolute right-2 top-1 w-28 h-20 object-cover opacity-[0.14] mix-blend-screen"
+            />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -left-10 -bottom-10 w-44 h-44 rounded-full blur-3xl opacity-25 group-hover:opacity-45 transition-opacity"
@@ -191,6 +200,14 @@ export function HowSkillQuestWorksBlueprintSection() {
     >
       {/* Atmospheric Mountain Peaks & Purple Horizon Backdrop using extracted 3D mountain range */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <img
+          src="/assets/backgrounds/section-aurora-mountains.webp"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-cover opacity-[0.16] mix-blend-screen"
+        />
         <div
           className="absolute inset-0"
           style={{

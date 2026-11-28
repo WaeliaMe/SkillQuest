@@ -3,6 +3,7 @@ export type ViewRoute =
   | 'dashboard'
   | 'skill-map'
   | 'explore'
+  | 'sub-skill'
   | 'my-learning'
   | 'assessment'
   | 'quests'
@@ -10,16 +11,40 @@ export type ViewRoute =
   | 'portfolio'
   | 'achievements'
   | 'levels'
-  | 'profile';
+  | 'profile'
+  | 'ai-studio';
 
 export type DemoPersonaId = 'experienced' | 'fresh';
 
 export type SkillCategoryId =
-  | 'ai-productivity'
+  | 'programming-software'
+  | 'artificial-intelligence'
+  | 'design-creativity'
   | 'digital-marketing'
+  | 'entrepreneurship-pm'
+  | 'finance-business'
+  | 'data-analytics'
+  | 'cybersecurity'
+  | 'blockchain-web3'
+  | 'languages-communication'
+  | 'content-media'
+  | '3d-animation'
+  | 'ecommerce'
+  | 'cloud-infrastructure'
+  | 'engineering-robotics'
+  | 'productivity-personal'
+  | 'sales-negotiation'
+  | 'science-research'
+  | 'architecture-spatial'
+  | 'sports-fitness';
+
+export type LegacySkillCategoryId =
+  | 'ai-productivity'
   | 'professional-communication'
   | 'business-entrepreneurship'
   | 'technology-digital';
+
+export type AnySkillCategoryId = SkillCategoryId | LegacySkillCategoryId;
 
 export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 
@@ -27,6 +52,7 @@ export type ProjectStatus = 'Verified' | 'Under Review';
 
 export interface SkillCategory {
   id: SkillCategoryId;
+  order: number;
   name: string;
   shortName: string;
   description: string;
@@ -34,6 +60,57 @@ export interface SkillCategory {
   skillCount: number;
   questCount: number;
   imageUrl?: string;
+}
+
+export interface SubSkill {
+  id: string;
+  categoryId: SkillCategoryId;
+  name: string;
+  shortDescription: string;
+  difficulty: DifficultyLevel;
+  estimatedHours: number;
+  tags: string[];
+  learningPathTitle: string;
+  learningPathSummary: string;
+  questIds: string[];
+}
+
+export interface LessonExercise {
+  title: string;
+  prompt: string;
+  hint: string;
+  deliverableSteps: string[];
+}
+
+export interface LessonQuiz {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface Lesson {
+  id: string;
+  moduleId: string;
+  subSkillId: string;
+  order: number;
+  title: string;
+  durationMinutes: number;
+  xpReward: number;
+  objectives: string[];
+  conceptSummary: string;
+  practicalExample: string;
+  exercise: LessonExercise;
+  quiz: LessonQuiz;
+}
+
+export interface LearningModule {
+  id: string;
+  subSkillId: string;
+  order: number;
+  title: string;
+  summary: string;
+  lessons: Lesson[];
 }
 
 export interface LearningPath {
@@ -46,6 +123,7 @@ export interface LearningPath {
   skillsFocused: string[];
   questIds: string[];
   careerOutcome: string;
+  subSkillIds?: string[];
 }
 
 export interface QuestRequirement {
@@ -59,6 +137,7 @@ export interface Quest {
   title: string;
   categoryId: SkillCategoryId;
   pathId: string;
+  subSkillId?: string;
   difficulty: DifficultyLevel;
   estimatedMinutes: number;
   xpReward: number;
@@ -185,6 +264,8 @@ export interface WeeklyDayProgress {
   completed: boolean;
 }
 
+export type LearningLanguage = 'en' | 'ar';
+
 export interface LearnerProfile {
   personaId: DemoPersonaId;
   displayName: string;
@@ -192,6 +273,7 @@ export interface LearnerProfile {
   headline: string;
   bio: string;
   avatarUrl?: string;
+  preferredLanguage?: LearningLanguage;
   xp: number;
   streakDays: number;
   lastDailyClaimDate?: string;
@@ -201,11 +283,180 @@ export interface LearnerProfile {
   enrolledPathIds: string[];
   completedQuestIds: string[];
   questChecklist: Record<string, string[]>;
+  completedLessonIds?: string[];
+  lessonQuizScores?: Record<string, number>;
+  lastLessonBySubSkill?: Record<string, string>;
+  activeSubSkillId?: string;
   unlockedAchievementIds: string[];
   claimedRewardMilestones?: number[];
   portfolioProjects: PortfolioProject[];
   skillsProgress: SkillProgress[];
   assessmentResult: AssessmentResult | null;
+  learningMemory?: LearningMemoryState;
+}
+
+export type StudioLearningMode =
+  | 'teach-me'
+  | 'explain-this'
+  | 'test-knowledge'
+  | 'practice-with-me'
+  | 'coach-me'
+  | 'introduce-lesson'
+  | 're-explain-gap';
+
+export type TeachingCycleStage =
+  | 'understand'
+  | 'explore'
+  | 'practice'
+  | 'evaluate'
+  | 'improve'
+  | 'apply'
+  | 'reflect';
+
+export type LearningBoardType =
+  | 'concept'
+  | 'flowchart'
+  | 'process'
+  | 'concept_map'
+  | 'comparison'
+  | 'chart'
+  | 'timeline'
+  | 'decision'
+  | 'workflow'
+  | 'architecture'
+  | 'code'
+  | 'instructions'
+  | 'summary';
+
+export interface LearningBoardStep {
+  step: string;
+  title: string;
+  detail: string;
+}
+
+export interface LearningBoardNode {
+  label: string;
+  role: string;
+}
+
+export interface LearningBoardTimelineItem {
+  marker: string;
+  title: string;
+  detail: string;
+}
+
+export interface LearningBoardDecisionFlow {
+  startLabel: string;
+  conditionLabel: string;
+  yesLabel: string;
+  yesOutcome: string;
+  noLabel: string;
+  noOutcome: string;
+  resultLabel: string;
+}
+
+export interface LearningBoardComparison {
+  headers: string[];
+  rows: string[][];
+}
+
+export interface LearningBoardCodeExample {
+  language: string;
+  title: string;
+  code: string;
+  caption?: string;
+}
+
+export interface LearningBoardChartItem {
+  label: string;
+  value: number;
+  highlight?: boolean;
+}
+
+export interface LearningBoardChart {
+  title: string;
+  unit?: string;
+  showTrendLine?: boolean;
+  items: LearningBoardChartItem[];
+}
+
+export interface LearningBoardConceptBranch {
+  label: string;
+  detail: string;
+}
+
+export interface LearningBoardConceptMap {
+  center: string;
+  branches: LearningBoardConceptBranch[];
+}
+
+export interface LearningBoardArchitectureLayer {
+  layer: string;
+  components: string[];
+  role: string;
+}
+
+export interface LearningBoardData {
+  title: string;
+  type: LearningBoardType | string;
+  summary: string;
+  inShort?: string;
+  keywords?: string[];
+  shouldShowVisual?: boolean;
+  steps?: LearningBoardStep[];
+  diagramNodes?: LearningBoardNode[];
+  timeline?: LearningBoardTimelineItem[];
+  decisionFlow?: LearningBoardDecisionFlow;
+  comparison?: LearningBoardComparison;
+  chartData?: LearningBoardChart;
+  conceptMap?: LearningBoardConceptMap;
+  architectureLayers?: LearningBoardArchitectureLayer[];
+  codeExample?: LearningBoardCodeExample;
+  keyTakeaways?: string[];
+}
+
+export interface LessonEvaluationResult {
+  score: number;
+  passed: boolean;
+  cycleStage: TeachingCycleStage;
+  summary: string;
+  strengths: string[];
+  mistakes: string[];
+  improvementGuidance: string;
+  applyChallenge: string;
+  nextRecommendation: string;
+  visualBoard?: LearningBoardData;
+  model?: string;
+  evaluatedAt: string;
+}
+
+export interface LearningMemoryState {
+  understoodTopics: string[];
+  needsReviewTopics: string[];
+  learningGoals: string[];
+  recommendedNextStep?: string;
+  lastCoachSummary?: string;
+  updatedAt?: string;
+}
+
+export interface MentorChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  mode: StudioLearningMode;
+  cycleStage?: TeachingCycleStage;
+  hint?: string;
+  boardContent?: LearningBoardData;
+  shouldShowVisual?: boolean;
+  suggestedPrompts?: string[];
+  timestamp: string;
+}
+
+export interface AiStudioLaunchIntent {
+  subSkillId?: string;
+  lessonId?: string;
+  mode?: StudioLearningMode;
+  initialPrompt?: string;
 }
 
 export interface QuestSubmissionInput {
@@ -215,9 +466,8 @@ export interface QuestSubmissionInput {
   reflection: string;
 }
 
-// Clean architectural boundary prepared for future Supabase + Pi Network Auth adapters
 export interface AuthProviderAdapter {
-  providerName: 'local-demo' | 'pi-network';
+  providerName: 'local-demo' | 'pi-network' | 'supabase';
   isAuthenticated: boolean;
   userHandle: string | null;
 }

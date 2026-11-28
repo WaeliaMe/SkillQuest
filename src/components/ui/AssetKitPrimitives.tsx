@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
-import { DifficultyLevel, SkillCategoryId } from '../../types/skillquest';
+import { normalizeCategoryId } from '../../data/taxonomy';
+import { AnySkillCategoryId, DifficultyLevel, SkillCategoryId } from '../../types/skillquest';
 
 export type AssetIconName =
   | 'ai-brain-chip'
@@ -212,29 +213,294 @@ export function MountainBackdrop({
   );
 }
 
-export function getCategoryAssetName(categoryId: SkillCategoryId): AssetIconName {
-  switch (categoryId) {
-    case 'ai-productivity':
+export function getCategoryAssetName(categoryId: AnySkillCategoryId | string): AssetIconName {
+  const normalized = normalizeCategoryId(categoryId);
+  switch (normalized) {
+    case 'programming-software':
+      return 'code-laptop';
+    case 'artificial-intelligence':
       return 'ai-brain-chip';
+    case 'design-creativity':
+      return 'lightbulb';
     case 'digital-marketing':
       return 'rocket';
-    case 'professional-communication':
-      return 'chat-bubbles';
-    case 'business-entrepreneurship':
+    case 'entrepreneurship-pm':
       return 'growth-pedestal';
-    case 'technology-digital':
-      return 'code-laptop';
+    case 'finance-business':
+      return 'growth-chart';
+    case 'data-analytics':
+      return 'project-layers';
+    case 'cybersecurity':
+      return 'verified-shield';
+    case 'blockchain-web3':
+      return 'globe-orbit';
+    case 'languages-communication':
+      return 'chat-bubbles';
+    case 'content-media':
+      return 'play-video';
+    case '3d-animation':
+      return 'code-tile';
+    case 'ecommerce':
+      return 'briefcase';
+    case 'cloud-infrastructure':
+      return 'sq-emblem-3d';
+    case 'engineering-robotics':
+      return 'target-growth';
+    case 'productivity-personal':
+      return 'calendar';
+    case 'sales-negotiation':
+      return 'handshake';
+    case 'science-research':
+      return 'learn-books';
+    case 'architecture-spatial':
+      return 'mountain-flag';
+    case 'sports-fitness':
+      return 'streak-flame';
     default:
       return 'target-growth';
   }
 }
 
+export function getCategoryTileAssetPath(categoryId: AnySkillCategoryId | string): string {
+  const normalized = normalizeCategoryId(categoryId);
+  switch (normalized) {
+    case 'artificial-intelligence':
+      return '/assets/skill-categories/cat-ai.png';
+    case 'programming-software':
+      return '/assets/skill-categories/cat-programming.png';
+    case 'design-creativity':
+      return '/assets/skill-categories/cat-design.png';
+    case 'digital-marketing':
+      return '/assets/skill-categories/cat-marketing.png';
+    case 'entrepreneurship-pm':
+      return '/assets/skill-categories/cat-entrepreneurship.png';
+    case 'finance-business':
+      return '/assets/skill-categories/cat-business.png';
+    case 'data-analytics':
+      return '/assets/skill-categories/cat-analytics.png';
+    case 'cybersecurity':
+      return '/assets/icons/icon-requirements.png';
+    case 'blockchain-web3':
+      return '/assets/decorative/constellation-hex-core.png';
+    case 'languages-communication':
+      return '/assets/skill-categories/cat-languages.png';
+    case 'content-media':
+      return '/assets/icons/icon-lesson.png';
+    case '3d-animation':
+      return '/assets/icons/icon-project.png';
+    case 'ecommerce':
+      return '/assets/icons/icon-portfolio.png';
+    case 'cloud-infrastructure':
+      return '/assets/skill-categories/cat-data.png';
+    case 'engineering-robotics':
+      return '/assets/icons/icon-automation.png';
+    case 'productivity-personal':
+      return '/assets/skill-categories/cat-productivity.png';
+    case 'sales-negotiation':
+      return '/assets/icons/icon-team.png';
+    case 'science-research':
+      return '/assets/icons/icon-prototype.png';
+    case 'architecture-spatial':
+      return '/assets/icons/icon-course.png';
+    case 'sports-fitness':
+      return '/assets/icons/icon-progress.png';
+    default:
+      return '/assets/icons/icon-explore.png';
+  }
+}
+
+export function CategoryTileVisual({
+  categoryId,
+  size = 'md',
+  active = false,
+  className = '',
+}: {
+  categoryId: AnySkillCategoryId | string;
+  size?: 'sm' | 'md' | 'lg';
+  active?: boolean;
+  className?: string;
+}) {
+  const src = getCategoryTileAssetPath(categoryId);
+  const dim =
+    size === 'sm' ? 'w-10 h-10' : size === 'lg' ? 'w-14 h-14' : 'w-12 h-12';
+
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      className={`object-contain select-none shrink-0 rounded-xl transition-transform duration-200 ${dim} ${
+        active
+          ? 'drop-shadow-[0_0_16px_rgba(182,243,106,0.48)] ring-1 ring-[#B6F36A]/55'
+          : 'drop-shadow-[0_6px_14px_rgba(139,92,246,0.42)]'
+      } ${className}`}
+    />
+  );
+}
+
+export function getQuestArtworkPath(
+  questId: string,
+  categoryId: AnySkillCategoryId | string
+): string {
+  if (questId === 'quest-ai-research') return '/assets/quest-images/quest-ai-research.webp';
+  if (questId === 'quest-mkt-campaign' || questId.includes('mkt') || questId.includes('growth')) {
+    return '/assets/quest-images/quest-digital-marketing.webp';
+  }
+  if (questId.includes('automation') || questId.includes('workflow')) {
+    return '/assets/quest-images/quest-automation.webp';
+  }
+
+  const normalized = normalizeCategoryId(categoryId);
+  switch (normalized) {
+    case 'artificial-intelligence':
+      return '/assets/quest-images/quest-ai-research.webp';
+    case 'digital-marketing':
+    case 'sales-negotiation':
+    case 'ecommerce':
+      return '/assets/quest-images/quest-digital-marketing.webp';
+    case 'engineering-robotics':
+    case 'productivity-personal':
+    case 'cloud-infrastructure':
+      return '/assets/quest-images/quest-automation.webp';
+    case 'programming-software':
+    case 'cybersecurity':
+    case '3d-animation':
+      return '/assets/illustrations/ill-code-laptop.webp';
+    case 'finance-business':
+    case 'data-analytics':
+      return '/assets/illustrations/ill-growth-chart.webp';
+    case 'entrepreneurship-pm':
+      return '/assets/illustrations/ill-rocket-launch.webp';
+    case 'science-research':
+    case 'languages-communication':
+      return '/assets/illustrations/ill-graduation-books.webp';
+    default:
+      return '/assets/illustrations/ill-target-bullseye.webp';
+  }
+}
+
+export function getQuestPedestalSpritePath(
+  questId: string,
+  categoryId: AnySkillCategoryId | string
+): string {
+  if (questId === 'quest-prompt-sop') {
+    return '/assets/illustrations/pedestal-checklist.png';
+  }
+  if (questId === 'quest-research-matrix' || questId === 'quest-kpi-workbook' || questId === 'quest-launch-sprint') {
+    return '/assets/illustrations/pedestal-growth-chart.png';
+  }
+  if (questId === 'quest-schema-blueprint') {
+    return '/assets/illustrations/pedestal-database.png';
+  }
+  if (questId.includes('automation') || questId.includes('workflow')) {
+    return '/assets/illustrations/pedestal-robot-arm.png';
+  }
+  if (questId.includes('mkt') || questId.includes('growth') || questId === 'quest-landing-teardown') {
+    return '/assets/skill-categories/orbit-marketing-megaphone.png';
+  }
+
+  const normalized = normalizeCategoryId(categoryId);
+  switch (normalized) {
+    case 'artificial-intelligence':
+    case 'engineering-robotics':
+    case 'productivity-personal':
+      return '/assets/illustrations/pedestal-robot-arm.png';
+    case 'programming-software':
+      return '/assets/illustrations/pedestal-code-laptop.png';
+    case 'data-analytics':
+    case 'cloud-infrastructure':
+    case 'cybersecurity':
+      return '/assets/illustrations/pedestal-database.png';
+    case 'digital-marketing':
+    case 'sales-negotiation':
+    case 'ecommerce':
+      return '/assets/skill-categories/orbit-marketing-megaphone.png';
+    case 'entrepreneurship-pm':
+    case 'finance-business':
+      return '/assets/skill-categories/orbit-business-briefcase.png';
+    case 'languages-communication':
+    case 'content-media':
+      return '/assets/skill-categories/orbit-languages-bubbles.png';
+    default:
+      return '/assets/illustrations/pedestal-planet-orbit.png';
+  }
+}
+
+export function getQuestMobileIllustrationPath(
+  questId: string,
+  categoryId: AnySkillCategoryId | string
+): string {
+  return getQuestPedestalSpritePath(questId, categoryId);
+}
+
+export function getCategorySectorPedestalPath(categoryId: AnySkillCategoryId | string): string {
+  const normalized = normalizeCategoryId(categoryId);
+  switch (normalized) {
+    case 'programming-software':
+      return '/assets/illustrations/pedestal-code-laptop.png';
+    case 'artificial-intelligence':
+      return '/assets/skill-categories/orbit-ai-chip.png';
+    case 'digital-marketing':
+    case 'sales-negotiation':
+    case 'ecommerce':
+      return '/assets/skill-categories/orbit-marketing-megaphone.png';
+    case 'languages-communication':
+    case 'content-media':
+      return '/assets/skill-categories/orbit-languages-bubbles.png';
+    case 'entrepreneurship-pm':
+    case 'finance-business':
+      return '/assets/skill-categories/orbit-business-briefcase.png';
+    case 'data-analytics':
+    case 'cloud-infrastructure':
+      return '/assets/illustrations/pedestal-database.png';
+    case 'engineering-robotics':
+      return '/assets/illustrations/pedestal-robot-arm.png';
+    default:
+      return '/assets/illustrations/pedestal-planet-orbit.png';
+  }
+}
+
+export function getRankBadgeImagePath(
+  tierId: 'starter' | 'explorer' | 'specialist' | 'expert' | 'master'
+): string {
+  switch (tierId) {
+    case 'starter':
+      return '/assets/level-badges/badge-beginner.png';
+    case 'explorer':
+      return '/assets/level-badges/badge-intermediate.png';
+    case 'specialist':
+      return '/assets/level-badges/badge-advanced.png';
+    case 'expert':
+      return '/assets/level-badges/badge-expert.png';
+    case 'master':
+      return '/assets/level-badges/badge-master.png';
+  }
+}
+
 const CATEGORY_SHORT_LABELS: Record<SkillCategoryId, string> = {
-  'ai-productivity': 'AI',
+  'programming-software': 'Programming',
+  'artificial-intelligence': 'AI',
+  'design-creativity': 'Design',
   'digital-marketing': 'Marketing',
-  'professional-communication': 'Comms',
-  'business-entrepreneurship': 'Business',
-  'technology-digital': 'Tech',
+  'entrepreneurship-pm': 'Entrepreneurship',
+  'finance-business': 'Finance',
+  'data-analytics': 'Data Analytics',
+  'cybersecurity': 'Cybersecurity',
+  'blockchain-web3': 'Web3 & Pi',
+  'languages-communication': 'Comms',
+  'content-media': 'Content',
+  '3d-animation': '3D & Motion',
+  'ecommerce': 'E-commerce',
+  'cloud-infrastructure': 'Cloud',
+  'engineering-robotics': 'Robotics',
+  'productivity-personal': 'Productivity',
+  'sales-negotiation': 'Sales',
+  'science-research': 'Research',
+  'architecture-spatial': 'Architecture',
+  'sports-fitness': 'Fitness',
 };
 
 export function KitCategoryBadge({
@@ -242,15 +508,16 @@ export function KitCategoryBadge({
   label,
   className = '',
 }: {
-  categoryId: SkillCategoryId;
+  categoryId: AnySkillCategoryId | string;
   label?: string;
   className?: string;
 }) {
+  const normalized = normalizeCategoryId(categoryId);
   return (
     <span
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide bg-gradient-to-b from-[#3B2178]/85 to-[#22144B]/95 text-[#EDE9FE] border border-[#8B5CF6]/55 shadow-[0_0_12px_-4px_rgba(139,92,246,0.65)] whitespace-nowrap ${className}`}
     >
-      {label ?? CATEGORY_SHORT_LABELS[categoryId]}
+      {label ?? CATEGORY_SHORT_LABELS[normalized]}
     </span>
   );
 }

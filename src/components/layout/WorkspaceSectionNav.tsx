@@ -1,0 +1,58 @@
+import React from 'react';
+import { Award, Briefcase, Compass, Crown, GraduationCap, Radar, Sparkles, User } from 'lucide-react';
+import { useSkillQuest } from '../../context/SkillQuestContext';
+import type { ViewRoute } from '../../types/skillquest';
+
+const LEARN_GROUP_ITEMS: {
+  id: ViewRoute;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'explore', label: 'Explore Skills', Icon: Compass },
+  { id: 'my-learning', label: 'My Learning', Icon: GraduationCap },
+  { id: 'skill-map', label: 'Skill Map', Icon: Radar },
+  { id: 'assessment', label: 'Skill Assessment', Icon: Sparkles },
+];
+
+const PROGRESS_GROUP_ITEMS: {
+  id: ViewRoute;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'portfolio', label: 'Portfolio', Icon: Briefcase },
+  { id: 'achievements', label: 'Achievements', Icon: Award },
+  { id: 'levels', label: 'Level & Ranks', Icon: Crown },
+  { id: 'profile', label: 'Profile', Icon: User },
+];
+
+export function WorkspaceSectionNav({ group }: { group: 'learn' | 'progress' }) {
+  const { currentView, navigate } = useSkillQuest();
+  const items = group === 'learn' ? LEARN_GROUP_ITEMS : PROGRESS_GROUP_ITEMS;
+
+  return (
+    <div
+      role="navigation"
+      aria-label={group === 'learn' ? 'Learning tools' : 'Progress and portfolio sections'}
+      className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl border border-[#8B5CF6]/20 bg-[#0B1022]/85"
+    >
+      {items.map(({ id, label, Icon }) => {
+        const active = currentView === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => navigate(id)}
+            className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              active
+                ? 'sq-btn-primary text-white shadow-[0_4px_14px_-4px_rgba(139,92,246,0.7)]'
+                : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5'
+            }`}
+          >
+            <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#B6F36A]' : 'text-[#C4B5FD]'}`} />
+            <span>{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

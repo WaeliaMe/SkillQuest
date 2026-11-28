@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { QUESTS, XP_PER_LEVEL } from '../../data/catalog';
+import { normalizeCategoryId } from '../../data/taxonomy';
 import { SkillCategoryId } from '../../types/skillquest';
 import {
   AssetIcon,
@@ -170,7 +171,7 @@ function HexSkillNode({
 export function SkillMapSection() {
   const { profile, levelInfo, navigate } = useSkillQuest();
   const [timeRange, setTimeRange] = useState<TimeRange>('30D');
-  const [selectedAxisId, setSelectedAxisId] = useState<string>('ai-productivity');
+  const [selectedAxisId, setSelectedAxisId] = useState<string>('artificial-intelligence');
   const [previewSampleOnFresh, setPreviewSampleOnFresh] = useState(false);
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
   const uid = useId().replace(/:/g, '');
@@ -184,19 +185,22 @@ export function SkillMapSection() {
 
   // Compute the 6 Skill Map axes directly from user profile data (or clearly flagged demo preview)
   const axes: SkillAxisItem[] = useMemo(() => {
+    const findSkillEntry = (catId: SkillCategoryId) =>
+      profile.skillsProgress.find((s) => normalizeCategoryId(s.categoryId) === catId);
+
     const getCategoryScore = (catId: SkillCategoryId, fallbackIfAssessed: number) => {
       if (usingSampleDemo) {
-        const sampleMap: Record<SkillCategoryId, number> = {
-          'ai-productivity': 76,
+        const sampleMap: Partial<Record<SkillCategoryId, number>> = {
+          'artificial-intelligence': 76,
           'digital-marketing': 58,
-          'business-entrepreneurship': 52,
-          'technology-digital': 46,
-          'professional-communication': 68,
+          'entrepreneurship-pm': 52,
+          'programming-software': 46,
+          'languages-communication': 68,
         };
-        return sampleMap[catId];
+        return sampleMap[catId] ?? 50;
       }
 
-      const skillEntry = profile.skillsProgress.find((s) => s.categoryId === catId);
+      const skillEntry = findSkillEntry(catId);
       const questsInCat = QUESTS.filter((q) => q.categoryId === catId);
       const completedInCat = questsInCat.filter((q) =>
         profile.completedQuestIds.includes(q.id)
@@ -234,16 +238,14 @@ export function SkillMapSection() {
 
     return [
       {
-        id: 'ai-productivity',
-        label: 'AI & Productivity',
-        shortLabel: 'AI & Productivity',
-        categoryId: 'ai-productivity',
-        score: getCategoryScore('ai-productivity', 18),
-        questsCompleted:
-          profile.skillsProgress.find((s) => s.categoryId === 'ai-productivity')?.questsCompleted ??
-          0,
+        id: 'artificial-intelligence',
+        label: 'Artificial Intelligence',
+        shortLabel: 'AI & Prompts',
+        categoryId: 'artificial-intelligence',
+        score: getCategoryScore('artificial-intelligence', 18),
+        questsCompleted: findSkillEntry('artificial-intelligence')?.questsCompleted ?? 0,
         asset: 'ai-brain-chip',
-        recommendedQuestId: nextQuestForCat('ai-productivity'),
+        recommendedQuestId: nextQuestForCat('artificial-intelligence'),
       },
       {
         id: 'digital-marketing',
@@ -251,35 +253,29 @@ export function SkillMapSection() {
         shortLabel: 'Digital Marketing',
         categoryId: 'digital-marketing',
         score: getCategoryScore('digital-marketing', 14),
-        questsCompleted:
-          profile.skillsProgress.find((s) => s.categoryId === 'digital-marketing')?.questsCompleted ??
-          0,
+        questsCompleted: findSkillEntry('digital-marketing')?.questsCompleted ?? 0,
         asset: 'rocket',
         recommendedQuestId: nextQuestForCat('digital-marketing'),
       },
       {
-        id: 'business-entrepreneurship',
-        label: 'Business & Entrepreneurship',
-        shortLabel: 'Business & Strategy',
-        categoryId: 'business-entrepreneurship',
-        score: getCategoryScore('business-entrepreneurship', 12),
-        questsCompleted:
-          profile.skillsProgress.find((s) => s.categoryId === 'business-entrepreneurship')
-            ?.questsCompleted ?? 0,
+        id: 'entrepreneurship-pm',
+        label: 'Entrepreneurship & PM',
+        shortLabel: 'Entrepreneurship',
+        categoryId: 'entrepreneurship-pm',
+        score: getCategoryScore('entrepreneurship-pm', 12),
+        questsCompleted: findSkillEntry('entrepreneurship-pm')?.questsCompleted ?? 0,
         asset: 'growth-pedestal',
-        recommendedQuestId: nextQuestForCat('business-entrepreneurship'),
+        recommendedQuestId: nextQuestForCat('entrepreneurship-pm'),
       },
       {
-        id: 'technology-digital',
-        label: 'Technology & Data',
-        shortLabel: 'Technology & Data',
-        categoryId: 'technology-digital',
-        score: getCategoryScore('technology-digital', 16),
-        questsCompleted:
-          profile.skillsProgress.find((s) => s.categoryId === 'technology-digital')
-            ?.questsCompleted ?? 0,
+        id: 'programming-software',
+        label: 'Programming & Software',
+        shortLabel: 'Software & Data',
+        categoryId: 'programming-software',
+        score: getCategoryScore('programming-software', 16),
+        questsCompleted: findSkillEntry('programming-software')?.questsCompleted ?? 0,
         asset: 'code-laptop',
-        recommendedQuestId: nextQuestForCat('technology-digital'),
+        recommendedQuestId: nextQuestForCat('programming-software'),
       },
       {
         id: 'problem-solving',
@@ -293,16 +289,14 @@ export function SkillMapSection() {
           QUESTS.find((q) => !profile.completedQuestIds.includes(q.id))?.id ?? QUESTS[0].id,
       },
       {
-        id: 'professional-communication',
-        label: 'Communication',
+        id: 'languages-communication',
+        label: 'Languages & Communication',
         shortLabel: 'Communication',
-        categoryId: 'professional-communication',
-        score: getCategoryScore('professional-communication', 15),
-        questsCompleted:
-          profile.skillsProgress.find((s) => s.categoryId === 'professional-communication')
-            ?.questsCompleted ?? 0,
+        categoryId: 'languages-communication',
+        score: getCategoryScore('languages-communication', 15),
+        questsCompleted: findSkillEntry('languages-communication')?.questsCompleted ?? 0,
         asset: 'chat-bubbles',
-        recommendedQuestId: nextQuestForCat('professional-communication'),
+        recommendedQuestId: nextQuestForCat('languages-communication'),
       },
     ];
   }, [

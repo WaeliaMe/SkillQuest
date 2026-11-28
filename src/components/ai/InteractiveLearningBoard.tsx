@@ -1,0 +1,861 @@
+import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import {
+  ArrowDown,
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  CalendarClock,
+  Check,
+  Code2,
+  Copy,
+  Eye,
+  GitBranch,
+  GitFork,
+  Layers,
+  ListChecks,
+  Network,
+  Server,
+  Sparkles,
+  Table2,
+} from 'lucide-react';
+import type { LearningBoardData, LearningLanguage } from '../../types/skillquest';
+
+interface InteractiveLearningBoardProps {
+  board: LearningBoardData;
+  isLiveAiBoard: boolean;
+  language?: LearningLanguage;
+  activeInspectLabel?: string | null;
+  isAnimatingFlow?: boolean;
+  revealedCount?: number;
+  activeElementIndex?: number;
+  totalVisualSteps?: number;
+  revealAll?: boolean;
+  onToggleRevealAll?: () => void;
+  onInspectElement?: (label: string, detail?: string) => void;
+  onPracticePrompt?: (prompt: string) => void;
+}
+
+const BOARD_TYPE_META: Record<
+  string,
+  {
+    labelEn: string;
+    labelAr: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  concept: { labelEn: 'Concept Breakdown', labelAr: 'تفصيل المفهوم', Icon: BookOpen },
+  flowchart: { labelEn: 'Flowchart', labelAr: 'مخطط انسيابي', Icon: GitBranch },
+  process: { labelEn: 'Process Diagram', labelAr: 'مخطط العمليات', Icon: Layers },
+  workflow: { labelEn: 'Step-by-Step Workflow', labelAr: 'سير العمل خطوة بخطوة', Icon: GitBranch },
+  decision: { labelEn: 'Decision Flowchart', labelAr: 'مخطط القرار المنطقي', Icon: GitFork },
+  timeline: { labelEn: 'Timeline & Stages', labelAr: 'الخط الزمني والمراحل', Icon: CalendarClock },
+  concept_map: { labelEn: 'Concept Map', labelAr: 'خريطة المفاهيم', Icon: Network },
+  architecture: { labelEn: 'System Architecture', labelAr: 'بنية النظام', Icon: Server },
+  chart: { labelEn: 'Data & Trend Chart', labelAr: 'رسم بياني تحليلي', Icon: BarChart3 },
+  comparison: { labelEn: 'Comparison Table', labelAr: 'جدول مقارنة', Icon: Table2 },
+  code: { labelEn: 'Practical Code / Template', labelAr: 'مثال عملي / كود', Icon: Code2 },
+  instructions: { labelEn: 'Practice Instructions', labelAr: 'خطوات التطبيق', Icon: ListChecks },
+  summary: { labelEn: 'Knowledge Summary', labelAr: 'ملخص المعرفة', Icon: Sparkles },
+};
+
+const NODE_THEMES = [
+  {
+    border: 'border-[#38BDF8]/55',
+    bg: 'from-[#0E2647]/95 to-[#0A1730]/95',
+    badge: 'text-[#38BDF8]',
+    glow: 'shadow-[0_0_24px_-6px_rgba(56,189,248,0.45)]',
+  },
+  {
+    border: 'border-[#8B5CF6]/60',
+    bg: 'from-[#23194D]/95 to-[#121030]/95',
+    badge: 'text-[#C4B5FD]',
+    glow: 'shadow-[0_0_24px_-6px_rgba(139,92,246,0.5)]',
+  },
+  {
+    border: 'border-[#F59E0B]/55',
+    bg: 'from-[#332010]/90 to-[#19121E]/95',
+    badge: 'text-[#FCD34D]',
+    glow: 'shadow-[0_0_24px_-6px_rgba(245,158,11,0.4)]',
+  },
+  {
+    border: 'border-[#2DD4BF]/55',
+    bg: 'from-[#0D2C32]/95 to-[#0B1728]/95',
+    badge: 'text-[#5EEAD4]',
+    glow: 'shadow-[0_0_24px_-6px_rgba(45,212,191,0.42)]',
+  },
+];
+
+export function InteractiveLearningBoard({
+  board,
+  isLiveAiBoard,
+  language = 'en',
+  activeInspectLabel = null,
+  isAnimatingFlow = false,
+  revealedCount,
+  activeElementIndex = -1,
+  totalVisualSteps = 0,
+  revealAll = true,
+  onToggleRevealAll,
+  onInspectElement,
+  onPracticePrompt,
+}: InteractiveLearningBoardProps) {
+  const [copiedCode, setCopiedCode] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+  const isAr = language === 'ar';
+  const dir = isAr ? 'rtl' : 'ltr';
+
+  const meta = BOARD_TYPE_META[board.type] ?? BOARD_TYPE_META.concept;
+  const TypeIcon = meta.Icon;
+
+  const isItemRevealed = (idx: number) =>
+    revealAll || typeof revealedCount !== 'number' || idx < revealedCount;
+
+  const isItemActive = (idx: number, label?: string) =>
+    (label && activeInspectLabel === label) || (!revealAll && activeElementIndex === idx);
+
+  const handleCopyCode = () => {
+    if (!board.codeExample?.code || typeof navigator === 'undefined' || !navigator.clipboard) {
+      return;
+    }
+    void navigator.clipboard.writeText(board.codeExample.code).then(() => {
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    });
+  };
+
+  const chartItems = board.chartData?.items ?? [];
+  const maxChartVal = chartItems.length
+    ? Math.max(...chartItems.map((i) => Math.abs(i.value)), 1)
+    : 1;
+
+  const interactiveHint = onInspectElement
+    ? isAr
+      ? 'اضغط على أي عنصر أو كلمة مفتاحية ليشرحها المعلّم بعمق'
+      : 'Click any diagram node, bar, or keyword to explore it with your AI Teacher'
+    : null;
+
+  const hasProgressiveSteps = totalVisualSteps > 1;
+  const shownStepNum =
+    typeof revealedCount === 'number'
+      ? Math.min(totalVisualSteps, Math.max(1, revealedCount))
+      : totalVisualSteps;
+
+  return (
+    <section
+      dir={dir}
+      aria-label="Interactive Educational Whiteboard"
+      className="relative rounded-3xl border border-[#38BDF8]/40 bg-gradient-to-br from-[#0F1736]/95 via-[#0A1026]/95 to-[#151238]/95 p-5 sm:p-6 space-y-5 shadow-[0_24px_56px_-18px_rgba(56,189,248,0.32),0_0_32px_-12px_rgba(139,92,246,0.42)] transition-all duration-300"
+    >
+      {/* Whiteboard Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-white/10">
+        <div className="space-y-1.5 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#C4B5FD]">
+            <span className="inline-flex items-center gap-1.5 text-[#DDD6FE]">
+              <TypeIcon className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
+              <span>{isAr ? meta.labelAr : meta.labelEn}</span>
+            </span>
+            <span aria-hidden="true" className="text-[#9CA3AF]">
+              ·
+            </span>
+            <span className={isLiveAiBoard ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}>
+              {isLiveAiBoard
+                ? isAr
+                  ? 'لوحة الشرح التفاعلية'
+                  : 'AI Whiteboard Live'
+                : isAr
+                  ? 'مخطط الدرس'
+                  : 'Lesson Blueprint'}
+            </span>
+            {hasProgressiveSteps && !revealAll && (
+              <>
+                <span aria-hidden="true" className="text-[#9CA3AF]">
+                  ·
+                </span>
+                <span className="font-mono-num text-[#38BDF8]">
+                  {isAr
+                    ? `عرض ${shownStepNum} من ${totalVisualSteps}`
+                    : `Step ${shownStepNum} of ${totalVisualSteps}`}
+                </span>
+              </>
+            )}
+          </div>
+
+          <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-extrabold text-[#F3F4F6] text-balance leading-snug">
+            {board.title}
+          </h2>
+
+          {board.summary && (
+            <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed max-w-3xl">
+              {board.summary}
+            </p>
+          )}
+          {interactiveHint && <p className="text-[11px] text-[#9CA3AF]">{interactiveHint}</p>}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {hasProgressiveSteps && onToggleRevealAll && (
+            <button
+              type="button"
+              onClick={onToggleRevealAll}
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                revealAll
+                  ? 'border-[#38BDF8]/45 bg-[#38BDF8]/10 text-[#38BDF8]'
+                  : 'border-white/15 bg-[#121933] text-[#DDD6FE] hover:border-[#38BDF8]/55'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {revealAll
+                  ? isAr
+                    ? 'إظهار تدريجي'
+                    : 'Progressive Sync'
+                  : isAr
+                    ? 'إظهار الكل'
+                    : 'Reveal All'}
+              </span>
+            </button>
+          )}
+
+          {onPracticePrompt && (
+            <button
+              type="button"
+              onClick={() =>
+                onPracticePrompt(
+                  isAr
+                    ? `اسألني سؤال تحقق سريع حول "${board.title}"`
+                    : `Give me a quick check question on "${board.title}"`
+                )
+              }
+              className="sq-glass-btn min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#F3F4F6] hover:text-[#B6F36A] whitespace-nowrap"
+            >
+              {isAr ? 'اختبر فهمي' : 'Test This Concept'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Contextual Keywords Strip */}
+      {board.keywords && board.keywords.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold text-[#9CA3AF]">
+            {isAr ? 'مفاهيم مفتاحية:' : 'Key Concepts:'}
+          </span>
+          {board.keywords.map((kw, idx) => {
+            const highlighted = activeElementIndex >= 0 && idx === activeElementIndex % board.keywords!.length;
+            const Tag = onInspectElement ? 'button' : 'span';
+            return (
+              <Tag
+                key={`${kw}-${idx}`}
+                {...(onInspectElement
+                  ? {
+                      type: 'button' as const,
+                      onClick: () => onInspectElement(kw),
+                    }
+                  : {})}
+                className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all ${
+                  highlighted
+                    ? 'border-[#B6F36A] bg-[#B6F36A]/15 text-[#D9F99D] shadow-[0_0_14px_-4px_rgba(182,243,106,0.75)]'
+                    : 'border-[#8B5CF6]/35 bg-[#121933]/85 text-[#DDD6FE] hover:border-[#B6F36A]/60 hover:text-[#B6F36A]'
+                }`}
+              >
+                {kw}
+              </Tag>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 1. Large Progressive Process / Flowchart Nodes */}
+      {board.diagramNodes && board.diagramNodes.length > 0 && (
+        <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#070B19]/90 p-4 sm:p-5 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-stretch">
+            {board.diagramNodes.map((node, idx) => {
+              const revealed = isItemRevealed(idx);
+              const active = isItemActive(idx, node.label);
+              const theme = NODE_THEMES[idx % NODE_THEMES.length];
+              const Tag = onInspectElement && revealed ? 'button' : 'div';
+
+              return (
+                <div key={`${node.label}-${idx}`} className="relative flex items-stretch gap-2">
+                  <motion.div
+                    initial={prefersReducedMotion ? false : { opacity: 0.25, scale: 0.96 }}
+                    animate={{
+                      opacity: revealed ? 1 : 0.22,
+                      scale: active ? 1.02 : revealed ? 1 : 0.97,
+                    }}
+                    transition={{ duration: 0.25 }}
+                    className="flex-1 flex"
+                  >
+                    <Tag
+                      {...(onInspectElement && revealed
+                        ? {
+                            type: 'button' as const,
+                            onClick: () => onInspectElement(node.label, node.role),
+                          }
+                        : {})}
+                      className={`w-full rounded-2xl border bg-gradient-to-br p-4 flex flex-col justify-between text-start transition-all min-h-[124px] ${
+                        revealed
+                          ? `${theme.bg} ${
+                              active
+                                ? 'border-[#B6F36A] ring-2 ring-[#B6F36A]/60 shadow-[0_0_28px_-6px_rgba(182,243,106,0.65)]'
+                                : `${theme.border} ${theme.glow} hover:border-[#B6F36A]/70`
+                            }`
+                          : 'border-dashed border-white/15 bg-[#0C1228]/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`font-mono-num text-[11px] font-bold ${
+                            revealed ? theme.badge : 'text-[#6B7280]'
+                          }`}
+                        >
+                          0{idx + 1}
+                        </span>
+                        {active && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#B6F36A]/20 text-[#B6F36A]">
+                            {isAr ? 'الآن' : 'Focus'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 mt-2">
+                        <p className="font-display text-sm sm:text-base font-bold text-[#F3F4F6] leading-snug">
+                          {revealed ? node.label : isAr ? `الخطوة 0${idx + 1}` : `Step 0${idx + 1}`}
+                        </p>
+                        <p className="text-xs text-[#D1D5DB] leading-relaxed">
+                          {revealed
+                            ? node.role
+                            : isAr
+                              ? 'سيظهر أثناء مواصلة الشرح...'
+                              : 'Reveals as narration continues...'}
+                        </p>
+                      </div>
+                    </Tag>
+                  </motion.div>
+
+                  {idx < board.diagramNodes!.length - 1 && (
+                    <div
+                      aria-hidden="true"
+                      className={`hidden xl:flex items-center justify-center shrink-0 transition-all ${
+                        revealed && isAnimatingFlow
+                          ? 'text-[#B6F36A] scale-110'
+                          : revealed
+                            ? 'text-[#38BDF8]'
+                            : 'text-[#374151]'
+                      }`}
+                    >
+                      <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2. Branching Decision Flowchart (Start -> Condition? -> Yes/No -> Result) */}
+      {board.decisionFlow && (
+        <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#070B19]/90 p-5 space-y-4">
+          <div className="flex flex-col items-center gap-3">
+            {/* Step 1: Start */}
+            <motion.button
+              type="button"
+              onClick={() => onInspectElement?.(board.decisionFlow!.startLabel)}
+              animate={{ opacity: isItemRevealed(0) ? 1 : 0.25 }}
+              className={`px-5 py-2.5 rounded-full border font-display text-xs sm:text-sm font-bold transition-all ${
+                isItemActive(0, board.decisionFlow.startLabel)
+                  ? 'border-[#B6F36A] bg-[#B6F36A]/20 text-[#F3F4F6] ring-2 ring-[#B6F36A]/50'
+                  : 'border-[#B6F36A]/50 bg-[#102620] text-[#D9F99D]'
+              }`}
+            >
+              {board.decisionFlow.startLabel}
+            </motion.button>
+
+            <ArrowDown
+              className={`w-4 h-4 ${isItemRevealed(1) ? 'text-[#38BDF8]' : 'text-[#374151]'}`}
+              aria-hidden="true"
+            />
+
+            {/* Step 2: Condition Node */}
+            <motion.button
+              type="button"
+              onClick={() => onInspectElement?.(board.decisionFlow!.conditionLabel)}
+              animate={{ opacity: isItemRevealed(1) ? 1 : 0.25 }}
+              className={`px-6 py-3 rounded-2xl border font-display text-xs sm:text-sm font-bold text-center transition-all ${
+                isItemActive(1, board.decisionFlow.conditionLabel)
+                  ? 'border-[#B6F36A] bg-[#8B5CF6]/35 text-white ring-2 ring-[#B6F36A]/50'
+                  : 'border-[#8B5CF6]/65 bg-[#20164A] text-[#F3F4F6]'
+              }`}
+            >
+              {board.decisionFlow.conditionLabel}
+            </motion.button>
+
+            {/* Step 3: Yes / No Branches */}
+            <motion.div
+              animate={{ opacity: isItemRevealed(2) ? 1 : 0.22 }}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl pt-1"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  onInspectElement?.(
+                    board.decisionFlow!.yesLabel,
+                    board.decisionFlow!.yesOutcome
+                  )
+                }
+                className="rounded-xl border border-emerald-400/50 bg-emerald-500/10 p-3.5 text-start hover:border-[#B6F36A] transition-colors"
+              >
+                <span className="font-mono-num text-[11px] font-bold text-[#B6F36A]">
+                  {board.decisionFlow.yesLabel}
+                </span>
+                <p className="text-xs sm:text-sm font-semibold text-[#F3F4F6] mt-1">
+                  {board.decisionFlow.yesOutcome}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onInspectElement?.(board.decisionFlow!.noLabel, board.decisionFlow!.noOutcome)
+                }
+                className="rounded-xl border border-rose-400/50 bg-rose-500/10 p-3.5 text-start hover:border-amber-300 transition-colors"
+              >
+                <span className="font-mono-num text-[11px] font-bold text-rose-300">
+                  {board.decisionFlow.noLabel}
+                </span>
+                <p className="text-xs sm:text-sm font-semibold text-[#F3F4F6] mt-1">
+                  {board.decisionFlow.noOutcome}
+                </p>
+              </button>
+            </motion.div>
+
+            <ArrowDown
+              className={`w-4 h-4 ${isItemRevealed(3) ? 'text-[#B6F36A]' : 'text-[#374151]'}`}
+              aria-hidden="true"
+            />
+
+            {/* Step 4: Final Outcome */}
+            <motion.button
+              type="button"
+              onClick={() => onInspectElement?.(board.decisionFlow!.resultLabel)}
+              animate={{ opacity: isItemRevealed(3) ? 1 : 0.22 }}
+              className={`px-6 py-2.5 rounded-xl border font-display text-xs sm:text-sm font-bold transition-all ${
+                isItemActive(3, board.decisionFlow.resultLabel)
+                  ? 'border-[#B6F36A] bg-[#B6F36A]/20 text-[#F3F4F6] ring-2 ring-[#B6F36A]/50'
+                  : 'border-[#38BDF8]/50 bg-[#0D1F3C] text-[#E0F2FE]'
+              }`}
+            >
+              {board.decisionFlow.resultLabel}
+            </motion.button>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Concept Map */}
+      {board.conceptMap && board.conceptMap.branches.length > 0 && (
+        <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#070B19]/90 p-5 space-y-4">
+          <div className="flex justify-center">
+            <div className="px-5 py-2.5 rounded-full border border-[#B6F36A]/65 bg-gradient-to-r from-[#5B21B6]/55 to-[#2563EB]/45 text-sm sm:text-base font-display font-bold text-[#F3F4F6] shadow-[0_0_28px_-6px_rgba(139,92,246,0.75)] text-center">
+              {board.conceptMap.center}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {board.conceptMap.branches.map((branch, idx) => {
+              const revealed = isItemRevealed(idx);
+              const active = isItemActive(idx, branch.label);
+              const Tag = onInspectElement && revealed ? 'button' : 'div';
+              return (
+                <motion.div
+                  key={`${branch.label}-${idx}`}
+                  animate={{ opacity: revealed ? 1 : 0.22, scale: active ? 1.02 : 1 }}
+                  transition={{ duration: 0.24 }}
+                >
+                  <Tag
+                    {...(onInspectElement && revealed
+                      ? {
+                          type: 'button' as const,
+                          onClick: () => onInspectElement(branch.label, branch.detail),
+                        }
+                      : {})}
+                    className={`w-full h-full rounded-2xl border p-4 space-y-1.5 text-start transition-all ${
+                      active
+                        ? 'border-[#B6F36A] bg-[#8B5CF6]/25 ring-2 ring-[#B6F36A]/60'
+                        : revealed
+                          ? 'border-[#8B5CF6]/35 bg-[#121933]/90 hover:border-[#B6F36A]/55'
+                          : 'border-dashed border-white/15 bg-[#0C1228]/55'
+                    }`}
+                  >
+                    <p className="font-display text-xs sm:text-sm font-bold text-[#B6F36A]">
+                      {revealed ? branch.label : `Concept 0${idx + 1}`}
+                    </p>
+                    <p className="text-xs sm:text-[13px] text-[#D1D5DB] leading-relaxed">
+                      {revealed
+                        ? branch.detail
+                        : isAr
+                          ? 'يُكشف مع تقدّم الشرح الصوتي...'
+                          : 'Reveals as narration reaches this branch...'}
+                    </p>
+                  </Tag>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 4. Timeline / Milestones */}
+      {board.timeline && board.timeline.length > 0 && (
+        <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#070B19]/90 p-5 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            {board.timeline.map((item, idx) => {
+              const revealed = isItemRevealed(idx);
+              const active = isItemActive(idx, item.title);
+              const Tag = onInspectElement && revealed ? 'button' : 'div';
+              return (
+                <motion.div
+                  key={`${item.marker}-${idx}`}
+                  animate={{ opacity: revealed ? 1 : 0.22, y: revealed ? 0 : 4 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  <Tag
+                    {...(onInspectElement && revealed
+                      ? {
+                          type: 'button' as const,
+                          onClick: () => onInspectElement(item.title, item.detail),
+                        }
+                      : {})}
+                    className={`w-full h-full rounded-2xl border p-4 text-start space-y-2 transition-all ${
+                      active
+                        ? 'border-[#B6F36A] bg-[#8B5CF6]/25 ring-2 ring-[#B6F36A]/60'
+                        : revealed
+                          ? 'border-[#38BDF8]/40 bg-[#111936]/90 hover:border-[#B6F36A]/55'
+                          : 'border-dashed border-white/15 bg-[#0C1228]/55'
+                    }`}
+                  >
+                    <span className="font-mono-num inline-block px-2 py-0.5 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[11px] font-bold text-[#7DD3FC]">
+                      {item.marker}
+                    </span>
+                    <p className="font-display text-sm font-bold text-[#F3F4F6]">
+                      {revealed ? item.title : '...'}
+                    </p>
+                    <p className="text-xs text-[#D1D5DB] leading-relaxed">
+                      {revealed ? item.detail : isAr ? 'قيد الكشف...' : 'Pending narration...'}
+                    </p>
+                  </Tag>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 5. Dual Bar + Trend-Line Data Chart (SVG + Interactive Bars) */}
+      {chartItems.length > 0 && (
+        <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#070B19]/90 p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
+              {board.chartData?.title}
+            </p>
+            {board.chartData?.unit && (
+              <span className="font-mono-num text-xs text-[#C4B5FD]">
+                {board.chartData.unit}
+              </span>
+            )}
+          </div>
+
+          <div className="relative pt-5 pb-2">
+            {/* Trend Line SVG Overlay when enabled or >= 3 items */}
+            {(board.chartData?.showTrendLine ?? chartItems.length >= 3) && chartItems.length >= 2 && (
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 100 50"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-x-0 top-5 bottom-8 w-full h-[140px] z-10"
+              >
+                <polyline
+                  fill="none"
+                  stroke="#B6F36A"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={chartItems
+                    .map((item, idx) => {
+                      if (!isItemRevealed(idx)) return null;
+                      const x = ((idx + 0.5) / chartItems.length) * 100;
+                      const y = 46 - Math.max(8, (Math.abs(item.value) / maxChartVal) * 38);
+                      return `${x.toFixed(2)},${y.toFixed(2)}`;
+                    })
+                    .filter(Boolean)
+                    .join(' ')}
+                />
+              </svg>
+            )}
+
+            <div
+              className="grid gap-3 items-end h-[168px]"
+              style={{
+                gridTemplateColumns: `repeat(${chartItems.length}, minmax(0, 1fr))`,
+              }}
+            >
+              {chartItems.map((item, idx) => {
+                const revealed = isItemRevealed(idx);
+                const active = isItemActive(idx, item.label);
+                const pct = Math.max(12, Math.round((Math.abs(item.value) / maxChartVal) * 100));
+                const Tag = onInspectElement && revealed ? 'button' : 'div';
+
+                return (
+                  <Tag
+                    key={`${item.label}-${idx}`}
+                    {...(onInspectElement && revealed
+                      ? {
+                          type: 'button' as const,
+                          onClick: () =>
+                            onInspectElement(
+                              item.label,
+                              `${item.value}${board.chartData?.unit ? ` ${board.chartData.unit}` : ''}`
+                            ),
+                        }
+                      : {})}
+                    className="h-full flex flex-col items-center justify-end gap-2 group focus:outline-none"
+                  >
+                    <span
+                      className={`font-mono-num text-xs font-bold transition-opacity ${
+                        revealed
+                          ? active || item.highlight
+                            ? 'text-[#B6F36A]'
+                            : 'text-[#E5E7EB]'
+                          : 'opacity-25 text-[#6B7280]'
+                      }`}
+                    >
+                      {revealed ? `${item.value}${board.chartData?.unit ? board.chartData.unit : ''}` : '--'}
+                    </span>
+                    <div className="w-full max-w-[68px] flex-1 flex items-end justify-center bg-[#121936]/70 rounded-xl p-1 border border-white/5">
+                      <motion.div
+                        initial={false}
+                        animate={{ height: revealed ? `${pct}%` : '8%' }}
+                        transition={{ duration: 0.35, ease: 'easeOut' }}
+                        className={`w-full rounded-lg transition-all ${
+                          active
+                            ? 'bg-gradient-to-t from-[#8B5CF6] to-[#B6F36A] ring-2 ring-[#B6F36A]'
+                            : item.highlight
+                              ? 'bg-gradient-to-t from-[#38BDF8] to-[#B6F36A]'
+                              : 'bg-gradient-to-t from-[#6D28D9] via-[#8B5CF6] to-[#38BDF8]'
+                        } ${revealed ? 'opacity-100' : 'opacity-25'}`}
+                      />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#D1D5DB] truncate max-w-full group-hover:text-[#B6F36A]">
+                      {item.label}
+                    </span>
+                  </Tag>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. Technical Architecture Stack */}
+      {board.architectureLayers && board.architectureLayers.length > 0 && (
+        <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#070B19]/90 p-4 sm:p-5 space-y-2.5">
+          <div className="space-y-2">
+            {board.architectureLayers.map((layer, idx) => {
+              const revealed = isItemRevealed(idx);
+              const active = isItemActive(idx, layer.layer);
+              const Tag = onInspectElement && revealed ? 'button' : 'div';
+              return (
+                <motion.div
+                  key={`${layer.layer}-${idx}`}
+                  animate={{ opacity: revealed ? 1 : 0.22 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  <Tag
+                    {...(onInspectElement && revealed
+                      ? {
+                          type: 'button' as const,
+                          onClick: () => onInspectElement(layer.layer, layer.role),
+                        }
+                      : {})}
+                    className={`w-full rounded-xl border p-3.5 space-y-1.5 text-start transition-all ${
+                      active
+                        ? 'border-[#B6F36A] bg-[#8B5CF6]/25 ring-1 ring-[#B6F36A]/60'
+                        : revealed
+                          ? 'border-[#8B5CF6]/35 bg-[#121933]/90 hover:border-[#B6F36A]/55'
+                          : 'border-dashed border-white/15 bg-[#0C1228]/55'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-display text-xs sm:text-sm font-bold text-[#F3F4F6]">
+                        {layer.layer}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {layer.components.map((comp, cIdx) => (
+                          <span
+                            key={cIdx}
+                            className="font-mono-num text-[10px] px-2 py-0.5 rounded-md border border-[#B6F36A]/35 bg-[#B6F36A]/10 text-[#D9F99D]"
+                          >
+                            {comp}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-xs text-[#D1D5DB] leading-relaxed">
+                      {revealed ? layer.role : isAr ? 'قيد الكشف...' : 'Reveals during narration...'}
+                    </p>
+                  </Tag>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 7. Comparison Table */}
+      {board.comparison &&
+        board.comparison.headers.length > 0 &&
+        board.comparison.rows.length > 0 && (
+          <div className="rounded-2xl border border-white/10 bg-[#070B19]/90 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-start border-collapse text-xs sm:text-[13px]">
+                <thead>
+                  <tr className="border-b border-white/10 bg-[#141B36]">
+                    {board.comparison.headers.map((header, idx) => (
+                      <th
+                        key={idx}
+                        className="px-4 py-2.5 font-display font-bold text-[#DDD6FE] whitespace-nowrap"
+                      >
+                        {header}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {board.comparison.rows.map((row, rIdx) => {
+                    const revealed = isItemRevealed(rIdx);
+                    const active = isItemActive(rIdx, row[0]);
+                    return (
+                      <tr
+                        key={rIdx}
+                        onClick={() => revealed && onInspectElement?.(row[0] ?? '', row[1])}
+                        className={`border-b border-white/5 last:border-b-0 transition-opacity ${
+                          revealed ? 'opacity-100' : 'opacity-25'
+                        } ${active ? 'bg-[#8B5CF6]/20' : onInspectElement && revealed ? 'hover:bg-white/5 cursor-pointer' : ''}`}
+                      >
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`px-4 py-2.5 align-top leading-relaxed ${
+                              cIdx === 0 ? 'font-semibold text-[#F3F4F6]' : 'text-[#D1D5DB]'
+                            }`}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+      {/* 8. Ordered Workflow / Practice Steps (only when no primary visual nodes/chart/map/timeline are overriding) */}
+      {board.steps &&
+        board.steps.length > 0 &&
+        !board.diagramNodes?.length &&
+        !board.timeline?.length &&
+        !board.decisionFlow && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {board.steps.map((s, idx) => {
+              const revealed = isItemRevealed(idx);
+              const active = isItemActive(idx, s.title);
+              const Tag = onInspectElement && revealed ? 'button' : 'div';
+              return (
+                <motion.div
+                  key={`${s.step}-${idx}`}
+                  animate={{ opacity: revealed ? 1 : 0.24 }}
+                >
+                  <Tag
+                    {...(onInspectElement && revealed
+                      ? {
+                          type: 'button' as const,
+                          onClick: () => onInspectElement(s.title, s.detail),
+                        }
+                      : {})}
+                    className={`w-full h-full rounded-xl border px-4 py-3 flex items-start gap-3 text-start transition-colors ${
+                      active
+                        ? 'border-[#B6F36A] bg-[#8B5CF6]/20 ring-1 ring-[#B6F36A]/60'
+                        : 'border-white/10 bg-[#121933]/80 hover:border-[#8B5CF6]/55'
+                    }`}
+                  >
+                    <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#8B5CF6]/25 border border-[#8B5CF6]/45 text-[#DDD6FE] shrink-0 mt-0.5">
+                      {s.step || `0${idx + 1}`}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold text-[#F3F4F6]">{s.title}</p>
+                      <p className="text-xs text-[#D1D5DB] mt-0.5 leading-relaxed">{s.detail}</p>
+                    </div>
+                  </Tag>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
+
+      {/* 9. Copyable Practical Example / Code Snippet */}
+      {board.codeExample && board.codeExample.code && (
+        <div
+          dir="ltr"
+          className="rounded-2xl border border-[#8B5CF6]/35 bg-[#060914] overflow-hidden text-left"
+        >
+          <div className="px-4 py-2.5 border-b border-white/10 bg-[#121933] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Code2 className="w-4 h-4 text-[#B6F36A] shrink-0" aria-hidden="true" />
+              <span className="text-xs sm:text-sm font-semibold text-[#F3F4F6] truncate">
+                {board.codeExample.title}
+              </span>
+              <span className="font-mono-num text-[10px] px-2 py-0.5 rounded bg-white/5 text-[#C4B5FD]">
+                {board.codeExample.language}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              className="text-xs text-[#9CA3AF] hover:text-[#B6F36A] inline-flex items-center gap-1 shrink-0"
+            >
+              {copiedCode ? (
+                <Check className="w-3.5 h-3.5 text-[#B6F36A]" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              <span>{copiedCode ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
+          <pre className="p-4 overflow-x-auto text-xs sm:text-[13px] font-mono text-[#E5E7EB] leading-relaxed">
+            <code>{board.codeExample.code}</code>
+          </pre>
+          {board.codeExample.caption && (
+            <p className="px-4 py-2.5 border-t border-white/10 text-xs text-[#9CA3AF] bg-[#0B1024]">
+              {board.codeExample.caption}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* 10. Bottom "In Short / ببساطة" Highlight Pill Bar (Reference 1 Anchor) */}
+      {(board.inShort || (board.keyTakeaways && board.keyTakeaways.length > 0)) && (
+        <div className="rounded-2xl border border-[#B6F36A]/35 bg-gradient-to-r from-[#111E2B]/90 via-[#121636]/90 to-[#141A3B]/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <span className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-[#B6F36A] text-[#0B0F1E] text-xs font-extrabold whitespace-nowrap shrink-0 self-start sm:self-center">
+            {isAr ? 'ببساطة' : 'In Short'}
+          </span>
+          <p className="text-xs sm:text-sm text-[#E5E7EB] leading-relaxed">
+            {board.inShort || board.keyTakeaways?.[0]}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

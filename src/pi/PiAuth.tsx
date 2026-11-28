@@ -25,7 +25,7 @@ interface PiAuthContextValue {
   busy: boolean;
   error: string | null;
   isSandboxMode: boolean;
-  signIn: () => Promise<void>;
+  signIn: () => Promise<PiUser | null>;
   signOut: () => Promise<void>;
 }
 
@@ -128,7 +128,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async () => {
+  const signIn = useCallback(async (): Promise<PiUser | null> => {
     setBusy(true);
     setError(null);
     try {
@@ -158,6 +158,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
       };
       setUser(verifiedUser);
       showToast('Connected with Pi Network', `Signed in as @${verifiedUser.username}.`, 'success');
+      return verifiedUser;
     } catch (err) {
       const message =
         err instanceof Error
@@ -165,6 +166,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
           : 'Pi sign-in failed. Open SkillQuest inside Pi Browser or Pi Sandbox.';
       setError(message);
       showToast('Pi Sign-In Notice', message, 'info');
+      return null;
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { LevelUpOverlay } from './components/gamification/LevelUpOverlay';
 import {
   LandingTopBar,
@@ -6,12 +6,15 @@ import {
   WorkspaceSidebar,
   WorkspaceTopBar,
 } from './components/layout/Navigation';
+import { WorkspaceSectionNav } from './components/layout/WorkspaceSectionNav';
 import { AmbientBackdrop } from './components/ui/AmbientBackdrop';
+import { AuthModal } from './components/ui/AuthModal';
 import { ToastBanner } from './components/ui/ToastBanner';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { SkillQuestProvider, useSkillQuest } from './context/SkillQuestContext';
 import { PiAuthProvider } from './pi/PiAuth';
 import { AchievementsPage } from './pages/AchievementsPage';
+import { AiLearningStudioPage } from './pages/AiLearningStudioPage';
 import { AssessmentPage } from './pages/AssessmentPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ExploreSkillsPage } from './pages/ExploreSkillsPage';
@@ -23,21 +26,26 @@ import { ProfilePage } from './pages/ProfilePage';
 import { QuestDetailPage } from './pages/QuestDetailPage';
 import { QuestsPage } from './pages/QuestsPage';
 import { SkillMapPage } from './pages/SkillMapPage';
+import { SubSkillDetailPage } from './pages/SubSkillDetailPage';
 
 function SkillQuestShell() {
   const { currentView } = useSkillQuest();
+  const { isPasswordRecovery } = useAuth();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const isLanding = currentView === 'landing';
 
   const renderView = () => {
     switch (currentView) {
       case 'landing':
-        return <LandingPage />;
+        return <LandingPage onOpenLogin={() => setAuthModalOpen(true)} />;
       case 'dashboard':
         return <DashboardPage />;
       case 'skill-map':
         return <SkillMapPage />;
       case 'explore':
         return <ExploreSkillsPage />;
+      case 'sub-skill':
+        return <SubSkillDetailPage />;
       case 'my-learning':
         return <MyLearningPage />;
       case 'assessment':
@@ -54,10 +62,20 @@ function SkillQuestShell() {
         return <LevelsRanksPage />;
       case 'profile':
         return <ProfilePage />;
+      case 'ai-studio':
+        return <AiLearningStudioPage />;
       default:
-        return <LandingPage />;
+        return <LandingPage onOpenLogin={() => setAuthModalOpen(true)} />;
     }
   };
+
+  const authDialog = (
+    <AuthModal
+      isOpen={authModalOpen || isPasswordRecovery}
+      initialMode={isPasswordRecovery ? 'recovery' : 'login'}
+      onClose={() => setAuthModalOpen(false)}
+    />
+  );
 
   if (isLanding) {
     return (
@@ -67,11 +85,25 @@ function SkillQuestShell() {
           <LandingTopBar />
           <main className="flex-1">{renderView()}</main>
         </div>
+        {authDialog}
         <LevelUpOverlay />
         <ToastBanner />
       </div>
     );
   }
+
+  const sectionGroup: 'learn' | 'progress' | null =
+    currentView === 'explore' ||
+    currentView === 'my-learning' ||
+    currentView === 'skill-map' ||
+    currentView === 'assessment'
+      ? 'learn'
+      : currentView === 'portfolio' ||
+          currentView === 'achievements' ||
+          currentView === 'levels' ||
+          currentView === 'profile'
+        ? 'progress'
+        : null;
 
   return (
     <div className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex">
@@ -79,9 +111,17 @@ function SkillQuestShell() {
       <WorkspaceSidebar />
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         <WorkspaceTopBar />
-        <main className="flex-1 pb-24 md:pb-12">{renderView()}</main>
+        <main className="flex-1 pb-24 md:pb-12">
+          {sectionGroup && (
+            <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pt-5 -mb-2">
+              <WorkspaceSectionNav group={sectionGroup} />
+            </div>
+          )}
+          {renderView()}
+        </main>
       </div>
       <MobileBottomNav />
+      {authDialog}
       <LevelUpOverlay />
       <ToastBanner />
     </div>

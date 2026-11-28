@@ -258,7 +258,7 @@
 }
 
 /* ==========================================================================
-   Responsive Background Artwork System (Mobile, Tablet & Desktop)
+   Full-Width Hero Background Artwork (Mobile, Tablet & Desktop)
    ========================================================================== */
 
 .sq-hero-artwork-frame {
@@ -271,13 +271,13 @@
   -webkit-mask-image: linear-gradient(
     180deg,
     #000 0%,
-    #000 78%,
+    #000 84%,
     transparent 100%
   );
   mask-image: linear-gradient(
     180deg,
     #000 0%,
-    #000 78%,
+    #000 84%,
     transparent 100%
   );
 }
@@ -285,112 +285,19 @@
 .sq-hero-artwork-bg {
   width: 100%;
   height: 100%;
-  background-image: url('/assets/aistudio/file_0000000085508210a3ab522e05f05dac_3d78b80a.png');
+  background-image: url('/assets/backgrounds/mobile/hero-skillquest-mobile.webp');
   background-repeat: no-repeat;
   background-size: cover;
-  background-position: 56% 40%;
-  opacity: 0.9;
+  background-position: center 42%;
+  opacity: 0.96;
 }
 
-/* Small Tablet (640px - 767px) */
-@media (min-width: 640px) and (max-width: 767px) {
+@media (min-width: 768px) {
   .sq-hero-artwork-bg {
+    background-image: url('/assets/backgrounds/desktop/hero-skillquest-desktop.webp');
     background-size: cover;
-    background-position: 58% 40%;
-    opacity: 0.92;
-  }
-}
-
-/* Tablet (768px - 1023px) */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .sq-hero-artwork-frame {
-    inset: auto;
-    left: auto;
-    right: 0.5rem;
-    top: 50%;
-    width: 560px;
-    height: 315px;
-    transform: translateY(-50%);
-    -webkit-mask-image: radial-gradient(
-      ellipse 88% 88% at 54% 50%,
-      #000 52%,
-      rgba(0, 0, 0, 0.65) 75%,
-      transparent 97%
-    );
-    mask-image: radial-gradient(
-      ellipse 88% 88% at 54% 50%,
-      #000 52%,
-      rgba(0, 0, 0, 0.65) 75%,
-      transparent 97%
-    );
-  }
-
-  .sq-hero-artwork-bg {
+    background-position: center;
     opacity: 1;
-    background-size: contain;
-    background-position: right center;
-  }
-}
-
-/* Desktop (1024px - 1279px) */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .sq-hero-artwork-frame {
-    inset: auto;
-    left: auto;
-    right: 1rem;
-    top: 50%;
-    width: 688px;
-    height: 387px;
-    transform: translateY(-50%);
-    -webkit-mask-image: radial-gradient(
-      ellipse 88% 88% at 54% 50%,
-      #000 54%,
-      rgba(0, 0, 0, 0.68) 76%,
-      transparent 97%
-    );
-    mask-image: radial-gradient(
-      ellipse 88% 88% at 54% 50%,
-      #000 54%,
-      rgba(0, 0, 0, 0.68) 76%,
-      transparent 97%
-    );
-  }
-
-  .sq-hero-artwork-bg {
-    opacity: 1;
-    background-size: contain;
-    background-position: right center;
-  }
-}
-
-/* Large Desktop (1280px+) */
-@media (min-width: 1280px) {
-  .sq-hero-artwork-frame {
-    inset: auto;
-    left: auto;
-    right: clamp(1rem, 3vw, 2.5rem);
-    top: 50%;
-    width: 832px;
-    height: 468px;
-    transform: translateY(-50%);
-    -webkit-mask-image: radial-gradient(
-      ellipse 89% 88% at 54% 50%,
-      #000 56%,
-      rgba(0, 0, 0, 0.68) 77%,
-      transparent 98%
-    );
-    mask-image: radial-gradient(
-      ellipse 89% 88% at 54% 50%,
-      #000 56%,
-      rgba(0, 0, 0, 0.68) 77%,
-      transparent 98%
-    );
-  }
-
-  .sq-hero-artwork-bg {
-    opacity: 1;
-    background-size: contain;
-    background-position: right center;
   }
 }
 

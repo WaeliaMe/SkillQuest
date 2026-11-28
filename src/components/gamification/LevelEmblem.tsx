@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { getRankTierInfo, XP_PER_LEVEL } from '../../data/catalog';
 import { RankTierId } from '../../types/skillquest';
+import { getRankBadgeImagePath } from '../ui/AssetKitPrimitives';
 import { XpProgressTrack } from './XpProgressTrack';
 
 export interface TierPalette {
@@ -86,8 +87,8 @@ export interface RankTierEmblemProps {
 }
 
 export function RankTierEmblem({ tierId, size = 'md', className = '' }: RankTierEmblemProps) {
-  const uid = useId().replace(/:/g, '');
   const palette = TIER_PALETTES[tierId];
+  const badgeSrc = getRankBadgeImagePath(tierId);
   const dim =
     size === 'xs'
       ? 'w-7 h-7'
@@ -103,157 +104,14 @@ export function RankTierEmblem({ tierId, size = 'md', className = '' }: RankTier
       style={{ filter: `drop-shadow(0 6px 14px ${palette.glow})` }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 100 100" fill="none" className="w-full h-full">
-        <defs>
-          <linearGradient id={`rt-rim-${uid}`} x1="14" y1="10" x2="86" y2="90" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={palette.rimTop} />
-            <stop offset="50%" stopColor={palette.rimMid} />
-            <stop offset="100%" stopColor={palette.rimBottom} />
-          </linearGradient>
-          <linearGradient id={`rt-core-${uid}`} x1="50" y1="14" x2="50" y2="86" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={palette.coreTop} />
-            <stop offset="100%" stopColor={palette.coreBottom} />
-          </linearGradient>
-          <linearGradient id={`rt-sheen-${uid}`} x1="20" y1="14" x2="72" y2="54" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        {/* Tier 1: Starter — Bronze faceted shield + glowing lime sprout */}
-        {tierId === 'starter' && (
-          <>
-            <path
-              d="M50 12L80 26v24c0 18-12 31-30 38C32 81 20 68 20 50V26L50 12z"
-              fill={`url(#rt-core-${uid})`}
-              stroke={`url(#rt-rim-${uid})`}
-              strokeWidth="4.2"
-              strokeLinejoin="round"
-            />
-            <path d="M50 18l23 11-23 23-23-23 23-11z" fill={`url(#rt-sheen-${uid})`} />
-            <path
-              d="M50 68V47M50 51c0-9-7-14-14-14 0 9 5 14 14 14zM50 47c0-10 7-15 15-15 0 10-5 15-15 15z"
-              fill="#B6F36A"
-              stroke="#ECFCCB"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
-
-        {/* Tier 2: Explorer — Cobalt metallic winged shield + compass star */}
-        {tierId === 'explorer' && (
-          <>
-            <path
-              d="M21 36L8 29l4 13-6 5 10 8 7-3M79 36l13-7-4 13 6 5-10 8-7-3"
-              fill="#3B82F6"
-              fillOpacity="0.4"
-              stroke="#93C5FD"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M50 11L79 23v26c0 18-12 31-29 38-17-7-29-20-29-38V23L50 11z"
-              fill={`url(#rt-core-${uid})`}
-              stroke={`url(#rt-rim-${uid})`}
-              strokeWidth="4.2"
-              strokeLinejoin="round"
-            />
-            <path d="M50 17l23 10-23 22-23-22 23-10z" fill={`url(#rt-sheen-${uid})`} />
-            <path
-              d="M50 28l5.5 14.5L70 48l-14.5 5.5L50 68l-5.5-14.5L30 48l14.5-5.5L50 28z"
-              fill="#E0F2FE"
-              stroke="#38BDF8"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-            <circle cx="50" cy="48" r="3.2" fill="#3B82F6" />
-          </>
-        )}
-
-        {/* Tier 3: Specialist — Royal amethyst faceted shield + stacked crystal layers */}
-        {tierId === 'specialist' && (
-          <>
-            <path
-              d="M50 9L82 25v24c0 19-13 32-32 40-19-8-32-21-32-40V25L50 9z"
-              fill={`url(#rt-core-${uid})`}
-              stroke={`url(#rt-rim-${uid})`}
-              strokeWidth="4.4"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M50 16l25 12v20c0 15-10 26-25 33-15-7-25-18-25-33V28l25-12z"
-              fill="none"
-              stroke="#E9D5FF"
-              strokeOpacity="0.35"
-              strokeWidth="1.4"
-            />
-            <path d="M50 16l25 12-25 22-25-22 25-12z" fill={`url(#rt-sheen-${uid})`} />
-            <path d="M50 30l18 9-18 9-18-9 18-9z" fill="#EDE9FE" stroke="#C4B5FD" strokeWidth="1.2" />
-            <path d="M32 48l18 9 18-9" stroke="#C4B5FD" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M32 57l18 9 18-9" stroke="#B6F36A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        )}
-
-        {/* Tier 4: Expert — Burnished gold winged crest + radiant star */}
-        {tierId === 'expert' && (
-          <>
-            <path
-              d="M22 34L6 24l6 14-7 6 11 9 8-4M78 34l16-10-6 14 7 6-11 9-8-4"
-              fill="#F59E0B"
-              fillOpacity="0.45"
-              stroke="#FEF08A"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M50 12L79 25v24c0 18-12 31-29 38-17-7-29-20-29-38V25L50 12z"
-              fill={`url(#rt-core-${uid})`}
-              stroke={`url(#rt-rim-${uid})`}
-              strokeWidth="4.4"
-              strokeLinejoin="round"
-            />
-            <path d="M50 18l23 10-23 22-23-22 23-10z" fill={`url(#rt-sheen-${uid})`} />
-            <path
-              d="M50 28l5.8 12.2 13.4 1.8-9.8 9.4 2.4 13.4L50 58.3l-11.8 6.5 2.4-13.4-9.8-9.4 13.4-1.8L50 28z"
-              fill="#FEF08A"
-              stroke="#D97706"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
-
-        {/* Tier 5: Master — Imperial gold & crimson crown + golden laurel wreath */}
-        {tierId === 'master' && (
-          <>
-            <path
-              d="M25 74c-10-7-15-20-12-34 3 4 7 7 10 9-2-6-1-13 2-18 4 5 7 9 8 13M75 74c10-7 15-20 12-34-3 4-7 7-10 9 2-6 1-13-2-18-4 5-7 9-8 13"
-              stroke="#FBBF24"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M26 65l4-30 12 11 8-19 8 19 12-11 4 30H26z"
-              fill="#991B1B"
-              stroke={`url(#rt-rim-${uid})`}
-              strokeWidth="3.2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M28 65l3.5-24 10.5 9.5 8-15 8 15 10.5-9.5L72 65H28z"
-              fill={`url(#rt-sheen-${uid})`}
-            />
-            <rect x="25" y="65" width="50" height="8" rx="4" fill={`url(#rt-rim-${uid})`} />
-            <circle cx="50" cy="24" r="3.6" fill="#FEF08A" />
-            <circle cx="30" cy="32" r="2.8" fill="#FEF08A" />
-            <circle cx="70" cy="32" r="2.8" fill="#FEF08A" />
-            <circle cx="50" cy="54" r="4" fill="#B6F36A" stroke="#FEF9C3" strokeWidth="1.4" />
-          </>
-        )}
-      </svg>
+      <img
+        src={badgeSrc}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className="w-full h-full object-contain"
+      />
     </div>
   );
 }

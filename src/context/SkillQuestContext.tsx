@@ -8,12 +8,21 @@ import {
   SKILL_CATEGORIES,
   SPECIAL_REWARD_MILESTONES,
 } from '../data/catalog';
+import {
+  getContinueLessonForSubSkill,
+  getSubSkillById,
+  SUB_SKILLS,
+} from '../data/taxonomy';
+import { deriveLearningMemorySummary } from '../services/aiTutorService';
 import { storageRepository } from '../services/storageRepository';
 import {
+  AiStudioLaunchIntent,
   AssessmentAnswers,
   AssessmentResult,
   DemoPersonaId,
   LearnerProfile,
+  LearningLanguage,
+  LearningMemoryState,
   LevelUpEvent,
   PortfolioProject,
   QuestSubmissionInput,
@@ -31,11 +40,15 @@ export interface ToastMessage {
 interface NavigateOptions {
   questId?: string;
   categoryFilter?: SkillCategoryId | 'all';
+  subSkillId?: string;
+  lessonId?: string;
 }
 
 interface SkillQuestContextValue {
   currentView: ViewRoute;
   selectedQuestId: string;
+  selectedSubSkillId: string;
+  selectedLessonId: string | null;
   exploreCategoryFilter: SkillCategoryId | 'all';
   profile: LearnerProfile;
   levelInfo: ReturnType<typeof calculateLevelInfo>;
@@ -43,11 +56,34 @@ interface SkillQuestContextValue {
   levelUpEvent: LevelUpEvent | null;
   isSwitchingProfile: boolean;
   hasClaimedDailyToday: boolean;
+  learningMemory: LearningMemoryState;
+  aiStudioLaunchIntent: AiStudioLaunchIntent | null;
+  preferredLanguage: LearningLanguage;
+  setPreferredLanguage: (lang: LearningLanguage) => void;
   navigate: (view: ViewRoute, options?: NavigateOptions) => void;
+  openSubSkillLesson: (subSkillId: string, lessonId?: string) => void;
+  openAiStudio: (intent?: AiStudioLaunchIntent) => void;
+  clearAiStudioLaunchIntent: () => void;
+  applyTutorMemoryUpdate: (update: {
+    understoodTopic?: string;
+    gapTopic?: string;
+    recommendedNext?: string;
+    coachSummary?: string;
+  }) => void;
+  markTopicUnderstood: (topic: string) => void;
+  flagTopicForReview: (topic: string) => void;
+  addLearningGoal: (goal: string) => void;
+  removeLearningGoal: (goal: string) => void;
   setExploreCategoryFilter: (cat: SkillCategoryId | 'all') => void;
   switchPersona: (personaId: DemoPersonaId) => void;
   resetCurrentProfile: () => void;
   enrollInPath: (pathId: string) => void;
+  completeLesson: (
+    subSkillId: string,
+    lessonId: string,
+    xpReward: number,
+    quizScore?: number
+  ) => void;
   toggleQuestRequirement: (questId: string, reqId: string) => void;
   submitQuestProject: (questId: string, input: QuestSubmissionInput) => Promise<PortfolioProject>;
   completeAssessment: (answers: AssessmentAnswers) => AssessmentResult;
@@ -139,14 +175,21 @@ function getTodayKey(): string {
 export function SkillQuestProvider({ children }: { children: React.ReactNode }) {
   const [currentView, setCurrentView] = useState<ViewRoute>('landing');
   const [selectedQuestId, setSelectedQuestId] = useState<string>(QUESTS[0].id);
-  const [exploreCategoryFilter, setExploreCategoryFilter] = useState<SkillCategoryId | 'all'>('all');
   const [profile, setProfile] = useState<LearnerProfile>(() => {
     const activeId = storageRepository.getActivePersonaId();
     return storageRepository.loadProfile(activeId);
   });
+  const [selectedSubSkillId, setSelectedSubSkillId] = useState<string>(
+    () => profile.activeSubSkillId ?? SUB_SKILLS[4]?.id ?? SUB_SKILLS[0].id
+  );
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
+  const [exploreCategoryFilter, setExploreCategoryFilter] = useState<SkillCategoryId | 'all'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [levelUpEvent, setLevelUpEvent] = useState<LevelUpEvent | null>(null);
   const [isSwitchingProfile, setIsSwitchingProfile] = useState(false);
+  const [aiStudioLaunchIntent, setAiStudioLaunchIntent] = useState<AiStudioLaunchIntent | null>(
+    null
+  );
 
   const showToast = useCallback(
     (title: string, description?: string, tone: ToastMessage['tone'] = 'success') => {
@@ -190,9 +233,172 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     if (options?.categoryFilter) {
       setExploreCategoryFilter(options.categoryFilter);
     }
+    if (options?.subSkillId) {
+      setSelectedSubSkillId(options.subSkillId);
+    }
+    if (options?.lessonId !== undefined) {
+      setSelectedLessonId(options.lessonId);
+    }
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const openSubSkillLesson = useCallback(
+    (subSkillId: string, lessonId?: string) => {
+      const targetLessonId =
+        lessonId ??
+        getContinueLessonForSubSkill(
+          subSkillId,
+          profile.completedLessonIds ?? [],
+          profile.lastLessonBySubSkill ?? {}
+        ).nextLesson.id;
+
+      setSelectedSubSkillId(subSkillId);
+      setSelectedLessonId(targetLessonId);
+      setCurrentView('sub-skill');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [profile.completedLessonIds, profile.lastLessonBySubSkill]
+  );
+
+  const openAiStudio = useCallback((intent?: AiStudioLaunchIntent) => {
+    if (intent?.subSkillId) {
+      setSelectedSubSkillId(intent.subSkillId);
+    }
+    if (intent?.lessonId !== undefined) {
+      setSelectedLessonId(intent.lessonId);
+    }
+    setAiStudioLaunchIntent(intent ?? null);
+    setCurrentView('ai-studio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const clearAiStudioLaunchIntent = useCallback(() => {
+    setAiStudioLaunchIntent(null);
+  }, []);
+
+  const preferredLanguage: LearningLanguage = profile.preferredLanguage === 'ar' ? 'ar' : 'en';
+
+  const setPreferredLanguage = useCallback(
+    (lang: LearningLanguage) => {
+      persistAndSetProfile((prev) => ({
+        ...prev,
+        preferredLanguage: lang,
+      }));
+    },
+    [persistAndSetProfile]
+  );
+
+  const activeSubSkill = useMemo(
+    () => getSubSkillById(selectedSubSkillId) ?? SUB_SKILLS[0],
+    [selectedSubSkillId]
+  );
+
+  const learningMemory = useMemo(
+    () => deriveLearningMemorySummary(profile, activeSubSkill),
+    [activeSubSkill, profile]
+  );
+
+  const applyTutorMemoryUpdate = useCallback(
+    (update: {
+      understoodTopic?: string;
+      gapTopic?: string;
+      recommendedNext?: string;
+      coachSummary?: string;
+    }) => {
+      const understood = update.understoodTopic?.trim();
+      const gap = update.gapTopic?.trim();
+      const recommendedNext = update.recommendedNext?.trim();
+      const coachSummary = update.coachSummary?.trim();
+      if (!understood && !gap && !recommendedNext && !coachSummary) return;
+
+      persistAndSetProfile((prev) => {
+        const sub = getSubSkillById(selectedSubSkillId) ?? SUB_SKILLS[0];
+        const base = deriveLearningMemorySummary(prev, sub);
+        let understoodTopics = [...base.understoodTopics];
+        let needsReviewTopics = [...base.needsReviewTopics];
+
+        if (understood) {
+          understoodTopics = Array.from(new Set([understood, ...understoodTopics])).slice(0, 12);
+          needsReviewTopics = needsReviewTopics.filter((t) => t !== understood);
+        }
+        if (gap) {
+          needsReviewTopics = Array.from(new Set([gap, ...needsReviewTopics])).slice(0, 12);
+          understoodTopics = understoodTopics.filter((t) => t !== gap);
+        }
+
+        return {
+          ...prev,
+          learningMemory: {
+            ...base,
+            understoodTopics,
+            needsReviewTopics,
+            recommendedNextStep: recommendedNext || base.recommendedNextStep,
+            lastCoachSummary: coachSummary || base.lastCoachSummary,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [persistAndSetProfile, selectedSubSkillId]
+  );
+
+  const markTopicUnderstood = useCallback(
+    (topic: string) => {
+      const cleaned = topic.trim();
+      if (!cleaned) return;
+      applyTutorMemoryUpdate({ understoodTopic: cleaned });
+    },
+    [applyTutorMemoryUpdate]
+  );
+
+  const flagTopicForReview = useCallback(
+    (topic: string) => {
+      const cleaned = topic.trim();
+      if (!cleaned) return;
+      applyTutorMemoryUpdate({ gapTopic: cleaned });
+    },
+    [applyTutorMemoryUpdate]
+  );
+
+  const addLearningGoal = useCallback(
+    (goal: string) => {
+      const cleaned = goal.trim();
+      if (!cleaned) return;
+      persistAndSetProfile((prev) => {
+        const sub = getSubSkillById(selectedSubSkillId) ?? SUB_SKILLS[0];
+        const base = deriveLearningMemorySummary(prev, sub);
+        const nextGoals = Array.from(new Set([cleaned, ...base.learningGoals])).slice(0, 6);
+        return {
+          ...prev,
+          learningMemory: {
+            ...base,
+            learningGoals: nextGoals,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [persistAndSetProfile, selectedSubSkillId]
+  );
+
+  const removeLearningGoal = useCallback(
+    (goal: string) => {
+      persistAndSetProfile((prev) => {
+        const sub = getSubSkillById(selectedSubSkillId) ?? SUB_SKILLS[0];
+        const base = deriveLearningMemorySummary(prev, sub);
+        return {
+          ...prev,
+          learningMemory: {
+            ...base,
+            learningGoals: base.learningGoals.filter((g) => g !== goal),
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [persistAndSetProfile, selectedSubSkillId]
+  );
 
   const switchPersona = useCallback(
     (personaId: DemoPersonaId) => {
@@ -247,6 +453,79 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       showToast('Path added to My Learning', `Enrolled in ${path.title}.`);
     },
     [persistAndSetProfile, profile.enrolledPathIds, showToast]
+  );
+
+  const completeLesson = useCallback(
+    (subSkillId: string, lessonId: string, xpReward: number, quizScore?: number) => {
+      const subSkill = getSubSkillById(subSkillId);
+      const alreadyDone = (profile.completedLessonIds ?? []).includes(lessonId);
+      const awardedXp = alreadyDone ? 0 : xpReward;
+
+      persistAndSetProfile(
+        (prev) => {
+          const existingCompleted = prev.completedLessonIds ?? [];
+          const nextCompleted = alreadyDone
+            ? existingCompleted
+            : [...existingCompleted, lessonId];
+
+          const nextScores = {
+            ...(prev.lessonQuizScores ?? {}),
+            ...(quizScore !== undefined ? { [lessonId]: quizScore } : {}),
+          };
+
+          const nextLastLesson = {
+            ...(prev.lastLessonBySubSkill ?? {}),
+            [subSkillId]: lessonId,
+          };
+
+          const nextSkills = [...prev.skillsProgress];
+          if (subSkill && !alreadyDone) {
+            const idx = nextSkills.findIndex((s) => s.categoryId === subSkill.categoryId);
+            if (idx >= 0) {
+              nextSkills[idx] = {
+                ...nextSkills[idx],
+                proficiency: Math.min(100, nextSkills[idx].proficiency + 4),
+              };
+            } else {
+              nextSkills.push({
+                skillName: subSkill.name,
+                categoryId: subSkill.categoryId,
+                proficiency: 12,
+                questsCompleted: 0,
+              });
+            }
+          }
+
+          const draft: LearnerProfile = {
+            ...prev,
+            xp: prev.xp + awardedXp,
+            weeklyEarnedXp: prev.weeklyEarnedXp + awardedXp,
+            streakDays: Math.max(1, prev.streakDays),
+            completedLessonIds: nextCompleted,
+            lessonQuizScores: nextScores,
+            lastLessonBySubSkill: nextLastLesson,
+            activeSubSkillId: subSkillId,
+            skillsProgress: nextSkills,
+          };
+
+          const ach = evaluateUnlockedAchievements(draft);
+          return {
+            ...draft,
+            xp: draft.xp + ach.bonusXp,
+            unlockedAchievementIds: ach.unlockedIds,
+          };
+        },
+        alreadyDone ? undefined : `Lesson Completed: ${subSkill?.name ?? 'Sub-Skill'}`
+      );
+
+      showToast(
+        alreadyDone ? 'Lesson progress saved' : `Lesson completed (+${awardedXp} XP)`,
+        subSkill
+          ? `Progress saved in ${subSkill.name}.`
+          : 'Your learning checkpoint has been recorded.'
+      );
+    },
+    [persistAndSetProfile, profile.completedLessonIds, showToast]
   );
 
   const toggleQuestRequirement = useCallback(
@@ -530,6 +809,8 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     () => ({
       currentView,
       selectedQuestId,
+      selectedSubSkillId,
+      selectedLessonId,
       exploreCategoryFilter,
       profile,
       levelInfo,
@@ -537,11 +818,24 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       levelUpEvent,
       isSwitchingProfile,
       hasClaimedDailyToday,
+      learningMemory,
+      aiStudioLaunchIntent,
+      preferredLanguage,
+      setPreferredLanguage,
       navigate,
+      openSubSkillLesson,
+      openAiStudio,
+      clearAiStudioLaunchIntent,
+      applyTutorMemoryUpdate,
+      markTopicUnderstood,
+      flagTopicForReview,
+      addLearningGoal,
+      removeLearningGoal,
       setExploreCategoryFilter,
       switchPersona,
       resetCurrentProfile,
       enrollInPath,
+      completeLesson,
       toggleQuestRequirement,
       submitQuestProject,
       completeAssessment,
@@ -556,6 +850,8 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     [
       currentView,
       selectedQuestId,
+      selectedSubSkillId,
+      selectedLessonId,
       exploreCategoryFilter,
       profile,
       levelInfo,
@@ -563,10 +859,23 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       levelUpEvent,
       isSwitchingProfile,
       hasClaimedDailyToday,
+      learningMemory,
+      aiStudioLaunchIntent,
+      preferredLanguage,
+      setPreferredLanguage,
       navigate,
+      openSubSkillLesson,
+      openAiStudio,
+      clearAiStudioLaunchIntent,
+      applyTutorMemoryUpdate,
+      markTopicUnderstood,
+      flagTopicForReview,
+      addLearningGoal,
+      removeLearningGoal,
       switchPersona,
       resetCurrentProfile,
       enrollInPath,
+      completeLesson,
       toggleQuestRequirement,
       submitQuestProject,
       completeAssessment,

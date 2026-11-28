@@ -11,71 +11,20 @@ import {
   SkillCategory,
 } from '../types/skillquest';
 
+import { normalizeCategoryId, SKILL_CATEGORIES_20 } from './taxonomy';
+
+export { LEGACY_CATEGORY_MAP, normalizeCategoryId, SKILL_CATEGORIES_20 as SKILL_CATEGORIES } from './taxonomy';
+
 export const HERO_IMAGE_URL = '/src/assets/images/hero_skillquest_workspace_1795638972022.jpg';
 export const AI_CATEGORY_IMAGE_URL = '/src/assets/images/category_ai_productivity_1795638972373.jpg';
 export const MARKETING_CATEGORY_IMAGE_URL = '/src/assets/images/category_digital_marketing_1795638972798.jpg';
 export const EXPERIENCED_AVATAR_URL = '/src/assets/images/avatar_learner_experienced_1795638973298.jpg';
 
-export const SKILL_CATEGORIES: SkillCategory[] = [
-  {
-    id: 'ai-productivity',
-    name: 'AI & Digital Productivity',
-    shortName: 'AI Productivity',
-    description:
-      'Design structured prompt systems, automate repetitive knowledge workflows, and audit AI outputs for accuracy.',
-    outcomeSummary: 'Save 6+ hours weekly with repeatable operational playbooks',
-    skillCount: 8,
-    questCount: 3,
-    imageUrl: AI_CATEGORY_IMAGE_URL,
-  },
-  {
-    id: 'digital-marketing',
-    name: 'Digital Marketing',
-    shortName: 'Digital Marketing',
-    description:
-      'Build conversion-focused landing messaging, analyze acquisition funnels, and execute content distribution sprints.',
-    outcomeSummary: 'Deliver measurable growth briefs and campaign audits',
-    skillCount: 7,
-    questCount: 2,
-    imageUrl: MARKETING_CATEGORY_IMAGE_URL,
-  },
-  {
-    id: 'professional-communication',
-    name: 'Professional Communication',
-    shortName: 'Communication',
-    description:
-      'Master executive memos, stakeholder alignment decks, asynchronous project updates, and negotiation framing.',
-    outcomeSummary: 'Lead cross-functional decisions with crisp written clarity',
-    skillCount: 6,
-    questCount: 2,
-  },
-  {
-    id: 'business-entrepreneurship',
-    name: 'Business & Entrepreneurship',
-    shortName: 'Business',
-    description:
-      'Validate market demand, build lean unit-economics models, and pitch scoped client or venture proposals.',
-    outcomeSummary: 'Turn ideas into defensible pricing and validation memos',
-    skillCount: 6,
-    questCount: 2,
-  },
-  {
-    id: 'technology-digital',
-    name: 'Technology & Digital Skills',
-    shortName: 'Tech & Data',
-    description:
-      'Structure clean spreadsheets, model relational schemas, and document API or no-code product specifications.',
-    outcomeSummary: 'Bridge product thinking and technical execution fluently',
-    skillCount: 8,
-    questCount: 2,
-  },
-];
-
 export const LEARNING_PATHS: LearningPath[] = [
   {
     id: 'path-ai-operator',
     title: 'AI Workflow Architect',
-    categoryId: 'ai-productivity',
+    categoryId: 'artificial-intelligence',
     difficulty: 'Intermediate',
     estimatedHours: 10,
     description:
@@ -83,6 +32,7 @@ export const LEARNING_PATHS: LearningPath[] = [
     skillsFocused: ['Prompt Systems', 'Workflow Automation', 'Output Verification'],
     questIds: ['quest-prompt-sop', 'quest-research-matrix', 'quest-automation-audit'],
     careerOutcome: 'Operations Specialist / AI Enablement Lead',
+    subSkillIds: ['sub-ai-prompts', 'sub-ai-automation', 'sub-ai-evals'],
   },
   {
     id: 'path-growth-strategist',
@@ -95,11 +45,12 @@ export const LEARNING_PATHS: LearningPath[] = [
     skillsFocused: ['Positioning Copy', 'Funnel Analytics', 'Campaign Experimentation'],
     questIds: ['quest-landing-teardown', 'quest-launch-sprint'],
     careerOutcome: 'Growth Marketer / Freelance Conversion Consultant',
+    subSkillIds: ['sub-mkt-conversion', 'sub-mkt-distribution'],
   },
   {
     id: 'path-executive-comms',
     title: 'Executive Communication & Influence',
-    categoryId: 'professional-communication',
+    categoryId: 'languages-communication',
     difficulty: 'Beginner',
     estimatedHours: 6,
     description:
@@ -107,11 +58,12 @@ export const LEARNING_PATHS: LearningPath[] = [
     skillsFocused: ['Decision Memos', 'Stakeholder Alignment', 'Structured Storytelling'],
     questIds: ['quest-decision-memo', 'quest-stakeholder-brief'],
     careerOutcome: 'Product Manager / Team Lead',
+    subSkillIds: ['sub-lang-memos', 'sub-lang-async'],
   },
   {
     id: 'path-lean-venture',
     title: 'Lean Venture & Client Validation',
-    categoryId: 'business-entrepreneurship',
+    categoryId: 'entrepreneurship-pm',
     difficulty: 'Intermediate',
     estimatedHours: 9,
     description:
@@ -119,11 +71,12 @@ export const LEARNING_PATHS: LearningPath[] = [
     skillsFocused: ['Customer Discovery', 'Pricing Strategy', 'Unit Economics'],
     questIds: ['quest-validation-canvas', 'quest-pricing-model'],
     careerOutcome: 'Founder / Independent Consultant',
+    subSkillIds: ['sub-ent-discovery', 'sub-ent-pricing'],
   },
   {
     id: 'path-digital-systems',
     title: 'Applied Product & Data Systems',
-    categoryId: 'technology-digital',
+    categoryId: 'programming-software',
     difficulty: 'Advanced',
     estimatedHours: 12,
     description:
@@ -131,6 +84,7 @@ export const LEARNING_PATHS: LearningPath[] = [
     skillsFocused: ['Data Modeling', 'Product Specs', 'KPI Architecture'],
     questIds: ['quest-schema-blueprint', 'quest-kpi-workbook'],
     careerOutcome: 'Technical Product Analyst / Solutions Builder',
+    subSkillIds: ['sub-prog-backend-apis', 'sub-prog-typescript'],
   },
 ];
 
@@ -138,7 +92,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-prompt-sop',
     title: 'Design a Reusable Research & Brief SOP',
-    categoryId: 'ai-productivity',
+    categoryId: 'artificial-intelligence',
     pathId: 'path-ai-operator',
     difficulty: 'Beginner',
     estimatedMinutes: 45,
@@ -175,7 +129,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-research-matrix',
     title: 'Build a Competitive Intelligence Matrix',
-    categoryId: 'ai-productivity',
+    categoryId: 'artificial-intelligence',
     pathId: 'path-ai-operator',
     difficulty: 'Intermediate',
     estimatedMinutes: 60,
@@ -211,7 +165,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-automation-audit',
     title: 'Audit & Spec a Weekly Reporting Automation',
-    categoryId: 'ai-productivity',
+    categoryId: 'artificial-intelligence',
     pathId: 'path-ai-operator',
     difficulty: 'Advanced',
     estimatedMinutes: 75,
@@ -320,7 +274,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-decision-memo',
     title: 'Write a 1-Page Executive Decision Memo',
-    categoryId: 'professional-communication',
+    categoryId: 'languages-communication',
     pathId: 'path-executive-comms',
     difficulty: 'Beginner',
     estimatedMinutes: 35,
@@ -356,7 +310,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-stakeholder-brief',
     title: 'Async Project Status & Escalation Brief',
-    categoryId: 'professional-communication',
+    categoryId: 'languages-communication',
     pathId: 'path-executive-comms',
     difficulty: 'Intermediate',
     estimatedMinutes: 45,
@@ -392,7 +346,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-validation-canvas',
     title: 'Customer Discovery & Demand Validation Script',
-    categoryId: 'business-entrepreneurship',
+    categoryId: 'entrepreneurship-pm',
     pathId: 'path-lean-venture',
     difficulty: 'Beginner',
     estimatedMinutes: 50,
@@ -428,7 +382,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-pricing-model',
     title: 'Unit Economics & Tiered Pricing Model',
-    categoryId: 'business-entrepreneurship',
+    categoryId: 'entrepreneurship-pm',
     pathId: 'path-lean-venture',
     difficulty: 'Intermediate',
     estimatedMinutes: 60,
@@ -464,7 +418,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-schema-blueprint',
     title: 'Design a Normalized Relational Data Schema',
-    categoryId: 'technology-digital',
+    categoryId: 'programming-software',
     pathId: 'path-digital-systems',
     difficulty: 'Intermediate',
     estimatedMinutes: 65,
@@ -500,7 +454,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'quest-kpi-workbook',
     title: 'Executive KPI & Cohort Retention Workbook',
-    categoryId: 'technology-digital',
+    categoryId: 'programming-software',
     pathId: 'path-digital-systems',
     difficulty: 'Advanced',
     estimatedMinutes: 70,
@@ -776,7 +730,7 @@ export const RANK_TIER_DEFINITIONS: RankTierDefinition[] = [
     profileFrame: 'Bronze Sprout Frame',
     accentColor: '#B6F36A',
     perks: [
-      'Access beginner quests across all 5 career tracks',
+      'Access beginner quests across all 20 career domains',
       'Calibrate your personalized AI skill roadmap',
       'Bronze Sprout portfolio profile frame',
     ],
@@ -938,8 +892,10 @@ export function calculateLevelInfo(xp: number) {
 }
 
 export function computeAssessmentRecommendation(answers: AssessmentAnswers): AssessmentResult {
+  const normalizedCat = normalizeCategoryId(answers.focusCategory);
+  const matchingCat = SKILL_CATEGORIES_20.find((c) => c.id === normalizedCat);
   const primaryPath =
-    LEARNING_PATHS.find((p) => p.categoryId === answers.focusCategory) ?? LEARNING_PATHS[0];
+    LEARNING_PATHS.find((p) => p.categoryId === normalizedCat) ?? LEARNING_PATHS[0];
 
   const complementaryMap: Record<AssessmentAnswers['careerGoal'], string> = {
     pivot: 'path-executive-comms',
@@ -984,12 +940,15 @@ export function computeAssessmentRecommendation(answers: AssessmentAnswers): Ass
 
   return {
     completedAt: new Date().toISOString().slice(0, 10),
-    answers,
+    answers: {
+      ...answers,
+      focusCategory: normalizedCat,
+    },
     recommendedPathId: primaryPath.id,
     secondaryPathId,
     starterQuestIds: starterQuests,
     weeklyTargetXp: weeklyTargetMap[answers.weeklyHours],
-    readinessSummary: `Calibrated for ${answers.experienceLevel.toLowerCase()}-level pacing (${answers.weeklyHours} hrs/week) to help you ${goalNarrative[answers.careerGoal]}. Start with ${primaryPath.title} and ship your first portfolio proof this week.`,
+    readinessSummary: `Calibrated for ${answers.experienceLevel.toLowerCase()}-level pacing (${answers.weeklyHours} hrs/week) in ${matchingCat?.name ?? primaryPath.title} to help you ${goalNarrative[answers.careerGoal]}. Start with ${primaryPath.title} and ship your first portfolio proof this week.`,
   };
 }
 
@@ -1028,6 +987,15 @@ export const INITIAL_EXPERIENCED_PROFILE: LearnerProfile = {
     'quest-validation-canvas': ['req-val-1', 'req-val-2', 'req-val-3'],
     'quest-research-matrix': ['req-mat-1', 'req-mat-2'],
   },
+  completedLessonIds: ['sub-ai-prompts-m1-l1', 'sub-ai-prompts-m1-l2'],
+  lessonQuizScores: {
+    'sub-ai-prompts-m1-l1': 100,
+    'sub-ai-prompts-m1-l2': 100,
+  },
+  lastLessonBySubSkill: {
+    'sub-ai-prompts': 'sub-ai-prompts-m1-l2',
+  },
+  activeSubSkillId: 'sub-ai-prompts',
   unlockedAchievementIds: [
     'ach-first-assessment',
     'ach-first-quest',
@@ -1043,7 +1011,7 @@ export const INITIAL_EXPERIENCED_PROFILE: LearnerProfile = {
       id: 'proj-1',
       questId: 'quest-prompt-sop',
       title: 'Client Discovery-to-Brief 3-Stage Prompt SOP',
-      categoryId: 'ai-productivity',
+      categoryId: 'artificial-intelligence',
       summary:
         'Built a modular extraction, synthesis, and verification prompt chain that compresses 45-minute discovery calls into structured client scopes in under 8 minutes.',
       deliverableUrl: 'https://portfolio.skillquest.demo/maya/discovery-sop',
@@ -1079,7 +1047,7 @@ export const INITIAL_EXPERIENCED_PROFILE: LearnerProfile = {
       id: 'proj-3',
       questId: 'quest-decision-memo',
       title: 'Async Onboarding Shift — 1-Page Decision Memo',
-      categoryId: 'professional-communication',
+      categoryId: 'languages-communication',
       summary:
         'Framed a cross-team tradeoff between live onboarding calls and self-serve interactive checklists for 300+ monthly signups.',
       deliverableUrl: 'https://portfolio.skillquest.demo/maya/async-onboarding-memo',
@@ -1095,10 +1063,10 @@ export const INITIAL_EXPERIENCED_PROFILE: LearnerProfile = {
     },
   ],
   skillsProgress: [
-    { skillName: 'Prompt Systems & QA', categoryId: 'ai-productivity', proficiency: 78, questsCompleted: 2 },
+    { skillName: 'Prompt Systems & QA', categoryId: 'artificial-intelligence', proficiency: 78, questsCompleted: 2 },
     { skillName: 'Conversion Positioning', categoryId: 'digital-marketing', proficiency: 64, questsCompleted: 1 },
-    { skillName: 'Executive Decision Writing', categoryId: 'professional-communication', proficiency: 72, questsCompleted: 1 },
-    { skillName: 'Customer Discovery', categoryId: 'business-entrepreneurship', proficiency: 52, questsCompleted: 1 },
+    { skillName: 'Executive Decision Writing', categoryId: 'languages-communication', proficiency: 72, questsCompleted: 1 },
+    { skillName: 'Customer Discovery', categoryId: 'entrepreneurship-pm', proficiency: 52, questsCompleted: 1 },
   ],
   assessmentResult: {
     completedAt: '2026-11-12',
@@ -1106,7 +1074,7 @@ export const INITIAL_EXPERIENCED_PROFILE: LearnerProfile = {
       careerGoal: 'advancement',
       experienceLevel: 'Intermediate',
       weeklyHours: '5-8',
-      focusCategory: 'ai-productivity',
+      focusCategory: 'artificial-intelligence',
     },
     recommendedPathId: 'path-ai-operator',
     secondaryPathId: 'path-growth-strategist',
@@ -1122,7 +1090,7 @@ export const INITIAL_FRESH_PROFILE: LearnerProfile = {
   displayName: 'Alex Rivera',
   handle: 'alexrivera.pi',
   headline: 'Aspiring Digital Specialist',
-  bio: 'Starting from scratch to build practical, employer-ready proof across AI productivity and modern digital skills.',
+  bio: 'Starting from scratch to build practical, employer-ready proof across AI, software, and modern digital skills.',
   xp: 0,
   streakDays: 0,
   weeklyGoalXp: 350,
@@ -1139,6 +1107,9 @@ export const INITIAL_FRESH_PROFILE: LearnerProfile = {
   enrolledPathIds: [],
   completedQuestIds: [],
   questChecklist: {},
+  completedLessonIds: [],
+  lessonQuizScores: {},
+  lastLessonBySubSkill: {},
   unlockedAchievementIds: [],
   portfolioProjects: [],
   skillsProgress: [],

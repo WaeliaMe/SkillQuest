@@ -17,7 +17,7 @@ import {
   KitStatChip,
 } from '../components/ui/AssetKitPrimitives';
 import { useSkillQuest } from '../context/SkillQuestContext';
-import { LEARNING_PATHS, QUESTS, SKILL_CATEGORIES } from '../data/catalog';
+import { LEARNING_PATHS, normalizeCategoryId, QUESTS, SKILL_CATEGORIES } from '../data/catalog';
 import {
   AssessmentAnswers,
   AssessmentResult,
@@ -98,7 +98,9 @@ export function AssessmentPage() {
     profile.assessmentResult?.answers.weeklyHours ?? '5-8'
   );
   const [focusCategory, setFocusCategory] = useState<SkillCategoryId>(
-    profile.assessmentResult?.answers.focusCategory ?? 'ai-productivity'
+    profile.assessmentResult?.answers.focusCategory
+      ? normalizeCategoryId(profile.assessmentResult.answers.focusCategory)
+      : 'artificial-intelligence'
   );
 
   const [isCalculating, setIsCalculating] = useState(false);
@@ -334,7 +336,7 @@ export function AssessmentPage() {
                 Pick your lead track—you can always explore additional categories anytime.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pr-1">
               {SKILL_CATEGORIES.map((cat) => {
                 const assetName = getCategoryAssetName(cat.id);
                 const selected = focusCategory === cat.id;
@@ -343,7 +345,7 @@ export function AssessmentPage() {
                     key={cat.id}
                     type="button"
                     onClick={() => setFocusCategory(cat.id)}
-                    className={`text-left rounded-xl border p-4 transition-colors flex items-start gap-3.5 ${
+                    className={`text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 ${
                       selected
                         ? 'border-[#8B5CF6] bg-[#8B5CF6]/20'
                         : 'border-white/10 bg-[#0D1322]/75 hover:border-[#8B5CF6]/45'
@@ -354,12 +356,16 @@ export function AssessmentPage() {
                     </GamificationIconContainer>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-display text-base font-bold text-[#F3F4F6]">{cat.name}</p>
-                        <span className="font-mono-num text-xs text-[#B6F36A] tabular-nums shrink-0">
-                          {cat.questCount} quests
-                        </span>
+                        <p className="font-display text-sm font-bold text-[#F3F4F6] truncate">
+                          {cat.order}. {cat.name}
+                        </p>
                       </div>
-                      <p className="text-xs text-[#9CA3AF] mt-1">{cat.description}</p>
+                      <p className="text-[11px] text-[#9CA3AF] mt-0.5 line-clamp-2">
+                        {cat.description}
+                      </p>
+                      <span className="inline-block font-mono-num text-[11px] text-[#B6F36A] mt-1 tabular-nums">
+                        {cat.skillCount} sub-skills · {cat.questCount} quests
+                      </span>
                     </div>
                   </button>
                 );

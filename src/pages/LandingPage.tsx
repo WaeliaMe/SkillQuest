@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   Award,
+  Check,
   CheckCircle2,
+  Loader2,
+  Play,
+  Rocket,
   X,
 } from 'lucide-react';
 import {
@@ -17,9 +21,12 @@ import {
   MountainBackdrop,
   PlatformStage,
 } from '../components/ui/AssetKitPrimitives';
+import { PiBadgeIcon } from '../components/ui/AuthModal';
 import { SkillQuestLogo } from '../components/ui/SkillQuestLogo';
+import { useAuth } from '../context/AuthContext';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { QUESTS } from '../data/catalog';
+import { usePiUser } from '../pi/PiAuth';
 
 const STAGES: {
   step: string;
@@ -63,59 +70,61 @@ const FEATURED_QUESTS = [
   QUESTS.find((q) => q.id === 'quest-biz-validation') ?? QUESTS[2],
 ];
 
-export function LandingPage() {
+interface LandingPageProps {
+  onOpenLogin?: () => void;
+}
+
+export function LandingPage({ onOpenLogin }: LandingPageProps) {
   const { navigate, switchPersona, profile } = useSkillQuest();
+  const { isAuthenticated, profileRecord, user: authUser, signOut: authSignOut } = useAuth();
+  const { user: piUser, busy: piBusy, signIn: piSignIn, signOut: piSignOut } = usePiUser();
   const [demoModalOpen, setDemoModalOpen] = useState(false);
 
+  const handleContinueWithPi = async () => {
+    if (piUser) {
+      navigate('dashboard');
+      return;
+    }
+    const verified = await piSignIn();
+    if (verified) {
+      navigate('dashboard');
+    }
+  };
+
   return (
-    <div className="text-[#F3F4F6]">
+    <div className="text-[#F3F4F6] overflow-x-clip">
       {/* Responsive Immersive Hero Section + Blueprint Feature Pillars */}
       <section className="relative w-full overflow-hidden bg-[#0B0F1E]">
-        {/* Bounded Upper Hero Stage */}
+        {/* Full-Width Cinematic Upper Hero Stage (extends behind fixed transparent navbar) */}
         <div className="relative w-full overflow-hidden">
-          <div className="relative max-w-[1440px] mx-auto">
-            {/* Responsive CSS Background Artwork (Media-queried size & position for mobile, tablet & desktop) */}
-            <div className="sq-hero-artwork-frame" aria-hidden="true">
-              <div className="sq-hero-artwork-bg sq-hero-bg-drift" />
-            </div>
+          {/* Full-Bleed Responsive Background Artwork */}
+          <div className="sq-hero-artwork-frame" aria-hidden="true">
+            <div className="sq-hero-artwork-bg" />
+          </div>
 
-            {/* Mobile: Subtle dark purple/indigo gradient overlay keeping artwork bright & clear while preserving text readability */}
-            <div
-              className="md:hidden pointer-events-none absolute inset-0"
-              aria-hidden="true"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(11, 15, 30, 0.36) 0%, rgba(30, 22, 68, 0.2) 40%, rgba(17, 15, 42, 0.44) 80%, #0B0F1E 100%), linear-gradient(90deg, rgba(11, 15, 30, 0.52) 0%, rgba(17, 15, 42, 0.24) 55%, rgba(11, 15, 30, 0.1) 100%)',
-              }}
-            />
+          {/* Mobile: Balanced gradient scrim preserving landscape subject and crisp text readability */}
+          <div
+            className="md:hidden pointer-events-none absolute inset-0"
+            aria-hidden="true"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(11, 15, 30, 0.56) 0%, rgba(15, 19, 38, 0.34) 44%, rgba(11, 15, 30, 0.68) 84%, #0B0F1E 100%), linear-gradient(90deg, rgba(11, 15, 30, 0.62) 0%, rgba(11, 15, 30, 0.28) 65%, transparent 100%)',
+            }}
+          />
 
-            {/* Desktop & Tablet: Left readability scrim keeping text crisp while preserving full emblem & mountain path */}
-            <div
-              className="hidden md:block pointer-events-none absolute inset-0"
-              aria-hidden="true"
-              style={{
-                background:
-                  'linear-gradient(90deg, #0B0F1E 0%, rgba(11, 15, 30, 0.94) 28%, rgba(13, 18, 35, 0.64) 45%, rgba(17, 24, 39, 0.16) 62%, transparent 78%)',
-              }}
-            />
+          {/* Desktop & Tablet: Left readability gradient + subtle top/bottom edge blend */}
+          <div
+            className="hidden md:block pointer-events-none absolute inset-0"
+            aria-hidden="true"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(11, 15, 30, 0.88) 0%, rgba(11, 15, 30, 0.72) 28%, rgba(11, 15, 30, 0.34) 52%, rgba(11, 15, 30, 0.06) 74%, transparent 100%), linear-gradient(180deg, rgba(11, 15, 30, 0.45) 0%, transparent 18%, transparent 82%, #0B0F1E 100%)',
+            }}
+          />
 
-            {/* Subtle atmospheric purple & lime lighting */}
-            <div
-              className="pointer-events-none absolute -top-24 -left-20 w-[280px] md:w-[420px] h-[280px] md:h-[420px] rounded-full bg-[#8B5CF6]/18 blur-3xl"
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none absolute top-1/3 right-1/4 w-[220px] md:w-[340px] h-[220px] md:h-[340px] rounded-full bg-[#A855F7]/14 blur-3xl"
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none absolute bottom-6 right-12 w-[180px] md:w-[260px] h-[180px] md:h-[260px] rounded-full bg-[#B6F36A]/10 blur-3xl"
-              aria-hidden="true"
-            />
-
-            {/* Hero Foreground Content Layered Over Responsive Background */}
-            <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-6 pt-12 sm:pt-16 md:pt-16 lg:pt-20 pb-10 sm:pb-12 md:pb-10 lg:pb-12 md:min-h-[420px] lg:min-h-[480px] flex flex-col justify-center">
-              <div className="max-w-xl md:max-w-[420px] lg:max-w-[475px] xl:max-w-[530px]">
+          {/* Hero Foreground Content Layered Over Full-Width Background */}
+          <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-6 pt-24 sm:pt-28 md:pt-28 lg:pt-32 pb-14 sm:pb-16 md:pb-20 lg:pb-24 min-h-[600px] sm:min-h-[640px] lg:min-h-[720px] flex flex-col justify-center">
+            <div className="max-w-xl md:max-w-[460px] lg:max-w-[510px] xl:max-w-[540px]">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8B5CF6]/45 bg-[#16133A]/85 backdrop-blur-md text-xs font-semibold text-[#DDD6FE] mb-4 shadow-[0_0_20px_-6px_rgba(139,92,246,0.55)]">
                   <AssetIcon name="sq-emblem-3d" size="xs" glow="purple" />
                   <span>AI-Powered Career Quests</span>
@@ -131,24 +140,83 @@ export function LandingPage() {
                   real projects, and grow your career.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="w-full max-w-sm space-y-3.5">
                   <button
                     type="button"
-                    onClick={() => navigate('assessment')}
-                    className="sq-btn-primary min-h-[48px] px-7 py-3 rounded-full font-semibold text-sm md:text-base inline-flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A]"
+                    onClick={() => navigate(isAuthenticated ? 'dashboard' : 'assessment')}
+                    className="sq-btn-primary w-full min-h-[50px] px-5 py-3 rounded-full font-semibold text-sm md:text-base flex items-center justify-between gap-3 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A]"
                   >
-                    <span>Get Started</span>
-                    <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                    <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                      <Rocket className="w-4 h-4 text-white" strokeWidth={2} aria-hidden="true" />
+                    </span>
+                    <span>
+                      {isAuthenticated
+                        ? `Continue as ${profileRecord?.display_name?.split(' ')[0] || authUser?.email?.split('@')[0] || 'Learner'}`
+                        : 'Get Started'}
+                    </span>
+                    <ArrowRight className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                   </button>
+
                   <button
                     type="button"
-                    onClick={() => setDemoModalOpen(true)}
-                    className="sq-glass-btn min-h-[48px] px-6 py-3 rounded-full text-[#F3F4F6] font-medium text-sm md:text-base inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
+                    onClick={() => void handleContinueWithPi()}
+                    disabled={piBusy}
+                    className="sq-glass-btn w-full min-h-[50px] px-5 py-3 rounded-full text-[#F3F4F6] font-medium text-sm md:text-base flex items-center justify-between gap-3 whitespace-nowrap disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
                   >
-                    <AssetIcon name="play-video" size="xs" glow="purple" />
-                    <span>Watch Demo</span>
+                    <PiBadgeIcon className="w-7 h-7 shrink-0" />
+                    <span>
+                      {piBusy
+                        ? 'Connecting to Pi…'
+                        : piUser
+                          ? `Continue as @${piUser.username}`
+                          : 'Continue with Pi'}
+                    </span>
+                    {piBusy ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#C4B5FD] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4 text-[#D1D5DB] shrink-0" strokeWidth={2} aria-hidden="true" />
+                    )}
                   </button>
-                </div>
+
+                  <div className="flex items-center gap-3 pt-1" aria-hidden="true">
+                    <div className="h-px flex-1 bg-white/15" />
+                    <span className="text-[11px] font-semibold uppercase tracking-widest text-[#9CA3AF]">
+                      OR
+                    </span>
+                    <div className="h-px flex-1 bg-white/15" />
+                  </div>
+
+                  <div className="text-center text-sm text-[#D1D5DB] pt-0.5">
+                    {isAuthenticated || piUser ? (
+                      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#9CA3AF]">
+                        <span>
+                          Signed in{piUser ? ` as @${piUser.username}` : authUser?.email ? ` (${authUser.email})` : ''}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (piUser) void piSignOut();
+                            if (isAuthenticated) void authSignOut();
+                          }}
+                          className="font-semibold text-[#A78BFA] hover:text-[#C4B5FD] underline-offset-4 hover:underline transition-colors"
+                        >
+                          Sign out
+                        </button>
+                      </div>
+                    ) : (
+                      <p>
+                        Already have an account?{' '}
+                        <button
+                          type="button"
+                          onClick={() => onOpenLogin?.()}
+                          className="font-semibold text-[#A78BFA] hover:text-[#C4B5FD] underline-offset-4 hover:underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] rounded"
+                        >
+                          Log in
+                        </button>
+                      </p>
+                    )}
+                  </div>
               </div>
             </div>
           </div>
@@ -217,76 +285,185 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Interactive Demo Mode & Brand System Section */}
-      <section className="border-t border-[#8B5CF6]/20 bg-[#0B0F1E]/85 py-14 md:py-20">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7">
-            <p className="text-xs font-semibold text-[#C4B5FD] mb-2 inline-flex items-center gap-1.5">
-              <AssetIcon name="rocket" size="xs" glow="purple" />
-              <span>Interactive Prototype</span>
-            </p>
-            <h2 className="font-display text-2xl md:text-3xl font-bold text-[#F3F4F6] text-balance mb-3">
-              Start from Level 1 or explore an active Level 4 workspace
-            </h2>
-            <p className="text-sm md:text-base text-[#9CA3AF] leading-relaxed max-w-2xl mb-6">
-              Test the complete SkillQuest flow locally. Take the calibration assessment as a new
-              learner, or step into Maya Lin&apos;s Level 4 profile with completed quests, XP
-              progression, and evaluated portfolio projects.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  if (profile.personaId !== 'fresh') switchPersona('fresh');
-                  navigate('assessment');
-                }}
-                className="sq-btn-primary min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <CheckCircle2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                <span>Start Fresh Assessment (Lv.1)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (profile.personaId !== 'experienced') switchPersona('experienced');
-                  navigate('dashboard');
-                }}
-                className="sq-glass-btn min-h-[44px] px-5 py-2.5 rounded-full text-[#F3F4F6] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <Award className="w-4 h-4 text-[#B6F36A]" strokeWidth={1.85} aria-hidden="true" />
-                <span>Explore Level 4 Demo</span>
-              </button>
-            </div>
-          </div>
+      {/* Interactive Prototype & SkillQuest Identity Showcase */}
+      <section className="border-t border-[#8B5CF6]/20 bg-[#0B0F1E]/85 py-12 md:py-16">
+        <div className="max-w-7xl mx-auto px-4 md:px-6">
+          <div className="sq-kit-card rounded-3xl relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -left-20 w-72 h-72 rounded-full bg-[#8B5CF6]/15 blur-3xl"
+            />
+            <img
+              src="/assets/ui-elements/pattern-purple-glow.webp"
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="pointer-events-none absolute -right-10 -bottom-10 w-64 h-44 object-cover opacity-25 mix-blend-screen"
+            />
 
-          <div className="lg:col-span-5 sq-kit-card rounded-2xl p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
-              <div className="flex items-center gap-3">
-                <SkillQuestLogo variant="app-icon" size="md" />
-                <div>
-                  <p className="font-display text-sm font-bold text-[#F3F4F6]">
-                    SkillQuest Identity
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch">
+              {/* LEFT 7 COLS: Interactive Prototype with full-area cosmic rocket & gradual bottom blend */}
+              <div className="lg:col-span-7 lg:border-r lg:border-white/10 relative overflow-hidden p-5 pt-[240px] pb-7 sm:p-7 sm:pt-[260px] lg:p-8 lg:pr-10 lg:min-h-[465px] flex flex-col justify-end lg:justify-center">
+                {/* Full-area cosmic rocket visual spanning edge-to-edge with gradual downward fade */}
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[430px] sm:h-[520px] lg:inset-0 lg:h-full w-full overflow-hidden"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="pointer-events-none absolute left-1/2 top-[34%] -translate-x-1/2 -translate-y-1/2 w-80 h-80 sm:w-96 sm:h-96 rounded-full bg-[#8B5CF6]/30 blur-3xl"
+                  />
+                  <img
+                    src="/assets/aistudio/file_0000000060f881f48dc70130484af361_e401c6f5.png"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    className="w-full h-full object-cover object-[50%_26%] sm:object-[50%_42%] lg:object-[64%_46%]"
+                    style={{
+                      maskImage:
+                        'linear-gradient(to bottom, #000 0%, #000 46%, rgba(0,0,0,0.82) 60%, rgba(0,0,0,0.42) 76%, rgba(0,0,0,0.12) 90%, transparent 100%)',
+                      WebkitMaskImage:
+                        'linear-gradient(to bottom, #000 0%, #000 46%, rgba(0,0,0,0.82) 60%, rgba(0,0,0,0.42) 76%, rgba(0,0,0,0.12) 90%, transparent 100%)',
+                    }}
+                  />
+                </div>
+
+                {/* Gradual vertical shading below the rocket so it blends seamlessly into the content & section underneath */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(13, 17, 37, 0.04) 0%, rgba(13, 17, 37, 0.16) 35%, rgba(13, 17, 37, 0.58) 58%, rgba(13, 17, 37, 0.78) 78%, rgba(13, 17, 37, 0.36) 92%, transparent 100%)',
+                  }}
+                />
+
+                {/* Desktop left readability scrim so headline and buttons stay crisp over full cosmic scene */}
+                <div
+                  aria-hidden="true"
+                  className="hidden lg:block pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, rgba(13, 17, 37, 0.90) 0%, rgba(13, 17, 37, 0.72) 32%, rgba(13, 17, 37, 0.28) 58%, transparent 88%)',
+                  }}
+                />
+
+                <div className="relative z-10 min-w-0 max-w-xl lg:max-w-[430px]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#8B5CF6]/40 bg-[#18143B]/90 text-[11px] font-semibold text-[#C4B5FD] mb-2.5">
+                    <Rocket className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
+                    <span>Interactive Prototype</span>
+                  </span>
+                  <h2 className="font-display text-2xl sm:text-[26px] lg:text-3xl font-bold text-[#F3F4F6] text-balance leading-tight mb-2.5 drop-shadow-[0_2px_14px_rgba(6,9,20,0.9)]">
+                    Start from Level 1 or explore an active Level 4 workspace
+                  </h2>
+                  <p className="text-sm text-[#D1D5DB] lg:text-[#9CA3AF] leading-relaxed max-w-xl mb-5 drop-shadow-[0_1px_10px_rgba(6,9,20,0.85)]">
+                    Test the complete SkillQuest flow locally. Take the calibration assessment as
+                    a new learner, or step into Maya Lin&apos;s Level 4 profile with completed
+                    quests, XP progression, and evaluated portfolio projects.
                   </p>
-                  <p className="text-xs text-[#9CA3AF]">Verified Skills · Real Deliverables</p>
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (profile.personaId !== 'fresh') switchPersona('fresh');
+                        navigate('assessment');
+                      }}
+                      className="sq-btn-primary min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                    >
+                      <CheckCircle2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+                      <span>Start Fresh Assessment (Lv.1)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (profile.personaId !== 'experienced') switchPersona('experienced');
+                        navigate('dashboard');
+                      }}
+                      className="sq-glass-btn min-h-[44px] px-4 py-2.5 rounded-full text-[#F3F4F6] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                    >
+                      <Award className="w-4 h-4 text-[#B6F36A]" strokeWidth={1.85} aria-hidden="true" />
+                      <span>Explore Level 4 Demo</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDemoModalOpen(true)}
+                      className="min-h-[44px] px-4 py-2.5 rounded-full border border-white/15 hover:border-[#8B5CF6]/55 text-[#D1D5DB] hover:text-[#F3F4F6] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      <Play className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
+                      <span>Watch Demo</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-              <PlatformStage asset="sq-emblem-3d" size="sm" glow="purple" float={false} />
-            </div>
 
-            <ul className="space-y-3 text-sm text-[#D1D5DB]">
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#B6F36A] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Deterministic career path calibration &amp; starter quest matching</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#B6F36A] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Interactive quest requirements checklist with project submission</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#B6F36A] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Persistent XP, level-ups, achievements, and shareable portfolio</span>
-              </li>
-            </ul>
+              {/* RIGHT 5 COLS: SkillQuest Identity Panel with standalone transparent trophy */}
+              <div className="lg:col-span-5 p-5 pt-2 sm:p-7 sm:pt-3 lg:p-8 space-y-4">
+                <div className="flex items-center gap-3">
+                  <SkillQuestLogo variant="app-icon" size="md" />
+                  <div className="min-w-0">
+                    <p className="font-display text-base sm:text-lg font-bold text-[#F3F4F6] leading-tight">
+                      SkillQuest Identity
+                    </p>
+                    <p className="text-xs text-[#9CA3AF] mt-0.5">
+                      Verified Skills · Real Deliverables
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative flex items-center justify-center py-1">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute w-40 h-28 rounded-full bg-[#8B5CF6]/35 blur-2xl"
+                  />
+                  <img
+                    src="/assets/aistudio/file_0000000002e48243ab8dec328165e399_3be94f8e.png"
+                    alt="SkillQuest Achievement Trophy"
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    className="relative z-10 w-36 h-32 sm:w-44 sm:h-36 object-contain drop-shadow-[0_14px_30px_rgba(139,92,246,0.58)]"
+                  />
+                </div>
+
+                <ul className="space-y-2.5 text-[13px] sm:text-sm text-[#D1D5DB]">
+                  <li className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="w-5 h-5 rounded-full border border-[#B6F36A]/65 bg-[#B6F36A]/10 flex items-center justify-center shrink-0 mt-0.5"
+                    >
+                      <Check className="w-3 h-3 text-[#B6F36A]" strokeWidth={2.5} />
+                    </span>
+                    <span className="leading-snug">
+                      Deterministic career path calibration &amp; starter quest matching
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="w-5 h-5 rounded-full border border-[#B6F36A]/65 bg-[#B6F36A]/10 flex items-center justify-center shrink-0 mt-0.5"
+                    >
+                      <Check className="w-3 h-3 text-[#B6F36A]" strokeWidth={2.5} />
+                    </span>
+                    <span className="leading-snug">
+                      Interactive quest requirements checklist with project submission
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="w-5 h-5 rounded-full border border-[#B6F36A]/65 bg-[#B6F36A]/10 flex items-center justify-center shrink-0 mt-0.5"
+                    >
+                      <Check className="w-3 h-3 text-[#B6F36A]" strokeWidth={2.5} />
+                    </span>
+                    <span className="leading-snug">
+                      Persistent XP, level-ups, achievements, and shareable portfolio
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </section>

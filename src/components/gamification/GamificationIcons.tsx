@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
-import { SkillCategoryId } from '../../types/skillquest';
+import { normalizeCategoryId } from '../../data/taxonomy';
+import { AnySkillCategoryId } from '../../types/skillquest';
 
 export interface GamificationIconProps {
   className?: string;
@@ -263,18 +264,29 @@ export function AchievementChaliceIcon({ className = 'w-7 h-7' }: GamificationIc
 }
 
 export function getCategoryGamificationIcon(
-  categoryId: SkillCategoryId
+  categoryId: AnySkillCategoryId | string
 ): React.ComponentType<GamificationIconProps> {
-  switch (categoryId) {
-    case 'ai-productivity':
+  const normalized = normalizeCategoryId(categoryId);
+  switch (normalized) {
+    case 'artificial-intelligence':
       return AiNeuralIcon;
     case 'digital-marketing':
+    case 'ecommerce':
+    case 'content-media':
       return MarketingSignalIcon;
-    case 'professional-communication':
+    case 'languages-communication':
+    case 'sales-negotiation':
       return CommsOrbitIcon;
-    case 'business-entrepreneurship':
+    case 'entrepreneurship-pm':
+    case 'finance-business':
+    case 'productivity-personal':
       return CareerCrestIcon;
-    case 'technology-digital':
+    case 'programming-software':
+    case 'data-analytics':
+    case 'cybersecurity':
+    case 'blockchain-web3':
+    case 'cloud-infrastructure':
+    case '3d-animation':
       return TechMatrixIcon;
     default:
       return QuestCompassIcon;
