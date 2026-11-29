@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AudioLines,
   Captions,
   Loader2,
   Maximize2,
@@ -17,13 +16,17 @@ import {
   fetchGeminiTtsObjectUrl,
   formatAudioClock,
   GeminiVoiceName,
+  getSpeechLocale,
   isBrowserSpeechSupported,
   listBrowserVoicesForLanguage,
   pickBrowserVoiceForLanguage,
+  prefetchGeminiTtsObjectUrl,
   prepareSpeechSentences,
   resolveSentenceIndexByProgress,
   resolveWordIndexByCharIndex,
   resolveWordIndexByProgress,
+  unlockAudioPlayback,
+  VOICE_PERSONAS,
   VoicePlaybackStatus,
   VoiceProviderMode,
   VoiceSpeed,
@@ -32,10 +35,13 @@ import type { LearningLanguage } from '../../types/skillquest';
 
 interface VoiceTeacherPlayerProps {
   text: string;
+  prefetchText?: string;
   language?: LearningLanguage;
   autoPlay?: boolean;
   autoPlayNonce?: number;
   compact?: boolean;
+  dockMode?: boolean;
+  rightActions?: React.ReactNode;
   hideTranscriptBox?: boolean;
   showWaveform?: boolean;
   captionsOpen?: boolean;
@@ -51,18 +57,20 @@ interface VoiceTeacherPlayerProps {
 }
 
 const SPEED_OPTIONS: VoiceSpeed[] = [0.85, 1, 1.15, 1.3];
-const GEMINI_VOICES: GeminiVoiceName[] = ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir'];
 const WAVEFORM_BARS = [
-  0.35, 0.68, 0.44, 0.92, 0.72, 1.0, 0.56, 0.86, 0.62, 0.96, 0.48, 0.78, 0.88, 0.52,
-  0.74, 0.42, 0.64, 0.82, 0.5, 0.34,
+  0.28, 0.45, 0.72, 0.52, 0.94, 0.68, 1.0, 0.82, 0.56, 0.96, 0.74, 0.48, 0.88, 0.64,
+  0.92, 0.54, 0.78, 0.42, 0.62, 0.34,
 ];
 
 export function VoiceTeacherPlayer({
   text,
+  prefetchText,
   language = 'en',
   autoPlay = false,
   autoPlayNonce = 0,
   compact = false,
+  dockMode = false,
+  rightActions,
   hideTranscriptBox = false,
   showWaveform = true,
   captionsOpen = false,
@@ -86,13 +94,8 @@ export function VoiceTeacherPlayer({
   const [selectedBrowserVoiceUri, setSelectedBrowserVoiceUri] = useState<string>('');
   const [selectedGeminiVoice, setSelectedGeminiVoice] = useState<GeminiVoiceName>('Kore');
 
-  const [provider, setProvider] = useState<VoiceProviderMode>(() => {
-    if (!browserSupported) return 'gemini';
-    if (language === 'ar' && !pickBrowserVoiceForLanguage('ar')) {
-      return 'gemini';
-    }
-    return 'browser';
-  });
+  // Always default to Gemini HD Neural Voice so voice plays crisply and reliably
+  const [provider, setProvider] = useState<VoiceProviderMode>('gemini_lite');
   const [status, setStatus] = useState<VoicePlaybackStatus>('idle');
   const [speed, setSpeed] = useState<VoiceSpeed>(1);
   const [volume, setVolume] = useState<number>(1);
@@ -218,14 +221,24 @@ export function VoiceTeacherPlayer({
   }, [stopImmediately, text]);
 
   useEffect(() => {
-    if (!browserSupported) {
-      setProvider('gemini');
-      return;
+    if (!browserSupported && provider === 'browser') {
+      setProvider('gemini_lite');
     }
-    if (language === 'ar' && !pickBrowserVoiceForLanguage('ar')) {
-      setProvider('gemini');
-    }
-  }, [browserSupported, language]);
+  }, [browserSupported, provider]);
+
+  // Unlock browser AudioContext smoothly on first pointer/keyboard gesture
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleGesture = () => {
+      unlockAudioPlayback();
+    };
+    window.addEventListener('pointerdown', handleGesture, { passive: true });
+    window.addEventListener('keydown', handleGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleGesture);
+      window.removeEventListener('keydown', handleGesture);
+    };
+  }, []);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -246,7 +259,9 @@ export function VoiceTeacherPlayer({
         setErrorMsg(
           language === 'ar'
             ? 'الصوت الفوري غير متاح هنا. جرّب صوت Gemini HD.'
-            : 'Browser speech synthesis is unavailable here. Try Gemini HD voice.'
+            : language === 'fr'
+              ? 'La synthèse vocale du navigateur est indisponible ici. Essayez Gemini HD.'
+              : 'Browser speech synthesis is unavailable here. Try Gemini HD voice.'
         );
         return;
       }
@@ -272,7 +287,7 @@ export function VoiceTeacherPlayer({
       boundarySeenRef.current = false;
 
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.lang = language === 'ar' ? 'ar-SA' : 'en-US';
+      utterance.lang = getSpeechLocale(language);
       const voice = pickBrowserVoiceForLanguage(
         language,
         voiceUriOverride ?? selectedBrowserVoiceUri
@@ -346,7 +361,9 @@ export function VoiceTeacherPlayer({
         setErrorMsg(
           language === 'ar'
             ? 'تعذّر تشغيل صوت المتصفح. جرّب صوت Gemini HD.'
-            : 'Browser voice interrupted. Press Replay or switch to Gemini HD.'
+            : language === 'fr'
+              ? 'Voix du navigateur interrompue. Relancez ou passez à Gemini HD.'
+              : 'Browser voice interrupted. Press Replay or switch to Gemini HD.'
         );
         updateWordHighlight(-1);
       };
@@ -400,12 +417,25 @@ export function VoiceTeacherPlayer({
       setStatusSynced('loading');
 
       try {
+        unlockAudioPlayback();
+        const activeTier = provider === 'gemini_studio' ? 'studio' : 'lite';
         const objectUrl = await fetchGeminiTtsObjectUrl(
           text,
           language,
-          voiceOverride ?? selectedGeminiVoice
+          voiceOverride ?? selectedGeminiVoice,
+          activeTier
         );
         if (playbackRunIdRef.current !== runId) return;
+
+        // Warm up next scene audio silently in background
+        if (prefetchText && prefetchText.trim() && prefetchText !== text) {
+          prefetchGeminiTtsObjectUrl(
+            prefetchText,
+            language,
+            voiceOverride ?? selectedGeminiVoice,
+            activeTier
+          );
+        }
 
         if (audioRef.current) {
           audioRef.current.pause();
@@ -462,7 +492,11 @@ export function VoiceTeacherPlayer({
           clearTimers();
           setStatusSynced('error');
           setErrorMsg(
-            language === 'ar' ? 'تعذّر تشغيل الصوت.' : 'Unable to play generated audio.'
+            language === 'ar'
+              ? 'تعذّر تشغيل الصوت.'
+              : language === 'fr'
+                ? 'Impossible de lire l’audio généré.'
+                : 'Unable to play generated audio.'
           );
           updateWordHighlight(-1);
         };
@@ -481,6 +515,18 @@ export function VoiceTeacherPlayer({
           setStatusSynced('blocked');
           return;
         }
+        // Seamless automatic fallback to browser speech synthesis so lessons stay audible
+        if (isBrowserSpeechSupported() && wordPlan.words.length > 0) {
+          setErrorMsg(
+            language === 'ar'
+              ? 'تم التبديل تلقائياً إلى صوت الجهاز لاستمرار الشرح.'
+              : language === 'fr'
+                ? 'Basculement automatique vers la voix du navigateur.'
+                : 'Switched automatically to device voice.'
+          );
+          speakBrowserFromWord(0, speed, runId);
+          return;
+        }
         setStatusSynced('error');
         setErrorMsg(message);
       }
@@ -494,6 +540,7 @@ export function VoiceTeacherPlayer({
       onProgressChange,
       selectedGeminiVoice,
       setStatusSynced,
+      speakBrowserFromWord,
       speed,
       text,
       updateWordHighlight,
@@ -501,10 +548,10 @@ export function VoiceTeacherPlayer({
     ]
   );
 
-  // Auto-play on new explanation
+  // Auto-play on new explanation or scene transition
   useEffect(() => {
     if (!autoPlay || wordPlan.words.length === 0) return;
-    const key = `${text}::${language}::${autoPlayNonce}`;
+    const key = `${text}::${language}::${provider}::${autoPlayNonce}`;
     if (lastAutoPlayedKeyRef.current === key) return;
     lastAutoPlayedKeyRef.current = key;
 
@@ -518,13 +565,31 @@ export function VoiceTeacherPlayer({
       } else {
         void playGeminiAudio(runId, true);
       }
-    }, 120);
+    }, 90);
 
     return () => {
       window.clearTimeout(startId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPlay, autoPlayNonce, text, language]);
+
+  // If initial autoplay was blocked by browser policy, unlock immediately on next tap
+  useEffect(() => {
+    if (status !== 'blocked' || typeof window === 'undefined') return;
+    const resumeOnUnlock = () => {
+      unlockAudioPlayback();
+      if (statusRef.current === 'blocked' && audioRef.current) {
+        void audioRef.current
+          .play()
+          .then(() => setStatusSynced('playing'))
+          .catch(() => undefined);
+      }
+    };
+    window.addEventListener('pointerdown', resumeOnUnlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', resumeOnUnlock);
+    };
+  }, [setStatusSynced, status]);
 
   // Word click seek from SyncedSubtitleBar / MentorRichContent
   useEffect(() => {
@@ -544,6 +609,7 @@ export function VoiceTeacherPlayer({
 
   const handlePlayOrPause = async () => {
     setErrorMsg(null);
+    unlockAudioPlayback();
 
     if (status === 'playing') {
       if (provider === 'browser' && browserSupported) {
@@ -563,7 +629,7 @@ export function VoiceTeacherPlayer({
         window.speechSynthesis.resume();
         return;
       }
-      if (provider === 'gemini' && audioRef.current) {
+      if (provider !== 'browser' && audioRef.current) {
         const runId = playbackRunIdRef.current;
         await playGeminiAudio(runId, false);
         return;
@@ -686,7 +752,7 @@ export function VoiceTeacherPlayer({
 
   const handleGeminiVoiceChange = (voiceName: GeminiVoiceName) => {
     setSelectedGeminiVoice(voiceName);
-    if (provider === 'gemini' && (status === 'playing' || status === 'paused')) {
+    if (provider !== 'browser' && (status === 'playing' || status === 'paused')) {
       playbackRunIdRef.current += 1;
       const runId = playbackRunIdRef.current;
       void playGeminiAudio(runId, true, progressRatio, voiceName);
@@ -710,275 +776,352 @@ export function VoiceTeacherPlayer({
   if (wordPlan.words.length === 0) return null;
 
   const isAr = language === 'ar';
+  const isFr = language === 'fr';
   const displayedTotal = durationSec > 0 ? durationSec : estimatedDurationSec;
 
+  const cycleSpeed = () => {
+    const idx = SPEED_OPTIONS.indexOf(speed);
+    const next = SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length];
+    handleSpeedChange(next);
+  };
+
   return (
-    <div className="rounded-2xl border border-[#8B5CF6]/40 bg-[#0A0F24]/95 px-3.5 py-2.5 space-y-2 shadow-[0_14px_34px_-14px_rgba(139,92,246,0.55)]">
-      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-        {/* 1. Primary Play / Pause / Resume / Tap Voice */}
-        <button
-          type="button"
-          disabled={status === 'loading'}
-          onClick={() => void handlePlayOrPause()}
-          aria-label={status === 'playing' ? 'Pause voice teaching' : 'Play voice teaching'}
-          className="h-10 min-w-[40px] px-3 rounded-full sq-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
-        >
-          {status === 'loading' ? (
-            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-          ) : status === 'playing' ? (
-            <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
-          ) : (
-            <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-          )}
-          {(status === 'blocked' || status === 'loading' || !compact) && (
-            <span className="hidden sm:inline">
-              {status === 'loading'
-                ? isAr
-                  ? 'تجهيز...'
-                  : 'Preparing...'
-                : status === 'blocked'
-                  ? isAr
-                    ? 'اضغط للصوت'
-                    : 'Tap Voice'
-                  : status === 'playing'
-                    ? isAr
-                      ? 'إيقاف'
-                      : 'Pause'
-                    : status === 'paused'
-                      ? isAr
-                        ? 'متابعة'
-                        : 'Resume'
-                      : isAr
-                        ? 'تشغيل'
-                        : 'Play'}
-            </span>
-          )}
-        </button>
-
-        {/* 2. Elapsed / Total Time Readout */}
-        <span className="font-mono-num text-[11px] text-[#D1D5DB] whitespace-nowrap shrink-0">
-          {formatAudioClock(currentTimeSec)} / {formatAudioClock(displayedTotal)}
-        </span>
-
-        {/* 3. Scrubbable Timeline */}
-        <div className="flex-1 min-w-[80px] flex items-center">
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(progressRatio * 100)}
-            aria-label="Audio playback progress"
-            onChange={(e) => handleScrub(Number(e.target.value) / 100)}
-            className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-[#1E2646] accent-[#8B5CF6]"
-          />
-        </div>
-
-        {/* 4. Live Animated Audio Waveform */}
-        {showWaveform && (
-          <div
-            aria-hidden="true"
-            className="hidden xl:flex items-center gap-[2.5px] h-7 px-1 shrink-0"
+    <div
+      className={
+        dockMode
+          ? 'rounded-[22px] border border-[#8B5CF6]/45 bg-gradient-to-r from-[#0B1026]/96 via-[#0E1330]/96 to-[#0B1026]/96 px-3 sm:px-4 py-2.5 shadow-[0_18px_42px_-16px_rgba(139,92,246,0.58)] backdrop-blur-md space-y-2'
+          : 'rounded-2xl border border-[#8B5CF6]/40 bg-[#0A0F24]/95 px-3.5 py-2.5 space-y-2 shadow-[0_14px_34px_-14px_rgba(139,92,246,0.55)]'
+      }
+    >
+      <div
+        className={
+          dockMode
+            ? 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5'
+            : 'flex flex-wrap items-center gap-2 sm:gap-2.5'
+        }
+      >
+        {/* Audio Controls Cluster */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
+          {/* 1. Primary Play / Pause / Resume */}
+          <button
+            type="button"
+            disabled={status === 'loading'}
+            onClick={() => void handlePlayOrPause()}
+            aria-label={status === 'playing' ? 'Pause voice teaching' : 'Play voice teaching'}
+            className="h-11 min-w-[44px] px-3 rounded-full sq-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0 shadow-[0_0_20px_-4px_rgba(139,92,246,0.75)]"
           >
-            {WAVEFORM_BARS.map((amp, i) => {
-              const barColor =
-                status === 'playing'
-                  ? i % 3 === 0
-                    ? '#B6F36A'
-                    : i % 2 === 0
-                      ? '#38BDF8'
-                      : '#A78BFA'
-                  : '#4C567A';
-              const dynamicScale =
-                status === 'playing' ? amp : status === 'loading' ? 0.45 : 0.22;
-              return (
-                <span
-                  key={i}
-                  style={{
-                    height: `${Math.max(4, Math.round(dynamicScale * 24))}px`,
-                    backgroundColor: barColor,
-                    animationDelay: `${(i % 6) * 100}ms`,
-                  }}
-                  className={`w-[2.5px] rounded-full transition-all duration-150 ${
-                    status === 'playing' ? 'animate-pulse' : ''
-                  }`}
-                />
-              );
-            })}
-          </div>
-        )}
+            {status === 'loading' ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : status === 'playing' ? (
+              <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
+            ) : (
+              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+            )}
+            {(status === 'blocked' || status === 'loading' || (!compact && !dockMode)) && (
+              <span className="hidden sm:inline">
+                {status === 'loading'
+                  ? isAr
+                    ? 'تجهيز...'
+                    : isFr
+                      ? 'Préparation...'
+                      : 'Preparing...'
+                  : status === 'blocked'
+                    ? isAr
+                      ? 'اضغط للصوت'
+                      : isFr
+                        ? 'Activer'
+                        : 'Tap Voice'
+                    : status === 'playing'
+                      ? isAr
+                        ? 'إيقاف'
+                        : isFr
+                          ? 'Pause'
+                          : 'Pause'
+                      : status === 'paused'
+                        ? isAr
+                          ? 'متابعة'
+                          : isFr
+                            ? 'Reprendre'
+                            : 'Resume'
+                        : isAr
+                          ? 'تشغيل'
+                          : isFr
+                            ? 'Lire'
+                            : 'Play'}
+              </span>
+            )}
+          </button>
 
-        {/* 5. Speed Selector */}
-        <div
-          role="group"
-          aria-label="Speaking speed"
-          className="inline-flex items-center rounded-xl border border-white/10 bg-[#0D1328] p-0.5 shrink-0"
-        >
-          {SPEED_OPTIONS.map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => handleSpeedChange(opt)}
-              className={`px-1.5 py-1 rounded-lg font-mono-num text-[10px] font-semibold transition-colors whitespace-nowrap ${
-                speed === opt
-                  ? 'bg-[#B6F36A] text-[#0B0F1E]'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              {opt}x
-            </button>
-          ))}
-        </div>
+          {/* 2. Elapsed / Total Time Readout */}
+          <span className="font-mono-num text-[11px] sm:text-xs text-[#E5E7EB] whitespace-nowrap shrink-0 tabular-nums">
+            {formatAudioClock(currentTimeSec)} / {formatAudioClock(displayedTotal)}
+          </span>
 
-        {/* 6. Volume Mute + Compact Slider */}
-        {!compact && (
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0D1328] px-2 py-1 shrink-0">
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              aria-label={isMuted || volume === 0 ? 'Unmute teacher voice' : 'Mute teacher voice'}
-              className="text-[#C4B5FD] hover:text-[#B6F36A] transition-colors"
-            >
-              {isMuted || volume === 0 ? (
-                <VolumeX className="w-3.5 h-3.5 text-rose-300" aria-hidden="true" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
+          {/* 3. Scrubbable Timeline */}
+          <div className="flex-1 min-w-[78px] flex items-center">
             <input
               type="range"
               min={0}
               max={100}
-              value={Math.round((isMuted ? 0 : volume) * 100)}
-              aria-label="Teacher voice volume"
-              onChange={(e) => handleVolumeSlider(Number(e.target.value) / 100)}
-              className="w-12 sm:w-14 h-1 rounded-full appearance-none cursor-pointer bg-[#1E2646] accent-[#B6F36A]"
+              value={Math.round(progressRatio * 100)}
+              aria-label="Audio playback progress"
+              onChange={(e) => handleScrub(Number(e.target.value) / 100)}
+              className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-[#1E2646] accent-[#A855F7]"
             />
           </div>
-        )}
 
-        {/* 7. Voice Engine Switch + Specific Voice Selector */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              stopImmediately();
-              setProvider((prev) =>
-                prev === 'browser' ? 'gemini' : browserSupported ? 'browser' : 'gemini'
-              );
-            }}
-            title="Switch between Instant Browser Voice and Gemini HD Neural Voice"
-            className="min-h-[32px] px-2.5 py-1 rounded-xl border border-[#8B5CF6]/35 bg-[#121933] hover:border-[#B6F36A]/50 text-[10px] font-mono-num text-[#DDD6FE] inline-flex items-center gap-1 whitespace-nowrap"
-          >
-            {provider === 'gemini' ? (
-              <AudioLines className="w-3 h-3 text-[#B6F36A]" aria-hidden="true" />
-            ) : (
-              <Volume2 className="w-3 h-3 text-[#C4B5FD]" aria-hidden="true" />
-            )}
-            <span>{provider === 'gemini' ? 'Gemini HD' : 'Instant'}</span>
-          </button>
-
-          {!compact && provider === 'browser' && browserVoices.length > 0 && (
-            <select
-              aria-label={isAr ? 'اختيار الصوت' : 'Select voice'}
-              value={selectedBrowserVoiceUri}
-              onChange={(e) => handleBrowserVoiceChange(e.target.value)}
-              className="max-w-[115px] min-h-[32px] px-2 py-1 rounded-xl border border-white/10 bg-[#0D1328] text-[10px] text-[#DDD6FE] focus:outline-none focus:border-[#8B5CF6]"
+          {/* 4. Crisp Vector SVG Audio Waveform */}
+          {showWaveform && (
+            <svg
+              aria-hidden="true"
+              width="98"
+              height="26"
+              viewBox="0 0 98 26"
+              className="hidden xl:block shrink-0"
             >
-              {browserVoices.map((v) => (
-                <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name.replace(/Microsoft |Google /g, '').slice(0, 22)}
-                </option>
-              ))}
-            </select>
+              {WAVEFORM_BARS.map((amp, i) => {
+                const scale = status === 'playing' ? amp : status === 'loading' ? 0.48 : 0.28;
+                const h = Math.max(4, Math.round(scale * 22));
+                const y = (26 - h) / 2;
+                const x = 2 + i * 4.8;
+                const fill =
+                  status === 'playing'
+                    ? i % 3 === 0
+                      ? '#E879F9'
+                      : i % 2 === 0
+                        ? '#38BDF8'
+                        : '#A855F7'
+                    : '#4C567A';
+                return (
+                  <rect
+                    key={i}
+                    x={x}
+                    y={y}
+                    width="2.6"
+                    height={h}
+                    rx="1.3"
+                    fill={fill}
+                    className={status === 'playing' ? 'transition-all duration-150 animate-pulse' : 'transition-all duration-150'}
+                    style={status === 'playing' ? { animationDelay: `${(i % 6) * 90}ms` } : undefined}
+                  />
+                );
+              })}
+            </svg>
           )}
 
-          {!compact && provider === 'gemini' && (
-            <select
-              aria-label={isAr ? 'صوت Gemini' : 'Select Gemini voice'}
-              value={selectedGeminiVoice}
-              onChange={(e) => handleGeminiVoiceChange(e.target.value as GeminiVoiceName)}
-              className="min-h-[32px] px-2 py-1 rounded-xl border border-white/10 bg-[#0D1328] text-[10px] text-[#B6F36A] focus:outline-none focus:border-[#8B5CF6]"
-            >
-              {GEMINI_VOICES.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        {/* 8. Replay, Stop, CC & Fullscreen Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleReplay()}
-            aria-label="Replay explanation"
-            title={isAr ? 'إعادة من البداية' : 'Replay'}
-            className="min-h-[32px] min-w-[32px] px-2 py-1 rounded-xl border border-white/10 bg-[#121933] hover:border-[#8B5CF6]/60 text-[#D1D5DB] hover:text-[#F3F4F6] inline-flex items-center justify-center transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-
-          {(status === 'playing' || status === 'paused' || status === 'loading') && (
+          {/* 5. Speed Control (compact cycle pill in dockMode, segmented group otherwise) */}
+          {dockMode ? (
             <button
               type="button"
-              onClick={stopImmediately}
-              aria-label="Stop voice immediately"
-              title={isAr ? 'إيقاف الصوت' : 'Stop'}
-              className="min-h-[32px] min-w-[32px] px-2 py-1 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 inline-flex items-center justify-center transition-colors"
+              onClick={cycleSpeed}
+              aria-label="Speaking speed"
+              title={isAr ? 'تغيير سرعة الصوت' : isFr ? 'Vitesse de lecture' : 'Playback speed'}
+              className="min-h-[38px] px-2.5 py-1 rounded-full border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/65 font-mono-num text-[11px] font-bold text-[#DDD6FE] hover:text-[#B6F36A] whitespace-nowrap shrink-0 transition-colors tabular-nums"
             >
-              <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+              {speed}x
             </button>
+          ) : (
+            <div
+              role="group"
+              aria-label="Speaking speed"
+              className="inline-flex items-center rounded-xl border border-white/10 bg-[#0D1328] p-0.5 shrink-0"
+            >
+              {SPEED_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => handleSpeedChange(opt)}
+                  className={`px-1.5 py-1 rounded-lg font-mono-num text-[10px] font-semibold transition-colors whitespace-nowrap ${
+                    speed === opt
+                      ? 'bg-[#B6F36A] text-[#0B0F1E]'
+                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  }`}
+                >
+                  {opt}x
+                </button>
+              ))}
+            </div>
           )}
 
-          {onToggleCaptions && (
-            <button
-              type="button"
-              onClick={onToggleCaptions}
-              aria-expanded={captionsOpen}
-              title={isAr ? 'النص الكامل للشرح' : 'Toggle full script'}
-              className={`min-h-[32px] px-2 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                captionsOpen
-                  ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
-                  : 'border-white/10 bg-[#121933] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
-              }`}
-            >
-              <Captions className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>CC</span>
-            </button>
+          {/* 6. Volume Mute + Compact Slider */}
+          {!compact && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0D1328] px-2.5 py-1 min-h-[38px] shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleMute}
+                aria-label={isMuted || volume === 0 ? 'Unmute teacher voice' : 'Mute teacher voice'}
+                className="text-[#C4B5FD] hover:text-[#B6F36A] transition-colors"
+              >
+                {isMuted || volume === 0 ? (
+                  <VolumeX className="w-4 h-4 text-rose-300" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round((isMuted ? 0 : volume) * 100)}
+                aria-label="Teacher voice volume"
+                onChange={(e) => handleVolumeSlider(Number(e.target.value) / 100)}
+                className="hidden sm:block w-12 h-1 rounded-full appearance-none cursor-pointer bg-[#1E2646] accent-[#B6F36A]"
+              />
+            </div>
           )}
 
-          {onToggleFullscreen && (
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              aria-label={isFullscreen ? 'Exit fullscreen classroom' : 'Fullscreen classroom'}
-              title={isAr ? 'ملء الشاشة' : 'Fullscreen'}
-              className={`min-h-[32px] min-w-[32px] px-2 py-1 rounded-xl border inline-flex items-center justify-center transition-colors ${
-                isFullscreen
-                  ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
-                  : 'border-white/10 bg-[#121933] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
-              }`}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          {/* 7. Multi-Tier Voice Engine + Voice Persona (accessible on mobile & desktop) */}
+          {!compact && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <select
+                aria-label={isAr ? 'محرك الصوت' : isFr ? 'Moteur vocal' : 'Voice Engine'}
+                value={provider}
+                onChange={(e) => {
+                  const nextMode = e.target.value as VoiceProviderMode;
+                  stopImmediately();
+                  setProvider(nextMode);
+                  window.setTimeout(() => {
+                    playbackRunIdRef.current += 1;
+                    const runId = playbackRunIdRef.current;
+                    if (nextMode === 'browser') {
+                      speakBrowserFromWord(0, speed, runId);
+                    } else {
+                      void playGeminiAudio(runId, true);
+                    }
+                  }, 60);
+                }}
+                className="min-h-[34px] px-2 py-1 rounded-full border border-[#8B5CF6]/40 bg-[#121933] text-[10px] font-semibold text-[#DDD6FE] focus:outline-none focus:border-[#B6F36A]"
+              >
+                <option value="gemini_lite">
+                  {isAr ? 'AI سريع' : isFr ? 'IA HD' : 'AI HD'}
+                </option>
+                <option value="gemini_studio">
+                  {isAr ? 'AI تعبيري' : isFr ? 'IA Studio' : 'AI Studio'}
+                </option>
+                {browserSupported && (
+                  <option value="browser">
+                    {isAr ? 'النظام' : isFr ? 'Système' : 'System'}
+                  </option>
+                )}
+              </select>
+
+              {provider === 'browser' && browserVoices.length > 0 && (
+                <select
+                  aria-label={isAr ? 'اختيار الصوت' : isFr ? 'Choisir la voix' : 'Select voice'}
+                  value={selectedBrowserVoiceUri}
+                  onChange={(e) => handleBrowserVoiceChange(e.target.value)}
+                  className="max-w-[104px] min-h-[34px] px-2 py-1 rounded-full border border-white/10 bg-[#0D1328] text-[10px] text-[#DDD6FE] focus:outline-none focus:border-[#8B5CF6]"
+                >
+                  {browserVoices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name.replace(/Microsoft |Google /g, '').slice(0, 18)}
+                    </option>
+                  ))}
+                </select>
               )}
-            </button>
+
+              {provider !== 'browser' && (
+                <select
+                  aria-label={isAr ? 'شخصية الصوت' : isFr ? 'Voix IA' : 'Select AI voice persona'}
+                  value={selectedGeminiVoice}
+                  onChange={(e) => handleGeminiVoiceChange(e.target.value as GeminiVoiceName)}
+                  className="min-h-[34px] px-2 py-1 rounded-full border border-[#B6F36A]/35 bg-[#0D1328] text-[10px] font-semibold text-[#B6F36A] focus:outline-none focus:border-[#B6F36A]"
+                >
+                  {VOICE_PERSONAS.map((vp) => (
+                    <option key={vp.id} value={vp.id}>
+                      {isAr ? vp.nameAr : isFr ? vp.nameFr : vp.nameEn}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
           )}
 
-          {!hideTranscriptBox && (
+          {/* 8. Replay, Stop, CC & Fullscreen */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setShowTranscript((prev) => !prev)}
-              className="text-[10px] text-[#9CA3AF] hover:text-[#B6F36A] px-1.5 py-0.5"
+              onClick={() => void handleReplay()}
+              aria-label="Replay explanation"
+              title={isAr ? 'إعادة من البداية' : isFr ? 'Rejouer depuis le début' : 'Replay'}
+              className="min-h-[38px] min-w-[38px] px-2 py-1 rounded-full border border-white/10 bg-[#121933] hover:border-[#8B5CF6]/60 text-[#D1D5DB] hover:text-[#F3F4F6] inline-flex items-center justify-center transition-colors"
             >
-              {showTranscript ? 'Hide Sync' : 'Sync'}
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
-          )}
+
+            {(status === 'playing' || status === 'paused' || status === 'loading') && (
+              <button
+                type="button"
+                onClick={stopImmediately}
+                aria-label="Stop voice immediately"
+                title={isAr ? 'إيقاف الصوت' : isFr ? 'Arrêter la voix' : 'Stop'}
+                className="min-h-[38px] min-w-[38px] px-2 py-1 rounded-full border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 inline-flex items-center justify-center transition-colors"
+              >
+                <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+              </button>
+            )}
+
+            {onToggleCaptions && (
+              <button
+                type="button"
+                onClick={onToggleCaptions}
+                aria-expanded={captionsOpen}
+                title={
+                  isAr
+                    ? 'الترجمة والنص الكامل'
+                    : isFr
+                      ? 'Sous-titres et script'
+                      : 'Captions & script'
+                }
+                className={`min-h-[38px] px-2.5 py-1 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                  captionsOpen
+                    ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
+                    : 'border-white/10 bg-[#121933] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
+                }`}
+              >
+                <Captions className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>CC</span>
+              </button>
+            )}
+
+            {onToggleFullscreen && !dockMode && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                aria-label={isFullscreen ? 'Exit fullscreen classroom' : 'Fullscreen classroom'}
+                title={isAr ? 'ملء الشاشة' : isFr ? 'Plein écran' : 'Fullscreen'}
+                className={`min-h-[38px] min-w-[38px] px-2 py-1 rounded-full border inline-flex items-center justify-center transition-colors ${
+                  isFullscreen
+                    ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
+                    : 'border-white/10 bg-[#121933] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
+
+            {!hideTranscriptBox && (
+              <button
+                type="button"
+                onClick={() => setShowTranscript((prev) => !prev)}
+                className="text-[10px] text-[#9CA3AF] hover:text-[#B6F36A] px-1.5 py-0.5"
+              >
+                {showTranscript ? 'Hide Sync' : 'Sync'}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Integrated Action Dock Slot (Ask Teacher, Example, Simpler, Illustrate, Test Me, Prev, Next) */}
+        {rightActions && (
+          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 sm:gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10 shrink-0">
+            {rightActions}
+          </div>
+        )}
       </div>
 
       {/* Legacy Compact Transcript Strip (used outside LessonTheater) */}

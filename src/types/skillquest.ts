@@ -264,7 +264,7 @@ export interface WeeklyDayProgress {
   completed: boolean;
 }
 
-export type LearningLanguage = 'en' | 'ar';
+export type LearningLanguage = 'en' | 'ar' | 'fr';
 
 export interface LearnerProfile {
   personaId: DemoPersonaId;
@@ -320,6 +320,8 @@ export type LearningBoardType =
   | 'concept_map'
   | 'comparison'
   | 'chart'
+  | 'pie'
+  | 'analogy'
   | 'timeline'
   | 'decision'
   | 'workflow'
@@ -396,6 +398,51 @@ export interface LearningBoardArchitectureLayer {
   role: string;
 }
 
+export interface LearningBoardPieSlice {
+  label: string;
+  value: number;
+  detail?: string;
+}
+
+export interface LearningBoardPie {
+  title: string;
+  slices: LearningBoardPieSlice[];
+}
+
+export interface LearningBoardAnalogyBlock {
+  badge: string;
+  label: string;
+  sublabel?: string;
+  accent?: 'cyan' | 'amber' | 'purple' | 'lime';
+}
+
+export type VideoSceneVisualKind =
+  | 'nano_image'
+  | 'diagram'
+  | 'chart'
+  | 'pie'
+  | 'example'
+  | 'comparison';
+
+export type ImageQualityMode = 'lite' | 'hd';
+
+export type ImageProviderChoice = 'auto' | 'gemini' | 'openai';
+
+export type VoiceTierMode = 'gemini_lite' | 'gemini_studio' | 'browser';
+
+export interface VideoLessonScene {
+  id: string;
+  title: string;
+  narration: string;
+  visualKind: VideoSceneVisualKind;
+  imagePrompt?: string;
+  keyword: string;
+  takeaway: string;
+  accentColor?: 'purple' | 'cyan' | 'lime' | 'amber';
+  highlights?: string[];
+  analogyBlocks?: LearningBoardAnalogyBlock[];
+}
+
 export interface LearningBoardData {
   title: string;
   type: LearningBoardType | string;
@@ -403,12 +450,15 @@ export interface LearningBoardData {
   inShort?: string;
   keywords?: string[];
   shouldShowVisual?: boolean;
+  scenes?: VideoLessonScene[];
   steps?: LearningBoardStep[];
   diagramNodes?: LearningBoardNode[];
   timeline?: LearningBoardTimelineItem[];
   decisionFlow?: LearningBoardDecisionFlow;
   comparison?: LearningBoardComparison;
   chartData?: LearningBoardChart;
+  pieData?: LearningBoardPie;
+  analogyBlocks?: LearningBoardAnalogyBlock[];
   conceptMap?: LearningBoardConceptMap;
   architectureLayers?: LearningBoardArchitectureLayer[];
   codeExample?: LearningBoardCodeExample;
@@ -447,6 +497,7 @@ export interface MentorChatMessage {
   cycleStage?: TeachingCycleStage;
   hint?: string;
   boardContent?: LearningBoardData;
+  scenes?: VideoLessonScene[];
   shouldShowVisual?: boolean;
   suggestedPrompts?: string[];
   timestamp: string;

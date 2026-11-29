@@ -15,16 +15,24 @@ import {
   Layers,
   ListChecks,
   Network,
+  PieChart,
   Server,
   Sparkles,
   Table2,
 } from 'lucide-react';
-import type { LearningBoardData, LearningLanguage } from '../../types/skillquest';
+import type {
+  LearningBoardAnalogyBlock,
+  LearningBoardData,
+  LearningLanguage,
+} from '../../types/skillquest';
+import { pickDiagramNodeIconName, UiKitIcon } from './UiKitIcon';
 
 interface InteractiveLearningBoardProps {
   board: LearningBoardData;
   isLiveAiBoard: boolean;
   language?: LearningLanguage;
+  categoryId?: string;
+  embedded?: boolean;
   activeInspectLabel?: string | null;
   isAnimatingFlow?: boolean;
   revealedCount?: number;
@@ -41,22 +49,100 @@ const BOARD_TYPE_META: Record<
   {
     labelEn: string;
     labelAr: string;
+    labelFr: string;
     Icon: React.ComponentType<{ className?: string }>;
   }
 > = {
-  concept: { labelEn: 'Concept Breakdown', labelAr: 'تفصيل المفهوم', Icon: BookOpen },
-  flowchart: { labelEn: 'Flowchart', labelAr: 'مخطط انسيابي', Icon: GitBranch },
-  process: { labelEn: 'Process Diagram', labelAr: 'مخطط العمليات', Icon: Layers },
-  workflow: { labelEn: 'Step-by-Step Workflow', labelAr: 'سير العمل خطوة بخطوة', Icon: GitBranch },
-  decision: { labelEn: 'Decision Flowchart', labelAr: 'مخطط القرار المنطقي', Icon: GitFork },
-  timeline: { labelEn: 'Timeline & Stages', labelAr: 'الخط الزمني والمراحل', Icon: CalendarClock },
-  concept_map: { labelEn: 'Concept Map', labelAr: 'خريطة المفاهيم', Icon: Network },
-  architecture: { labelEn: 'System Architecture', labelAr: 'بنية النظام', Icon: Server },
-  chart: { labelEn: 'Data & Trend Chart', labelAr: 'رسم بياني تحليلي', Icon: BarChart3 },
-  comparison: { labelEn: 'Comparison Table', labelAr: 'جدول مقارنة', Icon: Table2 },
-  code: { labelEn: 'Practical Code / Template', labelAr: 'مثال عملي / كود', Icon: Code2 },
-  instructions: { labelEn: 'Practice Instructions', labelAr: 'خطوات التطبيق', Icon: ListChecks },
-  summary: { labelEn: 'Knowledge Summary', labelAr: 'ملخص المعرفة', Icon: Sparkles },
+  concept: {
+    labelEn: 'Concept Breakdown',
+    labelAr: 'تفصيل المفهوم',
+    labelFr: 'Analyse du concept',
+    Icon: BookOpen,
+  },
+  flowchart: {
+    labelEn: 'Flowchart',
+    labelAr: 'مخطط انسيابي',
+    labelFr: 'Organigramme',
+    Icon: GitBranch,
+  },
+  process: {
+    labelEn: 'Process Diagram',
+    labelAr: 'مخطط العمليات',
+    labelFr: 'Schéma de processus',
+    Icon: Layers,
+  },
+  workflow: {
+    labelEn: 'Step-by-Step Workflow',
+    labelAr: 'سير العمل خطوة بخطوة',
+    labelFr: 'Flux étape par étape',
+    Icon: GitBranch,
+  },
+  decision: {
+    labelEn: 'Decision Flowchart',
+    labelAr: 'مخطط القرار المنطقي',
+    labelFr: 'Arbre de décision',
+    Icon: GitFork,
+  },
+  timeline: {
+    labelEn: 'Timeline & Stages',
+    labelAr: 'الخط الزمني والمراحل',
+    labelFr: 'Chronologie & étapes',
+    Icon: CalendarClock,
+  },
+  concept_map: {
+    labelEn: 'Concept Map',
+    labelAr: 'خريطة المفاهيم',
+    labelFr: 'Carte conceptuelle',
+    Icon: Network,
+  },
+  architecture: {
+    labelEn: 'System Architecture',
+    labelAr: 'بنية النظام',
+    labelFr: 'Architecture système',
+    Icon: Server,
+  },
+  chart: {
+    labelEn: 'Data & Trend Chart',
+    labelAr: 'رسم بياني تحليلي',
+    labelFr: 'Graphique analytique',
+    Icon: BarChart3,
+  },
+  pie: {
+    labelEn: 'Distribution & Breakdown',
+    labelAr: 'توزيع النسب والمكونات',
+    labelFr: 'Répartition & proportions',
+    Icon: PieChart,
+  },
+  analogy: {
+    labelEn: 'Visual Analogy & Code',
+    labelAr: 'تشبيه بصري مع التطبيق',
+    labelFr: 'Analogie visuelle & code',
+    Icon: Layers,
+  },
+  comparison: {
+    labelEn: 'Comparison Table',
+    labelAr: 'جدول مقارنة',
+    labelFr: 'Tableau comparatif',
+    Icon: Table2,
+  },
+  code: {
+    labelEn: 'Practical Code / Template',
+    labelAr: 'مثال عملي / كود',
+    labelFr: 'Code / Modèle pratique',
+    Icon: Code2,
+  },
+  instructions: {
+    labelEn: 'Practice Instructions',
+    labelAr: 'خطوات التطبيق',
+    labelFr: 'Instructions pratiques',
+    Icon: ListChecks,
+  },
+  summary: {
+    labelEn: 'Knowledge Summary',
+    labelAr: 'ملخص المعرفة',
+    labelFr: 'Synthèse des acquis',
+    Icon: Sparkles,
+  },
 };
 
 const NODE_THEMES = [
@@ -86,10 +172,102 @@ const NODE_THEMES = [
   },
 ];
 
+const PIE_COLORS = ['#38BDF8', '#A855F7', '#B6F36A', '#F59E0B', '#EC4899', '#2DD4BF'];
+
+const ANALOGY_BLOCK_STYLES: Record<
+  NonNullable<LearningBoardAnalogyBlock['accent']>,
+  {
+    face: string;
+    topCap: string;
+    stud: string;
+    badgeBorder: string;
+    glow: string;
+  }
+> = {
+  cyan: {
+    face: 'from-[#0EA5E9] via-[#0284C7] to-[#0369A1]',
+    topCap: 'bg-[#38BDF8]',
+    stud: 'from-[#7DD3FC] to-[#0284C7]',
+    badgeBorder: 'border-[#38BDF8]/70 bg-[#07213B]/95 text-[#E0F2FE]',
+    glow: 'shadow-[0_14px_30px_-8px_rgba(56,189,248,0.65)]',
+  },
+  amber: {
+    face: 'from-[#FACC15] via-[#F59E0B] to-[#D97706]',
+    topCap: 'bg-[#FDE047]',
+    stud: 'from-[#FEF08A] to-[#D97706]',
+    badgeBorder: 'border-[#FBBF24]/75 bg-[#2A1D08]/95 text-[#FEF3C7]',
+    glow: 'shadow-[0_14px_30px_-8px_rgba(245,158,11,0.65)]',
+  },
+  purple: {
+    face: 'from-[#A855F7] via-[#7E22CE] to-[#581C87]',
+    topCap: 'bg-[#C084FC]',
+    stud: 'from-[#E9D5FF] to-[#7E22CE]',
+    badgeBorder: 'border-[#A855F7]/75 bg-[#220E3F]/95 text-[#F3E8FF]',
+    glow: 'shadow-[0_14px_30px_-8px_rgba(168,85,247,0.68)]',
+  },
+  lime: {
+    face: 'from-[#B6F36A] via-[#65A30D] to-[#3F6212]',
+    topCap: 'bg-[#D9F99D]',
+    stud: 'from-[#ECFCCB] to-[#65A30D]',
+    badgeBorder: 'border-[#B6F36A]/75 bg-[#12260A]/95 text-[#ECFCCB]',
+    glow: 'shadow-[0_14px_30px_-8px_rgba(182,243,106,0.6)]',
+  },
+};
+
+const CODE_TOKEN_RE =
+  /(\/\/.*$|#.*$|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|`(?:\\.|[^`])*`|\b(?:const|let|var|function|return|import|from|export|type|interface|if|else|for|while|async|await|def|class|SELECT|FROM|WHERE|true|false|null|undefined)\b|\b(?:string|number|boolean|void|Promise|Array|Record|int|float|str)\b|\b\d+(?:\.\d+)?\b)/g;
+
+function highlightCodeLine(line: string): React.ReactNode {
+  if (!line) return ' ';
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  CODE_TOKEN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = CODE_TOKEN_RE.exec(line)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(line.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    let cls = 'text-[#E5E7EB]';
+    if (token.startsWith('//') || token.startsWith('#')) {
+      cls = 'text-[#9CA3AF] italic';
+    } else if (token.startsWith('"') || token.startsWith("'") || token.startsWith('`')) {
+      cls = 'text-[#F472B6]';
+    } else if (/^\d/.test(token)) {
+      cls = 'text-[#FACC15]';
+    } else if (
+      /^(const|let|var|function|return|import|from|export|type|interface|if|else|for|while|async|await|def|class|SELECT|FROM|WHERE)$/.test(
+        token
+      )
+    ) {
+      cls = 'text-[#C084FC] font-semibold';
+    } else if (/^(true|false|null|undefined)$/.test(token)) {
+      cls = 'text-[#F472B6] font-semibold';
+    } else if (/^(string|number|boolean|void|Promise|Array|Record|int|float|str)$/.test(token)) {
+      cls = 'text-[#FACC15]';
+    }
+
+    parts.push(
+      <span key={`${match.index}-${token}`} className={cls}>
+        {token}
+      </span>
+    );
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < line.length) {
+    parts.push(line.slice(lastIndex));
+  }
+  return parts.length > 0 ? parts : line;
+}
+
 export function InteractiveLearningBoard({
   board,
   isLiveAiBoard,
   language = 'en',
+  categoryId,
+  embedded = false,
   activeInspectLabel = null,
   isAnimatingFlow = false,
   revealedCount,
@@ -103,7 +281,9 @@ export function InteractiveLearningBoard({
   const [copiedCode, setCopiedCode] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const isAr = language === 'ar';
+  const isFr = language === 'fr';
   const dir = isAr ? 'rtl' : 'ltr';
+  const tr = (en: string, ar: string, fr: string) => (isAr ? ar : isFr ? fr : en);
 
   const meta = BOARD_TYPE_META[board.type] ?? BOARD_TYPE_META.concept;
   const TypeIcon = meta.Icon;
@@ -129,10 +309,18 @@ export function InteractiveLearningBoard({
     ? Math.max(...chartItems.map((i) => Math.abs(i.value)), 1)
     : 1;
 
+  const pieSlices = board.pieData?.slices ?? [];
+  const totalPieVal = pieSlices.reduce((acc, s) => acc + Math.max(0, s.value), 0) || 1;
+  const hasAnalogyAndCode =
+    Boolean(board.analogyBlocks && board.analogyBlocks.length > 0) &&
+    Boolean(board.codeExample && board.codeExample.code);
+
   const interactiveHint = onInspectElement
-    ? isAr
-      ? 'اضغط على أي عنصر أو كلمة مفتاحية ليشرحها المعلّم بعمق'
-      : 'Click any diagram node, bar, or keyword to explore it with your AI Teacher'
+    ? tr(
+        'Click any diagram node, slice, or keyword to explore it with your AI Teacher',
+        'اضغط على أي عنصر أو شريحة أو كلمة مفتاحية ليشرحها المعلّم بعمق',
+        'Cliquez sur un nœud, une part ou un mot-clé pour l’explorer avec le Professeur IA'
+      )
     : null;
 
   const hasProgressiveSteps = totalVisualSteps > 1;
@@ -145,60 +333,119 @@ export function InteractiveLearningBoard({
     <section
       dir={dir}
       aria-label="Interactive Educational Whiteboard"
-      className="relative rounded-3xl border border-[#38BDF8]/40 bg-gradient-to-br from-[#0F1736]/95 via-[#0A1026]/95 to-[#151238]/95 p-5 sm:p-6 space-y-5 shadow-[0_24px_56px_-18px_rgba(56,189,248,0.32),0_0_32px_-12px_rgba(139,92,246,0.42)] transition-all duration-300"
+      className={
+        embedded
+          ? 'relative space-y-4 transition-all duration-300'
+          : 'relative rounded-3xl border border-[#38BDF8]/40 bg-gradient-to-br from-[#0F1736]/95 via-[#0A1026]/95 to-[#151238]/95 p-5 sm:p-6 space-y-5 shadow-[0_24px_56px_-18px_rgba(56,189,248,0.32),0_0_32px_-12px_rgba(139,92,246,0.42)] transition-all duration-300'
+      }
     >
-      {/* Whiteboard Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-white/10">
-        <div className="space-y-1.5 min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#C4B5FD]">
-            <span className="inline-flex items-center gap-1.5 text-[#DDD6FE]">
-              <TypeIcon className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
-              <span>{isAr ? meta.labelAr : meta.labelEn}</span>
-            </span>
-            <span aria-hidden="true" className="text-[#9CA3AF]">
-              ·
-            </span>
-            <span className={isLiveAiBoard ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}>
-              {isLiveAiBoard
-                ? isAr
-                  ? 'لوحة الشرح التفاعلية'
-                  : 'AI Whiteboard Live'
-                : isAr
-                  ? 'مخطط الدرس'
-                  : 'Lesson Blueprint'}
-            </span>
-            {hasProgressiveSteps && !revealAll && (
-              <>
-                <span aria-hidden="true" className="text-[#9CA3AF]">
-                  ·
-                </span>
-                <span className="font-mono-num text-[#38BDF8]">
-                  {isAr
-                    ? `عرض ${shownStepNum} من ${totalVisualSteps}`
-                    : `Step ${shownStepNum} of ${totalVisualSteps}`}
-                </span>
-              </>
+      {/* Whiteboard Header (full when standalone, compact controls when embedded inside VideoSceneStage) */}
+      {!embedded ? (
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-white/10">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#C4B5FD]">
+              <span className="inline-flex items-center gap-1.5 text-[#DDD6FE]">
+                <TypeIcon className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
+                <span>{tr(meta.labelEn, meta.labelAr, meta.labelFr)}</span>
+              </span>
+              <span aria-hidden="true" className="text-[#9CA3AF]">
+                ·
+              </span>
+              <span className={isLiveAiBoard ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}>
+                {isLiveAiBoard
+                  ? tr('AI Whiteboard Live', 'لوحة الشرح التفاعلية', 'Tableau IA en direct')
+                  : tr('Lesson Blueprint', 'مخطط الدرس', 'Plan de la leçon')}
+              </span>
+              {hasProgressiveSteps && !revealAll && (
+                <>
+                  <span aria-hidden="true" className="text-[#9CA3AF]">
+                    ·
+                  </span>
+                  <span className="font-mono-num text-[#38BDF8]">
+                    {tr(
+                      `Step ${shownStepNum} of ${totalVisualSteps}`,
+                      `عرض ${shownStepNum} من ${totalVisualSteps}`,
+                      `Étape ${shownStepNum} sur ${totalVisualSteps}`
+                    )}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-extrabold text-[#F3F4F6] text-balance leading-snug">
+              {board.title}
+            </h2>
+
+            {board.summary && (
+              <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed max-w-3xl">
+                {board.summary}
+              </p>
             )}
+            {interactiveHint && <p className="text-[11px] text-[#9CA3AF]">{interactiveHint}</p>}
           </div>
 
-          <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-extrabold text-[#F3F4F6] text-balance leading-snug">
-            {board.title}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {hasProgressiveSteps && onToggleRevealAll && (
+              <button
+                type="button"
+                onClick={onToggleRevealAll}
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  revealAll
+                    ? 'border-[#38BDF8]/45 bg-[#38BDF8]/10 text-[#38BDF8]'
+                    : 'border-white/15 bg-[#121933] text-[#DDD6FE] hover:border-[#38BDF8]/55'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {revealAll
+                    ? tr('Progressive Sync', 'إظهار تدريجي', 'Affichage progressif')
+                    : tr('Reveal All', 'إظهار الكل', 'Tout afficher')}
+                </span>
+              </button>
+            )}
 
-          {board.summary && (
-            <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed max-w-3xl">
-              {board.summary}
-            </p>
-          )}
-          {interactiveHint && <p className="text-[11px] text-[#9CA3AF]">{interactiveHint}</p>}
+            {onPracticePrompt && (
+              <button
+                type="button"
+                onClick={() =>
+                  onPracticePrompt(
+                    tr(
+                      `Give me a quick check question on "${board.title}"`,
+                      `اسألني سؤال تحقق سريع حول "${board.title}"`,
+                      `Pose-moi une question rapide de compréhension sur « ${board.title} »`
+                    )
+                  )
+                }
+                className="sq-glass-btn min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#F3F4F6] hover:text-[#B6F36A] whitespace-nowrap"
+              >
+                {tr('Test This Concept', 'اختبر فهمي', 'Tester ce concept')}
+              </button>
+            )}
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-[#C4B5FD]">
+            <TypeIcon className="w-4 h-4 text-[#B6F36A] shrink-0" aria-hidden="true" />
+            <span className="font-semibold text-[#DDD6FE]">
+              {tr(meta.labelEn, meta.labelAr, meta.labelFr)}
+            </span>
+            {hasProgressiveSteps && !revealAll && (
+              <span className="font-mono-num text-[11px] text-[#38BDF8]">
+                ·{' '}
+                {tr(
+                  `${shownStepNum}/${totalVisualSteps}`,
+                  `${shownStepNum}/${totalVisualSteps}`,
+                  `${shownStepNum}/${totalVisualSteps}`
+                )}
+              </span>
+            )}
+          </div>
           {hasProgressiveSteps && onToggleRevealAll && (
             <button
               type="button"
               onClick={onToggleRevealAll}
-              className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                 revealAll
                   ? 'border-[#38BDF8]/45 bg-[#38BDF8]/10 text-[#38BDF8]'
                   : 'border-white/15 bg-[#121933] text-[#DDD6FE] hover:border-[#38BDF8]/55'
@@ -207,39 +454,19 @@ export function InteractiveLearningBoard({
               <Eye className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 {revealAll
-                  ? isAr
-                    ? 'إظهار تدريجي'
-                    : 'Progressive Sync'
-                  : isAr
-                    ? 'إظهار الكل'
-                    : 'Reveal All'}
+                  ? tr('Progressive', 'تدريجي', 'Progressif')
+                  : tr('Show All', 'إظهار الكل', 'Tout')}
               </span>
             </button>
           )}
-
-          {onPracticePrompt && (
-            <button
-              type="button"
-              onClick={() =>
-                onPracticePrompt(
-                  isAr
-                    ? `اسألني سؤال تحقق سريع حول "${board.title}"`
-                    : `Give me a quick check question on "${board.title}"`
-                )
-              }
-              className="sq-glass-btn min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#F3F4F6] hover:text-[#B6F36A] whitespace-nowrap"
-            >
-              {isAr ? 'اختبر فهمي' : 'Test This Concept'}
-            </button>
-          )}
         </div>
-      </div>
+      )}
 
       {/* Contextual Keywords Strip */}
       {board.keywords && board.keywords.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold text-[#9CA3AF]">
-            {isAr ? 'مفاهيم مفتاحية:' : 'Key Concepts:'}
+            {tr('Key Concepts:', 'مفاهيم مفتاحية:', 'Concepts clés :')}
           </span>
           {board.keywords.map((kw, idx) => {
             const highlighted = activeElementIndex >= 0 && idx === activeElementIndex % board.keywords!.length;
@@ -275,6 +502,7 @@ export function InteractiveLearningBoard({
               const active = isItemActive(idx, node.label);
               const theme = NODE_THEMES[idx % NODE_THEMES.length];
               const Tag = onInspectElement && revealed ? 'button' : 'div';
+              const nodeIcon = pickDiagramNodeIconName(node.label, categoryId, idx);
 
               return (
                 <div key={`${node.label}-${idx}`} className="relative flex items-stretch gap-2">
@@ -294,7 +522,7 @@ export function InteractiveLearningBoard({
                             onClick: () => onInspectElement(node.label, node.role),
                           }
                         : {})}
-                      className={`w-full rounded-2xl border bg-gradient-to-br p-4 flex flex-col justify-between text-start transition-all min-h-[124px] ${
+                      className={`w-full rounded-2xl border bg-gradient-to-br p-4 flex flex-col justify-between text-start transition-all min-h-[132px] ${
                         revealed
                           ? `${theme.bg} ${
                               active
@@ -305,30 +533,43 @@ export function InteractiveLearningBoard({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`font-mono-num text-[11px] font-bold ${
-                            revealed ? theme.badge : 'text-[#6B7280]'
-                          }`}
-                        >
-                          0{idx + 1}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={`w-8 h-8 rounded-xl border border-white/10 bg-[#0A0F24]/90 flex items-center justify-center shrink-0 ${
+                              revealed ? 'opacity-100' : 'opacity-30 grayscale'
+                            }`}
+                          >
+                            <UiKitIcon name={nodeIcon} size="sm" glow={active ? 'lime' : 'purple'} />
+                          </div>
+                          <span
+                            className={`font-mono-num text-[11px] font-bold ${
+                              revealed ? theme.badge : 'text-[#6B7280]'
+                            }`}
+                          >
+                            0{idx + 1}
+                          </span>
+                        </div>
                         {active && (
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#B6F36A]/20 text-[#B6F36A]">
-                            {isAr ? 'الآن' : 'Focus'}
+                            {tr('Focus', 'الآن', 'Actif')}
                           </span>
                         )}
                       </div>
 
-                      <div className="space-y-1.5 mt-2">
+                      <div className="space-y-1.5 mt-2.5">
                         <p className="font-display text-sm sm:text-base font-bold text-[#F3F4F6] leading-snug">
-                          {revealed ? node.label : isAr ? `الخطوة 0${idx + 1}` : `Step 0${idx + 1}`}
+                          {revealed
+                            ? node.label
+                            : tr(`Step 0${idx + 1}`, `الخطوة 0${idx + 1}`, `Étape 0${idx + 1}`)}
                         </p>
                         <p className="text-xs text-[#D1D5DB] leading-relaxed">
                           {revealed
                             ? node.role
-                            : isAr
-                              ? 'سيظهر أثناء مواصلة الشرح...'
-                              : 'Reveals as narration continues...'}
+                            : tr(
+                                'Reveals as narration continues...',
+                                'سيظهر أثناء مواصلة الشرح...',
+                                'Apparaît au fil de l’explication...'
+                              )}
                         </p>
                       </div>
                     </Tag>
@@ -489,14 +730,16 @@ export function InteractiveLearningBoard({
                     }`}
                   >
                     <p className="font-display text-xs sm:text-sm font-bold text-[#B6F36A]">
-                      {revealed ? branch.label : `Concept 0${idx + 1}`}
+                      {revealed ? branch.label : tr(`Concept 0${idx + 1}`, `فكرة 0${idx + 1}`, `Concept 0${idx + 1}`)}
                     </p>
                     <p className="text-xs sm:text-[13px] text-[#D1D5DB] leading-relaxed">
                       {revealed
                         ? branch.detail
-                        : isAr
-                          ? 'يُكشف مع تقدّم الشرح الصوتي...'
-                          : 'Reveals as narration reaches this branch...'}
+                        : tr(
+                            'Reveals as narration reaches this branch...',
+                            'يُكشف مع تقدّم الشرح الصوتي...',
+                            'Se dévoile pendant l’explication...'
+                          )}
                     </p>
                   </Tag>
                 </motion.div>
@@ -535,14 +778,17 @@ export function InteractiveLearningBoard({
                           : 'border-dashed border-white/15 bg-[#0C1228]/55'
                     }`}
                   >
-                    <span className="font-mono-num inline-block px-2 py-0.5 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[11px] font-bold text-[#7DD3FC]">
-                      {item.marker}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-num inline-block px-2 py-0.5 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[11px] font-bold text-[#7DD3FC]">
+                        {item.marker}
+                      </span>
+                      <UiKitIcon name="icon-calendar" size="xs" glow="cyan" />
+                    </div>
                     <p className="font-display text-sm font-bold text-[#F3F4F6]">
                       {revealed ? item.title : '...'}
                     </p>
                     <p className="text-xs text-[#D1D5DB] leading-relaxed">
-                      {revealed ? item.detail : isAr ? 'قيد الكشف...' : 'Pending narration...'}
+                      {revealed ? item.detail : tr('Pending narration...', 'قيد الكشف...', 'En attente...')}
                     </p>
                   </Tag>
                 </motion.div>
@@ -556,11 +802,14 @@ export function InteractiveLearningBoard({
       {chartItems.length > 0 && (
         <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#070B19]/90 p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
-              {board.chartData?.title}
-            </p>
+            <div className="flex items-center gap-2 min-w-0">
+              <UiKitIcon name="icon-chart" size="sm" glow="cyan" />
+              <p className="font-display text-sm sm:text-base font-bold text-[#F3F4F6] truncate">
+                {board.chartData?.title}
+              </p>
+            </div>
             {board.chartData?.unit && (
-              <span className="font-mono-num text-xs text-[#C4B5FD]">
+              <span className="font-mono-num text-xs text-[#C4B5FD] shrink-0">
                 {board.chartData.unit}
               </span>
             )}
@@ -687,8 +936,13 @@ export function InteractiveLearningBoard({
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-display text-xs sm:text-sm font-bold text-[#F3F4F6]">
-                        {layer.layer}
+                      <span className="inline-flex items-center gap-2 font-display text-xs sm:text-sm font-bold text-[#F3F4F6]">
+                        <UiKitIcon
+                          name={idx % 2 === 0 ? 'icon-layers' : 'icon-database'}
+                          size="xs"
+                          glow="purple"
+                        />
+                        <span>{layer.layer}</span>
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {layer.components.map((comp, cIdx) => (
@@ -702,7 +956,9 @@ export function InteractiveLearningBoard({
                       </div>
                     </div>
                     <p className="text-xs text-[#D1D5DB] leading-relaxed">
-                      {revealed ? layer.role : isAr ? 'قيد الكشف...' : 'Reveals during narration...'}
+                      {revealed
+                        ? layer.role
+                        : tr('Reveals during narration...', 'قيد الكشف...', 'Apparaît pendant la narration...')}
                     </p>
                   </Tag>
                 </motion.div>
@@ -805,51 +1061,292 @@ export function InteractiveLearningBoard({
           </div>
         )}
 
-      {/* 9. Copyable Practical Example / Code Snippet */}
-      {board.codeExample && board.codeExample.code && (
+      {/* 8.5. Interactive 3D Analogy Blocks + macOS Code Window (Side-by-Side when both present) */}
+      {(board.analogyBlocks?.length || (board.codeExample && board.codeExample.code)) && (
         <div
-          dir="ltr"
-          className="rounded-2xl border border-[#8B5CF6]/35 bg-[#060914] overflow-hidden text-left"
+          className={
+            hasAnalogyAndCode
+              ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-center'
+              : 'space-y-4'
+          }
         >
-          <div className="px-4 py-2.5 border-b border-white/10 bg-[#121933] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Code2 className="w-4 h-4 text-[#B6F36A] shrink-0" aria-hidden="true" />
-              <span className="text-xs sm:text-sm font-semibold text-[#F3F4F6] truncate">
-                {board.codeExample.title}
-              </span>
-              <span className="font-mono-num text-[10px] px-2 py-0.5 rounded bg-white/5 text-[#C4B5FD]">
-                {board.codeExample.language}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              className="text-xs text-[#9CA3AF] hover:text-[#B6F36A] inline-flex items-center gap-1 shrink-0"
+          {board.analogyBlocks && board.analogyBlocks.length > 0 && (
+            <div
+              dir={dir}
+              className={`${
+                hasAnalogyAndCode ? 'lg:col-span-6' : ''
+              } rounded-2xl border border-[#8B5CF6]/35 bg-[#080E25]/85 p-4 sm:p-5 flex flex-col items-center justify-center`}
             >
-              {copiedCode ? (
-                <Check className="w-3.5 h-3.5 text-[#B6F36A]" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
+              <div className="flex flex-wrap sm:flex-nowrap items-end justify-center gap-3 sm:gap-4 w-full">
+                {board.analogyBlocks.map((block, idx) => {
+                  const revealed = isItemRevealed(idx);
+                  const active = isItemActive(idx, block.label);
+                  const accentKey: NonNullable<LearningBoardAnalogyBlock['accent']> =
+                    block.accent ??
+                    (['cyan', 'amber', 'purple', 'lime'] as const)[idx % 4];
+                  const st = ANALOGY_BLOCK_STYLES[accentKey] ?? ANALOGY_BLOCK_STYLES.cyan;
+
+                  return (
+                    <motion.button
+                      key={`${block.label}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        onInspectElement?.(
+                          block.label,
+                          `${block.badge}${block.sublabel ? ` — ${block.sublabel}` : ''}`
+                        )
+                      }
+                      initial={prefersReducedMotion ? false : { opacity: 0.25, y: 10 }}
+                      animate={{
+                        opacity: revealed ? 1 : 0.25,
+                        y: active ? -4 : 0,
+                        scale: active ? 1.05 : 1,
+                      }}
+                      transition={{ duration: 0.25, delay: idx * 0.06 }}
+                      className="flex flex-col items-center gap-2.5 group focus:outline-none min-w-[92px] sm:min-w-[108px]"
+                    >
+                      {/* Floating Value Callout Tag */}
+                      <span
+                        dir="ltr"
+                        className={`relative px-3 py-1 rounded-xl border font-mono-num text-xs sm:text-sm font-bold shadow-lg transition-transform group-hover:scale-105 ${st.badgeBorder}`}
+                      >
+                        {block.badge}
+                      </span>
+
+                      {/* 3D LEGO-Style Studs + Glossy Block Body */}
+                      <div className="relative w-full">
+                        <div className="flex justify-center gap-2.5 px-3 -mb-1 relative z-10">
+                          <span
+                            className={`w-6 h-2.5 rounded-t-md bg-gradient-to-b ${st.stud} border-t border-white/40`}
+                          />
+                          <span
+                            className={`w-6 h-2.5 rounded-t-md bg-gradient-to-b ${st.stud} border-t border-white/40`}
+                          />
+                        </div>
+                        <div
+                          className={`rounded-2xl bg-gradient-to-b ${st.face} px-3 py-4 text-center border-t border-white/35 ${st.glow} ${
+                            active ? 'ring-2 ring-[#B6F36A]' : ''
+                          }`}
+                        >
+                          <p className="font-display text-sm sm:text-base font-extrabold text-white drop-shadow-sm">
+                            {block.label}
+                          </p>
+                          {block.sublabel && (
+                            <p className="text-[11px] font-semibold text-white/90 mt-0.5">
+                              {block.sublabel}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="mt-3 h-1.5 w-4/5 rounded-full bg-gradient-to-r from-[#38BDF8]/25 via-[#8B5CF6]/45 to-[#38BDF8]/25 blur-[1px]"
+              />
+            </div>
+          )}
+
+          {board.codeExample && board.codeExample.code && (
+            <div
+              dir="ltr"
+              className={`${
+                hasAnalogyAndCode ? 'lg:col-span-6' : ''
+              } rounded-2xl border border-[#38BDF8]/45 bg-[#060918]/95 overflow-hidden text-left shadow-[0_18px_40px_-14px_rgba(56,189,248,0.38)]`}
+            >
+              {/* macOS Window Title Bar */}
+              <div className="px-4 py-2.5 border-b border-white/10 bg-gradient-to-r from-[#131B38] to-[#0D132B] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#FB7185]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#FACC15]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#4ADE80]" />
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border border-[#38BDF8]/30 bg-[#0A132B] min-w-0">
+                    <UiKitIcon name="icon-code" size="xs" glow="cyan" />
+                    <span className="text-xs font-semibold text-[#F3F4F6] truncate">
+                      {board.codeExample.title}
+                    </span>
+                  </div>
+                  <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-md bg-[#8B5CF6]/20 border border-[#8B5CF6]/35 text-[#DDD6FE] shrink-0">
+                    {board.codeExample.language}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  className="text-xs text-[#9CA3AF] hover:text-[#B6F36A] inline-flex items-center gap-1 shrink-0 min-h-[28px] px-2 rounded-lg hover:bg-white/5"
+                >
+                  {copiedCode ? (
+                    <Check className="w-3.5 h-3.5 text-[#B6F36A]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {copiedCode ? tr('Copied', 'تم النسخ', 'Copié') : tr('Copy', 'نسخ', 'Copier')}
+                  </span>
+                </button>
+              </div>
+
+              {/* Line-Numbered Syntax-Highlighted Code */}
+              <div className="p-4 overflow-x-auto font-mono text-xs sm:text-[13px] leading-relaxed space-y-1">
+                {board.codeExample.code.split('\n').map((line, lIdx) => (
+                  <div key={lIdx} className="flex items-start gap-4">
+                    <span className="select-none font-mono-num text-[#6B7280] w-5 text-right shrink-0">
+                      {lIdx + 1}
+                    </span>
+                    <code className="whitespace-pre text-[#E5E7EB]">
+                      {highlightCodeLine(line)}
+                    </code>
+                  </div>
+                ))}
+              </div>
+
+              {board.codeExample.caption && (
+                <p className="px-4 py-2 border-t border-white/10 text-xs text-[#9CA3AF] bg-[#0B1024]">
+                  {board.codeExample.caption}
+                </p>
               )}
-              <span>{copiedCode ? 'Copied' : 'Copy'}</span>
-            </button>
-          </div>
-          <pre className="p-4 overflow-x-auto text-xs sm:text-[13px] font-mono text-[#E5E7EB] leading-relaxed">
-            <code>{board.codeExample.code}</code>
-          </pre>
-          {board.codeExample.caption && (
-            <p className="px-4 py-2.5 border-t border-white/10 text-xs text-[#9CA3AF] bg-[#0B1024]">
-              {board.codeExample.caption}
-            </p>
+            </div>
           )}
         </div>
       )}
 
-      {/* 10. Bottom "In Short / ببساطة" Highlight Pill Bar (Reference 1 Anchor) */}
-      {(board.inShort || (board.keyTakeaways && board.keyTakeaways.length > 0)) && (
+      {/* 9. Interactive SVG Pie / Donut Chart (when pieData is provided) */}
+      {pieSlices.length > 0 && (
+        <div className="rounded-2xl border border-[#8B5CF6]/35 bg-[#070B19]/90 p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <UiKitIcon name="icon-pie-chart" size="sm" glow="purple" />
+              <p className="font-display text-sm sm:text-base font-bold text-[#F3F4F6] truncate">
+                {board.pieData?.title}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <div className="md:col-span-5 flex items-center justify-center">
+              <svg viewBox="0 0 180 180" className="w-44 h-44 sm:w-48 sm:h-48 drop-shadow-[0_12px_28px_rgba(139,92,246,0.35)]">
+                <circle
+                  cx="90"
+                  cy="90"
+                  r="58"
+                  fill="none"
+                  stroke="#131B36"
+                  strokeWidth="26"
+                />
+                {(() => {
+                  const r = 58;
+                  const circumference = 2 * Math.PI * r;
+                  let offsetAccum = 0;
+                  return pieSlices.map((slice, idx) => {
+                    const pct = Math.max(0, slice.value) / totalPieVal;
+                    const dash = pct * circumference;
+                    const gap = Math.max(0, circumference - dash);
+                    const strokeDashoffset = -offsetAccum;
+                    offsetAccum += dash;
+                    const color = PIE_COLORS[idx % PIE_COLORS.length];
+                    const revealed = isItemRevealed(idx);
+                    const active = isItemActive(idx, slice.label);
+
+                    return (
+                      <circle
+                        key={`${slice.label}-${idx}`}
+                        cx="90"
+                        cy="90"
+                        r={r}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={active ? 30 : 26}
+                        strokeDasharray={`${dash.toFixed(2)} ${gap.toFixed(2)}`}
+                        strokeDashoffset={strokeDashoffset.toFixed(2)}
+                        transform="rotate(-90 90 90)"
+                        className="cursor-pointer transition-all duration-300"
+                        style={{ opacity: revealed ? 1 : 0.2 }}
+                        onClick={() =>
+                          onInspectElement?.(
+                            slice.label,
+                            `${Math.round(pct * 100)}%${slice.detail ? ` — ${slice.detail}` : ''}`
+                          )
+                        }
+                      />
+                    );
+                  });
+                })()}
+                <text
+                  x="90"
+                  y="86"
+                  textAnchor="middle"
+                  className="fill-[#F3F4F6] font-display text-lg font-extrabold"
+                >
+                  {pieSlices.length}
+                </text>
+                <text
+                  x="90"
+                  y="104"
+                  textAnchor="middle"
+                  className="fill-[#9CA3AF] text-[10px]"
+                >
+                  {tr('Parts', 'أجزاء', 'Parts')}
+                </text>
+              </svg>
+            </div>
+
+            <div className="md:col-span-7 space-y-2">
+              {pieSlices.map((slice, idx) => {
+                const pct = Math.round((Math.max(0, slice.value) / totalPieVal) * 100);
+                const color = PIE_COLORS[idx % PIE_COLORS.length];
+                const revealed = isItemRevealed(idx);
+                const active = isItemActive(idx, slice.label);
+                return (
+                  <button
+                    key={`${slice.label}-${idx}`}
+                    type="button"
+                    onClick={() =>
+                      onInspectElement?.(
+                        slice.label,
+                        `${pct}%${slice.detail ? ` — ${slice.detail}` : ''}`
+                      )
+                    }
+                    className={`w-full text-start rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 transition-all ${
+                      active
+                        ? 'border-[#B6F36A] bg-[#8B5CF6]/20 ring-1 ring-[#B6F36A]/60'
+                        : 'border-white/10 bg-[#101733]/85 hover:border-[#38BDF8]/55'
+                    } ${revealed ? 'opacity-100' : 'opacity-30'}`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: color }}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-[#F3F4F6] truncate">
+                          {slice.label}
+                        </p>
+                        {slice.detail && (
+                          <p className="text-[11px] text-[#9CA3AF] truncate">{slice.detail}</p>
+                        )}
+                      </div>
+                    </div>
+                    <span className="font-mono-num text-xs sm:text-sm font-extrabold text-[#B6F36A] shrink-0 tabular-nums">
+                      {pct}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 10. Bottom "In Short / ببساطة / En bref" Highlight Pill Bar (hidden when embedded in VideoSceneStage) */}
+      {!embedded && (board.inShort || (board.keyTakeaways && board.keyTakeaways.length > 0)) && (
         <div className="rounded-2xl border border-[#B6F36A]/35 bg-gradient-to-r from-[#111E2B]/90 via-[#121636]/90 to-[#141A3B]/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
           <span className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-[#B6F36A] text-[#0B0F1E] text-xs font-extrabold whitespace-nowrap shrink-0 self-start sm:self-center">
-            {isAr ? 'ببساطة' : 'In Short'}
+            {tr('In Short', 'ببساطة', 'En bref')}
           </span>
           <p className="text-xs sm:text-sm text-[#E5E7EB] leading-relaxed">
             {board.inShort || board.keyTakeaways?.[0]}

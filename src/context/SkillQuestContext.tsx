@@ -60,6 +60,8 @@ interface SkillQuestContextValue {
   aiStudioLaunchIntent: AiStudioLaunchIntent | null;
   preferredLanguage: LearningLanguage;
   setPreferredLanguage: (lang: LearningLanguage) => void;
+  isLessonTheaterActive: boolean;
+  setLessonTheaterActive: (active: boolean) => void;
   navigate: (view: ViewRoute, options?: NavigateOptions) => void;
   openSubSkillLesson: (subSkillId: string, lessonId?: string) => void;
   openAiStudio: (intent?: AiStudioLaunchIntent) => void;
@@ -190,6 +192,7 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
   const [aiStudioLaunchIntent, setAiStudioLaunchIntent] = useState<AiStudioLaunchIntent | null>(
     null
   );
+  const [isLessonTheaterActive, setLessonTheaterActive] = useState(false);
 
   const showToast = useCallback(
     (title: string, description?: string, tone: ToastMessage['tone'] = 'success') => {
@@ -239,6 +242,9 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     if (options?.lessonId !== undefined) {
       setSelectedLessonId(options.lessonId);
     }
+    if (view !== 'sub-skill') {
+      setLessonTheaterActive(false);
+    }
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -277,7 +283,12 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     setAiStudioLaunchIntent(null);
   }, []);
 
-  const preferredLanguage: LearningLanguage = profile.preferredLanguage === 'ar' ? 'ar' : 'en';
+  const preferredLanguage: LearningLanguage =
+    profile.preferredLanguage === 'ar'
+      ? 'ar'
+      : profile.preferredLanguage === 'fr'
+        ? 'fr'
+        : 'en';
 
   const setPreferredLanguage = useCallback(
     (lang: LearningLanguage) => {
@@ -822,6 +833,8 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       aiStudioLaunchIntent,
       preferredLanguage,
       setPreferredLanguage,
+      isLessonTheaterActive,
+      setLessonTheaterActive,
       navigate,
       openSubSkillLesson,
       openAiStudio,
@@ -863,6 +876,7 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       aiStudioLaunchIntent,
       preferredLanguage,
       setPreferredLanguage,
+      isLessonTheaterActive,
       navigate,
       openSubSkillLesson,
       openAiStudio,

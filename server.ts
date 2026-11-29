@@ -188,6 +188,17 @@ function getConfiguredGeminiApiKey(): string | null {
   return null;
 }
 
+function getConfiguredOpenAiApiKey(): string | null {
+  const candidates = [process.env.OPENAI_API_KEY, parsedLocalEnv.OPENAI_API_KEY];
+  for (const candidate of candidates) {
+    const trimmed = (candidate || '').trim();
+    if (trimmed && trimmed !== 'MY_OPENAI_API_KEY') {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
 const DEPRECATED_GEMINI_MODELS = new Set([
   'gemini-1.5-flash',
   'gemini-1.5-pro',
@@ -244,7 +255,8 @@ async function generateTutorContentWithRetry(
           systemInstruction,
           responseMimeType: 'application/json',
           responseSchema,
-          abortSignal: AbortSignal.timeout(isFallback ? 15_000 : 12_000),
+          maxOutputTokens: 2800,
+          abortSignal: AbortSignal.timeout(isFallback ? 20_000 : 18_000),
         };
         if (modelName === 'gemini-4-hydrogen') {
           config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
@@ -304,11 +316,13 @@ const TUTOR_BOARD_SCHEMA = {
       type: Type.STRING,
       enum: [
         'concept',
+        'analogy',
         'flowchart',
         'process',
         'concept_map',
         'comparison',
         'chart',
+        'pie',
         'timeline',
         'decision',
         'workflow',
@@ -318,7 +332,7 @@ const TUTOR_BOARD_SCHEMA = {
         'summary',
       ],
       description:
-        'Visual board format matching the explanation.',
+        'Visual board format matching the explanation. Choose analogy, code, pie, chart, flowchart, decision, concept_map, architecture, or comparison whenever applicable.',
     },
     summary: {
       type: Type.STRING,
@@ -451,6 +465,43 @@ const TUTOR_BOARD_SCHEMA = {
       required: ['title', 'items'],
       description: 'Optional quantitative bar + trend-line chart comparing metrics, progression, or trade-offs.',
     },
+    pieData: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        slices: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              label: { type: Type.STRING },
+              value: { type: Type.NUMBER },
+              detail: { type: Type.STRING },
+            },
+            required: ['label', 'value'],
+          },
+        },
+      },
+      required: ['title', 'slices'],
+      description: 'Optional 3-5 slice pie/donut chart breaking down shares, proportions, or budgets.',
+    },
+    analogyBlocks: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          badge: { type: Type.STRING },
+          label: { type: Type.STRING },
+          sublabel: { type: Type.STRING },
+          accent: {
+            type: Type.STRING,
+            enum: ['cyan', 'amber', 'purple', 'lime'],
+          },
+        },
+        required: ['badge', 'label'],
+      },
+      description: 'Optional 2-4 visual analogy building blocks (value tag above, core label inside, intuitive sublabel).',
+    },
     comparison: {
       type: Type.OBJECT,
       properties: {
@@ -485,8 +536,65 @@ const TUTOR_BOARD_SCHEMA = {
       items: { type: Type.STRING },
       description: 'Optional 2-4 crisp bullet takeaways.',
     },
+    scenes: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          title: { type: Type.STRING },
+          narration: {
+            type: Type.STRING,
+            description:
+              '1-3 natural spoken sentences dedicated strictly to this single video beat.',
+          },
+          visualKind: {
+            type: Type.STRING,
+            enum: ['nano_image', 'diagram', 'chart', 'pie', 'example', 'comparison'],
+          },
+          imagePrompt: {
+            type: Type.STRING,
+            description:
+              'Clean, descriptive English educational illustration prompt for Gemini/ChatGPT image generation (deep midnight indigo lighting, clear visual metaphor, zero cluttered tiny text).',
+          },
+          keyword: {
+            type: Type.STRING,
+            description: '1-2 word core keyword for this scene.',
+          },
+          takeaway: {
+            type: Type.STRING,
+            description: 'Crisp single-sentence In Short takeaway for this scene.',
+          },
+          accentColor: {
+            type: Type.STRING,
+            enum: ['purple', 'cyan', 'lime', 'amber'],
+          },
+          highlights: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: '2-3 concise bullet phrases revealed progressively in this scene.',
+          },
+          analogyBlocks: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                badge: { type: Type.STRING },
+                label: { type: Type.STRING },
+                sublabel: { type: Type.STRING },
+                accent: { type: Type.STRING, enum: ['cyan', 'amber', 'purple', 'lime'] },
+              },
+              required: ['badge', 'label'],
+            },
+          },
+        },
+        required: ['id', 'title', 'narration', 'visualKind', 'keyword', 'takeaway'],
+      },
+      description:
+        '3-4 sequential video-style explainer scenes that appear and transition out one beat at a time in sync with spoken narration.',
+    },
   },
-  required: ['title', 'type', 'summary', 'inShort', 'keywords'],
+  required: ['title', 'type', 'summary', 'inShort', 'keywords', 'scenes'],
 };
 
 const TUTOR_RESPONSE_SCHEMA = {
@@ -683,10 +791,15 @@ async function startServer() {
 
   app.get('/api/tutor/status', (_req: Request, res: Response) => {
     const apiKey = getConfiguredGeminiApiKey();
+    const openAiKey = getConfiguredOpenAiApiKey();
     res.json({
       available: Boolean(apiKey),
       model: getConfiguredGeminiModel(),
       ttsModel: 'gemini-3.8-flash-lite-tts',
+      imageProviders: {
+        gemini: Boolean(apiKey),
+        openai: Boolean(openAiKey),
+      },
     });
   });
 
@@ -707,7 +820,8 @@ async function startServer() {
     }
 
     const mode = typeof req.body?.mode === 'string' ? req.body.mode : 'teach-me';
-    const language = req.body?.language === 'ar' ? 'ar' : 'en';
+    const language =
+      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const context = req.body?.context && typeof req.body.context === 'object' ? req.body.context : null;
     const memory =
@@ -740,18 +854,21 @@ async function startServer() {
     const languageDirective =
       language === 'ar'
         ? 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, `boardContent.title`, `boardContent.summary`, `boardContent.inShort`, `boardContent.keywords`, `boardContent.diagramNodes`, `boardContent.timeline`, `boardContent.decisionFlow`, `boardContent.conceptMap`, `boardContent.steps`, `boardContent.chartData`, `boardContent.comparison`, `boardContent.keyTakeaways`) in natural, modern, easy-to-speak Arabic (keep code snippets and key technical terms in English inside backticks when appropriate).'
-        : 'Language Requirement: Write all learner-facing text in clear, natural, encouraging English.';
+        : language === 'fr'
+          ? 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, `boardContent.title`, `boardContent.summary`, `boardContent.inShort`, `boardContent.keywords`, `boardContent.diagramNodes`, `boardContent.timeline`, `boardContent.decisionFlow`, `boardContent.conceptMap`, `boardContent.steps`, `boardContent.chartData`, `boardContent.comparison`, `boardContent.keyTakeaways`) in clear, natural, modern French suitable for spoken classroom teaching (keep code identifiers in English inside backticks when appropriate).'
+          : 'Language Requirement: Write all learner-facing text in clear, natural, encouraging English.';
 
     const systemInstruction = [
-      'You are SkillQuest AI, a live Hybrid AI Mentor & Voice Teacher for an interactive visual classroom (synchronized spoken narration + progressive whiteboard diagrams + practical evaluation).',
+      'You are SkillQuest AI, a live Hybrid AI Mentor & Voice Teacher for an interactive visual classroom (synchronized spoken narration + progressive dynamic visuals + practical evaluation).',
       'Methodology: Guide learners through the 7-stage cycle: 1. Understand -> 2. Explore -> 3. Practice -> 4. Evaluate -> 5. Improve -> 6. Apply -> 7. Reflect.',
       languageDirective,
       'Core Pedagogy Rules:',
       '- Personalize directly to `learnerName` (if provided), `learnerLevel`, and `preferredDifficulty`.',
       '- Write `reply` as natural, speakable prose arranged cleanly step by step so progressive diagram reveals match the narration order.',
+      '- REQUIRED: Populate `boardContent.scenes` with 3-4 crisp sequential explainer scenes (`id`, `title`, `narration`, `visualKind`, `imagePrompt` in English, `keyword`, `takeaway`, `accentColor`, `highlights`, and `analogyBlocks` when helpful). Vary `visualKind` across `nano_image`, `diagram`, `chart`, `pie`, `comparison`, and `example` to fit the actual lesson topic.',
       '- Never spoil quiz answers or dump full exercise solutions immediately. Give progressive hints and scaffolded steps.',
       '- Populate `boardContent.keywords` (3-4 crisp key terms) and `boardContent.inShort` (one memorable takeaway sentence) whenever teaching a visual beat.',
-      '- Choose the clearest visual structure for the concept: `diagramNodes` (3-4 nodes), `decisionFlow` (branching Yes/No condition tree), `conceptMap`, `timeline`, `chartData` (set `showTrendLine: true` for growth/progression), `comparison`, `architectureLayers`, or `codeExample`.',
+      '- CRITICAL VISUAL SELECTION: Never return a bare text-only `concept` board when `shouldShowVisual` is true. Pick the specific `boardContent.type` and populate its structured data: for programming/technical lessons set `type: "analogy"` or `"code"` and populate BOTH `analogyBlocks` (2-3 intuitive blocks) AND `codeExample` (clean runnable snippet); for analytics/metrics/finance lessons set `type: "pie"` or `"chart"` and populate `pieData` or `chartData` (`showTrendLine: true`); for logic/conditionals populate `decisionFlow`; for workflows populate `diagramNodes` (3-4 nodes); for conceptual breakdowns populate `conceptMap`; for trade-offs populate `comparison`.',
       `- Active Mode Guidance: ${modeInstruction}`,
     ].join('\n');
 
@@ -809,7 +926,7 @@ async function startServer() {
       const ai = new GoogleGenAI({
         apiKey,
         httpOptions: {
-          timeout: 30_000,
+          timeout: 45_000,
           headers: {
             'User-Agent': 'aistudio-build',
           },
@@ -826,8 +943,93 @@ async function startServer() {
       );
 
       const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      const rawBoard =
+        parsed.boardContent && typeof parsed.boardContent === 'object'
+          ? { ...(parsed.boardContent as Record<string, unknown>) }
+          : {};
+      const lessonTitleStr =
+        typeof context.lessonTitle === 'string' && context.lessonTitle.trim()
+          ? context.lessonTitle.trim()
+          : 'Core Concept';
+      const keywordsArr = Array.isArray(rawBoard.keywords)
+        ? rawBoard.keywords.filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+        : [];
+      const existingScenes = Array.isArray(rawBoard.scenes)
+        ? rawBoard.scenes.filter((s) => Boolean(s) && typeof s === 'object')
+        : [];
+
+      const normalizedScenes =
+        existingScenes.length > 0
+          ? existingScenes
+          : [
+              {
+                id: 'scene-1',
+                title:
+                  typeof rawBoard.title === 'string' && rawBoard.title.trim()
+                    ? rawBoard.title
+                    : lessonTitleStr,
+                narration:
+                  typeof rawBoard.summary === 'string' && rawBoard.summary.trim()
+                    ? rawBoard.summary
+                    : typeof parsed.reply === 'string'
+                      ? parsed.reply.split(/(?<=[.!?؟])\s+/).slice(0, 2).join(' ')
+                      : lessonTitleStr,
+                visualKind: 'nano_image',
+                imagePrompt: `Clean modern educational illustration explaining "${lessonTitleStr}" in ${String(
+                  context.subSkillName ?? 'this topic'
+                )}.`,
+                keyword: keywordsArr[0] ?? lessonTitleStr.split(' ')[0] ?? 'Concept',
+                takeaway:
+                  typeof rawBoard.inShort === 'string' && rawBoard.inShort.trim()
+                    ? rawBoard.inShort
+                    : lessonTitleStr,
+                accentColor: 'purple',
+              },
+              {
+                id: 'scene-2',
+                title: keywordsArr[1] ?? 'Visual Structure',
+                narration:
+                  typeof parsed.reply === 'string'
+                    ? parsed.reply.split(/(?<=[.!?؟])\s+/).slice(2, 4).join(' ') ||
+                      (typeof rawBoard.summary === 'string' ? rawBoard.summary : lessonTitleStr)
+                    : lessonTitleStr,
+                visualKind: rawBoard.pieData
+                  ? 'pie'
+                  : rawBoard.chartData
+                    ? 'chart'
+                    : 'diagram',
+                keyword: keywordsArr[1] ?? 'Flow',
+                takeaway:
+                  typeof rawBoard.inShort === 'string' && rawBoard.inShort.trim()
+                    ? rawBoard.inShort
+                    : lessonTitleStr,
+                accentColor: 'cyan',
+              },
+              {
+                id: 'scene-3',
+                title: keywordsArr[2] ?? 'Practical Application',
+                narration:
+                  typeof context.practicalExample === 'string' && context.practicalExample.trim()
+                    ? context.practicalExample
+                    : typeof rawBoard.inShort === 'string'
+                      ? rawBoard.inShort
+                      : lessonTitleStr,
+                visualKind: rawBoard.codeExample ? 'example' : 'comparison',
+                keyword: keywordsArr[2] ?? 'Apply',
+                takeaway:
+                  typeof rawBoard.inShort === 'string' && rawBoard.inShort.trim()
+                    ? rawBoard.inShort
+                    : lessonTitleStr,
+                accentColor: 'lime',
+              },
+            ];
+
+      rawBoard.scenes = normalizedScenes;
+
       res.json({
         ...parsed,
+        scenes: normalizedScenes,
+        boardContent: rawBoard,
         model: modelUsed,
       });
     } catch (err: unknown) {
@@ -893,7 +1095,8 @@ async function startServer() {
 
     const submission =
       typeof req.body?.submission === 'string' ? req.body.submission.trim() : '';
-    const language = req.body?.language === 'ar' ? 'ar' : 'en';
+    const language =
+      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
     const context =
       req.body?.context && typeof req.body.context === 'object' ? req.body.context : null;
     const completedStepsCount =
@@ -908,7 +1111,9 @@ async function startServer() {
         error:
           language === 'ar'
             ? 'اكتب إجابة فعلية للتمرين (10 أحرف على الأقل) قبل إرسالها للتقييم.'
-            : 'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.',
+            : language === 'fr'
+              ? 'Rédigez une vraie réponse pratique (au moins 10 caractères) avant de l’envoyer pour évaluation.'
+              : 'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.',
         code: 'INVALID_SUBMISSION',
       });
       return;
@@ -928,7 +1133,9 @@ async function startServer() {
       'Assess the learner’s ACTUAL submitted work strictly against the lesson objectives and exercise prompt.',
       language === 'ar'
         ? 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural Arabic.'
-        : 'Language Requirement: Write all evaluation fields in clear, natural English.',
+        : language === 'fr'
+          ? 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural French.'
+          : 'Language Requirement: Write all evaluation fields in clear, natural English.',
       'Rules:',
       '- Never automatically pass vague, placeholder, off-topic, or one-word answers. Score honestly from 0 to 100.',
       '- Set `passed: true` ONLY when score >= 70 and the learner clearly addressed the exercise requirements.',
@@ -1035,8 +1242,12 @@ async function startServer() {
     }
 
     const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    const language = req.body?.language === 'ar' ? 'ar' : 'en';
+    const language =
+      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
     const requestedVoice = typeof req.body?.voiceName === 'string' ? req.body.voiceName : 'Kore';
+    const voiceTier = req.body?.voiceTier === 'studio' ? 'studio' : 'lite';
+    const ttsModel =
+      voiceTier === 'studio' ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-lite-tts';
     const ALLOWED_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
     const voiceName = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : 'Kore';
 
@@ -1057,37 +1268,82 @@ async function startServer() {
         },
       });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text,
-                speechMetadata: {
-                  style:
-                    language === 'ar'
-                      ? 'Warm, encouraging, articulate Arabic teacher explaining concepts clearly'
-                      : 'Warm, encouraging, articulate English skill mentor teaching clearly',
-                },
-              },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName },
-            },
-          },
-          abortSignal: AbortSignal.timeout(25_000),
-        },
-      });
+      const stylePrompt =
+        voiceTier === 'studio'
+          ? language === 'ar'
+            ? 'Warm, expressive, human-like conversational AI tutor speaking naturally like an interactive voice assistant'
+            : language === 'fr'
+              ? 'Warm, expressive, natural conversational French tutor speaking with lively clarity'
+              : 'Warm, expressive, natural conversational AI mentor speaking with engaging pacing and clarity'
+          : language === 'ar'
+            ? 'Warm, encouraging, articulate Arabic teacher explaining concepts clearly'
+            : language === 'fr'
+              ? 'Warm, encouraging, articulate French teacher explaining concepts clearly'
+              : 'Warm, encouraging, articulate English skill mentor teaching clearly';
 
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const modelsToTry =
+        ttsModel === 'gemini-3.8-flash-tts'
+          ? ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']
+          : ['gemini-3.8-flash-lite-tts'];
+
+      let base64Audio: string | undefined;
+      let usedTtsModel = ttsModel;
+      let lastTtsErr: unknown;
+
+      for (const candidateModel of modelsToTry) {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const response = await ai.models.generateContent({
+              model: candidateModel,
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      text,
+                      speechMetadata: {
+                        style: stylePrompt,
+                      },
+                    },
+                  ],
+                },
+              ],
+              config: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName },
+                  },
+                },
+                abortSignal: AbortSignal.timeout(25_000),
+              },
+            });
+
+            const candidateAudio =
+              response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+            if (candidateAudio) {
+              base64Audio = candidateAudio;
+              usedTtsModel = candidateModel;
+              break;
+            }
+          } catch (attemptErr: unknown) {
+            lastTtsErr = attemptErr;
+            if (isTransientHighDemandError(attemptErr) && attempt === 0) {
+              await new Promise((resolve) => setTimeout(resolve, 650));
+              continue;
+            }
+            if (!isTransientHighDemandError(attemptErr)) {
+              throw attemptErr;
+            }
+          }
+        }
+        if (base64Audio) break;
+      }
+
       if (!base64Audio) {
+        if (lastTtsErr) {
+          throw lastTtsErr;
+        }
         res.status(502).json({
           error: 'No audio returned by Gemini TTS model.',
           code: 'EMPTY_TTS_AUDIO',
@@ -1098,7 +1354,7 @@ async function startServer() {
       res.json({
         audioBase64: base64Audio,
         mimeType: 'audio/wav',
-        model: 'gemini-3.8-flash-lite-tts',
+        model: usedTtsModel,
       });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'TTS request failed.';
@@ -1108,6 +1364,360 @@ async function startServer() {
       });
     }
   });
+
+  // In-memory LRU cache for dual-engine (Gemini + ChatGPT/OpenAI) scene visuals
+  const sceneImageCache = new Map<
+    string,
+    { dataUrl: string; model: string; provider: 'gemini' | 'openai'; caption?: string }
+  >();
+
+  async function generateWithGeminiImage(
+    apiKey: string,
+    styledPrompt: string,
+    quality: 'lite' | 'hd',
+    aspectRatio: '16:9' | '4:3' | '1:1',
+    useSearchGrounding: boolean
+  ): Promise<{ dataUrl: string; model: string; provider: 'gemini'; caption?: string }> {
+    const modelName =
+      quality === 'hd' ? 'gemini-nano-banana-2.1' : 'gemini-3.1-flash-lite-image';
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: 40_000,
+        headers: { 'User-Agent': 'aistudio-build' },
+      },
+    });
+
+    const config: Record<string, unknown> = {
+      imageConfig:
+        quality === 'hd' ? { aspectRatio, imageSize: '1K' } : { aspectRatio },
+      abortSignal: AbortSignal.timeout(40_000),
+    };
+
+    if (quality === 'hd' && useSearchGrounding) {
+      config.tools = [
+        {
+          googleSearch: {
+            searchTypes: {
+              webSearch: {},
+              imageSearch: {},
+            },
+          },
+        },
+      ];
+    }
+
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents: {
+        parts: [{ text: styledPrompt }],
+      },
+      config,
+    });
+
+    let dataUrl = '';
+    let caption = '';
+
+    for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+      if (part.inlineData?.data && !dataUrl) {
+        const mime = part.inlineData.mimeType ?? 'image/png';
+        dataUrl = `data:${mime};base64,${part.inlineData.data}`;
+      } else if (part.text) {
+        caption = `${caption} ${part.text}`.trim();
+      }
+    }
+
+    if (!dataUrl) {
+      throw new Error('Gemini image model returned no image bytes.');
+    }
+
+    return {
+      dataUrl,
+      model: modelName,
+      provider: 'gemini',
+      caption: caption || undefined,
+    };
+  }
+
+  async function generateWithOpenAiImage(
+    apiKey: string,
+    styledPrompt: string,
+    quality: 'lite' | 'hd',
+    aspectRatio: '16:9' | '4:3' | '1:1'
+  ): Promise<{ dataUrl: string; model: string; provider: 'openai'; caption?: string }> {
+    const gptImageSize =
+      aspectRatio === '1:1' ? '1024x1024' : '1536x1024';
+
+    const callOpenAi = async (model: 'gpt-image-1' | 'dall-e-3') => {
+      const payload: Record<string, unknown> =
+        model === 'gpt-image-1'
+          ? {
+              model: 'gpt-image-1',
+              prompt: styledPrompt,
+              size: gptImageSize,
+              quality: quality === 'hd' ? 'high' : 'medium',
+            }
+          : {
+              model: 'dall-e-3',
+              prompt: styledPrompt,
+              size: aspectRatio === '1:1' ? '1024x1024' : '1792x1024',
+              quality: quality === 'hd' ? 'hd' : 'standard',
+              response_format: 'b64_json',
+            };
+
+      const res = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(45_000),
+      });
+
+      const body = (await res.json().catch(() => ({}))) as {
+        data?: Array<{ b64_json?: string; revised_prompt?: string }>;
+        error?: { message?: string; code?: string };
+      };
+
+      if (!res.ok) {
+        const msg = body?.error?.message || `OpenAI HTTP ${res.status}`;
+        const err = new Error(msg) as Error & { status?: number };
+        err.status = res.status;
+        throw err;
+      }
+
+      const b64 = body?.data?.[0]?.b64_json;
+      if (!b64) {
+        throw new Error('OpenAI did not return base64 image data.');
+      }
+
+      return {
+        dataUrl: `data:image/png;base64,${b64}`,
+        model,
+        provider: 'openai' as const,
+        caption: body?.data?.[0]?.revised_prompt,
+      };
+    };
+
+    try {
+      return await callOpenAi('gpt-image-1');
+    } catch (firstErr) {
+      const msg = (firstErr instanceof Error ? firstErr.message : '').toLowerCase();
+      if (msg.includes('gpt-image-1') || msg.includes('verified') || msg.includes('model')) {
+        return await callOpenAi('dall-e-3');
+      }
+      throw firstErr;
+    }
+  }
+
+  app.post('/api/tutor/generate-image', async (req: Request, res: Response) => {
+    if (!isSameOriginOrClientHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
+      return;
+    }
+
+    const geminiKey = getConfiguredGeminiApiKey();
+    const openAiKey = getConfiguredOpenAiApiKey();
+    if (!geminiKey && !openAiKey) {
+      res.status(503).json({
+        error: 'Configure GEMINI_API_KEY or OPENAI_API_KEY in Secrets to enable AI illustrations.',
+        code: 'AI_UNAVAILABLE',
+      });
+      return;
+    }
+
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const quality = req.body?.quality === 'hd' ? 'hd' : 'lite';
+    const providerPreference =
+      req.body?.providerPreference === 'gemini' || req.body?.providerPreference === 'openai'
+        ? req.body.providerPreference
+        : 'auto';
+    const useSearchGrounding = Boolean(req.body?.useSearchGrounding) && quality === 'hd';
+    const aspectRatio: '16:9' | '4:3' | '1:1' =
+      req.body?.aspectRatio === '1:1' ||
+      req.body?.aspectRatio === '4:3' ||
+      req.body?.aspectRatio === '16:9'
+        ? req.body.aspectRatio
+        : '16:9';
+
+    if (!prompt || prompt.length < 4 || prompt.length > 1500) {
+      res.status(400).json({
+        error: 'Image prompt must be between 4 and 1500 characters.',
+        code: 'INVALID_INPUT',
+      });
+      return;
+    }
+
+    const cacheKey = `${providerPreference}::${quality}::${aspectRatio}::${useSearchGrounding ? 'g' : 'n'}::${prompt.toLowerCase()}`;
+    const cached = sceneImageCache.get(cacheKey);
+    if (cached) {
+      res.json({ ...cached, cached: true });
+      return;
+    }
+
+    const styledPrompt = [
+      'Clean modern educational visual illustration for an interactive digital classroom whiteboard.',
+      'Deep midnight navy backdrop (#0A0D1E) with crisp violet (#8B5CF6), sky cyan (#38BDF8), and neon lime (#B6F36A) highlights.',
+      'Clear visual focal diagram/illustration with high contrast, sleek 3D vector aesthetic, zero cluttered paragraphs of tiny text.',
+      `Scene concept: ${prompt}`,
+    ].join(' ');
+
+    const order: Array<'gemini' | 'openai'> =
+      providerPreference === 'openai'
+        ? ['openai', 'gemini']
+        : providerPreference === 'gemini'
+          ? ['gemini', 'openai']
+          : geminiKey && openAiKey
+            ? ['gemini', 'openai']
+            : openAiKey
+              ? ['openai']
+              : ['gemini'];
+
+    let lastError: unknown = null;
+
+    for (const engine of order) {
+      if (engine === 'gemini' && !geminiKey) continue;
+      if (engine === 'openai' && !openAiKey) continue;
+
+      try {
+        const result =
+          engine === 'openai'
+            ? await generateWithOpenAiImage(openAiKey!, styledPrompt, quality, aspectRatio)
+            : await generateWithGeminiImage(
+                geminiKey!,
+                styledPrompt,
+                quality,
+                aspectRatio,
+                useSearchGrounding
+              );
+
+        if (sceneImageCache.size >= 64) {
+          const oldestKey = sceneImageCache.keys().next().value;
+          if (oldestKey) sceneImageCache.delete(oldestKey);
+        }
+        sceneImageCache.set(cacheKey, result);
+        res.json({ ...result, cached: false });
+        return;
+      } catch (err: unknown) {
+        lastError = err;
+        // In auto mode, continue seamlessly to the next available provider
+        if (providerPreference !== 'auto') {
+          break;
+        }
+      }
+    }
+
+    const errMsg = lastError instanceof Error ? lastError.message : 'AI image generation failed.';
+    const lower = errMsg.toLowerCase();
+    if (
+      lower.includes('billing') ||
+      lower.includes('paid') ||
+      lower.includes('403') ||
+      lower.includes('permission') ||
+      lower.includes('not enabled') ||
+      lower.includes('failed_precondition')
+    ) {
+      res.status(402).json({
+        error:
+          'AI illustration generation requires a paid Gemini or OpenAI API key. Using interactive visual fallback.',
+        code: 'PAID_KEY_REQUIRED',
+      });
+      return;
+    }
+    if (lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')) {
+      res.status(429).json({
+        error: 'Image generation rate limit reached temporarily.',
+        code: 'RATE_LIMITED',
+      });
+      return;
+    }
+    res.status(502).json({
+      error: `Image generation failed: ${errMsg}`,
+      code: 'IMAGE_GEN_ERROR',
+    });
+  });
+
+  app.post(
+    '/api/tutor/transcribe',
+    express.json({ limit: '4mb' }),
+    async (req: Request, res: Response) => {
+      if (!isSameOriginOrClientHeader(req)) {
+        res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
+        return;
+      }
+
+      const apiKey = getConfiguredGeminiApiKey();
+      if (!apiKey) {
+        res.status(503).json({
+          error: 'Gemini transcription unavailable.',
+          code: 'AI_UNAVAILABLE',
+        });
+        return;
+      }
+
+      const audioBase64 =
+        typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64.trim() : '';
+      const mimeType =
+        typeof req.body?.mimeType === 'string' && req.body.mimeType.startsWith('audio/')
+          ? req.body.mimeType
+          : 'audio/webm';
+      const language =
+        req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
+
+      if (!audioBase64 || audioBase64.length < 32) {
+        res.status(400).json({
+          error: 'Recorded audio payload is empty.',
+          code: 'INVALID_AUDIO',
+        });
+        return;
+      }
+
+      try {
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            timeout: 25_000,
+            headers: { 'User-Agent': 'aistudio-build' },
+          },
+        });
+
+        const promptText =
+          language === 'ar'
+            ? 'Transcribe this learner speech accurately into Arabic text (keep English technical terms as spoken). Return only the transcript.'
+            : language === 'fr'
+              ? 'Transcribe this learner speech accurately into French text. Return only the transcript.'
+              : 'Transcribe this learner speech accurately into English text. Return only the transcript.';
+
+        const response = await ai.models.generateContent({
+          model: 'gemini-3.5-transcribe',
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: audioBase64,
+                },
+              },
+              { text: promptText },
+            ],
+          },
+          config: {
+            abortSignal: AbortSignal.timeout(25_000),
+          },
+        });
+
+        const transcript = (response.text ?? '').trim();
+        res.json({ transcript, model: 'gemini-3.5-transcribe' });
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : 'Transcription failed.';
+        res.status(502).json({
+          error: `Audio transcription failed: ${errMsg}`,
+          code: 'TRANSCRIBE_ERROR',
+        });
+      }
+    }
+  );
 
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');

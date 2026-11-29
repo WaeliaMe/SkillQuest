@@ -2,7 +2,10 @@ import { SKILL_CATEGORIES } from '../data/catalog';
 import { getAllLessonsForSubSkill, getModulesForSubSkill } from '../data/taxonomy';
 import type {
   DifficultyLevel,
+  ImageProviderChoice,
+  ImageQualityMode,
   LearnerProfile,
+  LearningBoardAnalogyBlock,
   LearningBoardData,
   LearningLanguage,
   LearningMemoryState,
@@ -12,6 +15,7 @@ import type {
   StudioLearningMode,
   SubSkill,
   TeachingCycleStage,
+  VideoLessonScene,
 } from '../types/skillquest';
 
 export type TutorMode =
@@ -25,6 +29,10 @@ export interface TutorStatusInfo {
   available: boolean;
   model: string;
   ttsModel?: string;
+  imageProviders?: {
+    gemini: boolean;
+    openai: boolean;
+  };
 }
 
 export interface TutorContextSnapshot {
@@ -78,6 +86,7 @@ export interface TutorStudioResponse {
   suggestedPrompts: string[];
   memoryUpdate?: TutorMemoryUpdate;
   boardContent: LearningBoardData;
+  scenes: VideoLessonScene[];
   model: string;
 }
 
@@ -136,8 +145,27 @@ export interface AiTutorServiceAdapter {
   requestSpeechAudio: (
     text: string,
     voiceName?: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr',
-    language?: LearningLanguage
+    language?: LearningLanguage,
+    voiceTier?: 'lite' | 'studio'
   ) => Promise<{ audioBase64: string; mimeType: string; model: string }>;
+  requestSceneImage: (params: {
+    prompt: string;
+    quality?: ImageQualityMode;
+    providerPreference?: ImageProviderChoice;
+    aspectRatio?: '16:9' | '4:3' | '1:1';
+    useSearchGrounding?: boolean;
+  }) => Promise<{
+    dataUrl: string;
+    model: string;
+    provider?: 'gemini' | 'openai';
+    caption?: string;
+    cached?: boolean;
+  }>;
+  transcribeAudio: (params: {
+    audioBase64: string;
+    mimeType: string;
+    language?: LearningLanguage;
+  }) => Promise<{ transcript: string; model: string }>;
   requestTutorGuidance: (
     request: TutorEvaluationRequest
   ) => Promise<TutorEvaluationResponse>;
@@ -300,29 +328,190 @@ export function buildLessonCurriculumBoard(
   subSkill: SubSkill,
   lesson: Lesson
 ): LearningBoardData {
+  const cat = subSkill.categoryId;
+  const tag0 = subSkill.tags[0] ?? subSkill.name;
+  const tag1 = subSkill.tags[1] ?? 'Practice';
+  const tag2 = subSkill.tags[2] ?? 'Verification';
+
+  const baseAnalogy: LearningBoardAnalogyBlock[] =
+    cat === 'programming-software'
+      ? [
+          { badge: '"Text"', label: tag0, sublabel: 'Input / Label', accent: 'cyan' },
+          { badge: '42', label: tag1, sublabel: 'Structured Data', accent: 'amber' },
+          { badge: 'true', label: tag2, sublabel: 'Logic / State', accent: 'purple' },
+        ]
+      : [
+          { badge: '01', label: lesson.objectives[0]?.split(' ').slice(0, 3).join(' ') || tag0, sublabel: 'Core Principle', accent: 'cyan' },
+          { badge: '02', label: tag1, sublabel: 'Live Mechanism', accent: 'amber' },
+          { badge: '03', label: lesson.exercise.title.split(' ').slice(0, 3).join(' ') || tag2, sublabel: 'Verified Output', accent: 'purple' },
+        ];
+
+  if (cat === 'data-analytics' || cat === 'finance-business' || cat === 'sales-negotiation') {
+    return {
+      title: lesson.title,
+      type: 'chart',
+      summary: lesson.conceptSummary,
+      inShort: lesson.objectives[0] ?? lesson.conceptSummary,
+      keywords: subSkill.tags.slice(0, 4),
+      shouldShowVisual: true,
+      analogyBlocks: baseAnalogy,
+      chartData: {
+        title: `${lesson.title} · Progression Impact`,
+        unit: '%',
+        showTrendLine: true,
+        items: [
+          { label: 'Baseline', value: 32 },
+          { label: tag0, value: 58 },
+          { label: tag1, value: 79 },
+          { label: 'Mastery', value: 94, highlight: true },
+        ],
+      },
+      pieData: {
+        title: `${subSkill.name} Focus Allocation`,
+        slices: [
+          { label: tag0, value: 40, detail: lesson.objectives[0] },
+          { label: tag1, value: 35, detail: lesson.practicalExample },
+          { label: tag2, value: 25, detail: lesson.exercise.title },
+        ],
+      },
+      keyTakeaways: [...lesson.objectives, `Practical Example: ${lesson.practicalExample}`],
+    };
+  }
+
+  if (cat === 'programming-software' || cat === 'cybersecurity' || cat === 'cloud-infrastructure') {
+    const starterCode =
+      cat === 'cybersecurity'
+        ? [
+            `// ${lesson.title}`,
+            `const policy = {`,
+            `  focus: "${tag0}",`,
+            `  verify: "${tag1}",`,
+            `  enforceLeastPrivilege: true,`,
+            `};`,
+          ].join('\n')
+        : cat === 'cloud-infrastructure'
+          ? [
+              `# ${lesson.title}`,
+              `service:`,
+              `  name: "${subSkill.id}"`,
+              `  stage: "${tag0}"`,
+              `  replicas: 3`,
+              `  healthCheck: "/ready"`,
+            ].join('\n')
+          : [
+              `// ${lesson.title}`,
+              `let topic: string = "${tag0}";`,
+              `let step: number = ${lesson.order};`,
+              `let isReady: boolean = true;`,
+            ].join('\n');
+
+    return {
+      title: lesson.title,
+      type: 'analogy',
+      summary: lesson.conceptSummary,
+      inShort: lesson.objectives[0] ?? lesson.conceptSummary,
+      keywords: subSkill.tags.slice(0, 4),
+      shouldShowVisual: true,
+      analogyBlocks: baseAnalogy,
+      codeExample: {
+        language: cat === 'cloud-infrastructure' ? 'yaml' : 'typescript',
+        title: cat === 'cloud-infrastructure' ? 'deploy.yaml' : 'index.ts',
+        code: starterCode,
+        caption: lesson.objectives[0],
+      },
+      diagramNodes: [
+        { label: 'Input / Setup', role: lesson.objectives[0] ?? 'Core Principle' },
+        { label: 'Process Logic', role: lesson.practicalExample },
+        { label: 'Applied Build', role: lesson.exercise.title },
+        { label: 'Verify Output', role: 'Check & Evaluate' },
+      ],
+      keyTakeaways: [...lesson.objectives, `Practical Example: ${lesson.practicalExample}`],
+    };
+  }
+
   return {
     title: lesson.title,
-    type: 'workflow',
+    type: 'concept_map',
     summary: lesson.conceptSummary,
     inShort: lesson.objectives[0] ?? lesson.conceptSummary,
     keywords: subSkill.tags.slice(0, 4),
     shouldShowVisual: true,
+    analogyBlocks: baseAnalogy,
+    conceptMap: {
+      center: lesson.title,
+      branches: [
+        { label: tag0, detail: lesson.objectives[0] ?? lesson.conceptSummary },
+        { label: tag1, detail: lesson.practicalExample },
+        { label: tag2, detail: lesson.exercise.deliverableSteps[0] ?? lesson.exercise.title },
+        { label: 'Outcome', detail: lesson.objectives[lesson.objectives.length - 1] ?? lesson.exercise.prompt },
+      ],
+    },
     diagramNodes: [
       { label: 'Understand', role: lesson.objectives[0] ?? 'Core Principle' },
       { label: 'Explore', role: lesson.practicalExample },
       { label: 'Practice', role: lesson.exercise.title },
       { label: 'Evaluate', role: 'Submit Draft for AI Feedback' },
     ],
-    steps: lesson.exercise.deliverableSteps.map((detail, idx) => ({
-      step: `0${idx + 1}`,
-      title: `Exercise Checkpoint ${idx + 1}`,
-      detail,
-    })),
-    keyTakeaways: [
-      ...lesson.objectives,
-      `Practical Example: ${lesson.practicalExample}`,
-    ],
+    keyTakeaways: [...lesson.objectives, `Practical Example: ${lesson.practicalExample}`],
   };
+}
+
+export function buildLessonDefaultScenes(
+  subSkill: SubSkill,
+  lesson: Lesson,
+  language: LearningLanguage = 'en'
+): VideoLessonScene[] {
+  const tr = (en: string, ar: string, fr: string) =>
+    language === 'ar' ? ar : language === 'fr' ? fr : en;
+  const cat = subSkill.categoryId;
+  const tag0 = subSkill.tags[0] ?? subSkill.name;
+  const tag1 = subSkill.tags[1] ?? tr('Structure', 'البنية', 'Structure');
+  const tag2 = subSkill.tags[2] ?? tr('Practice', 'تطبيق', 'Pratique');
+
+  const scene2Kind =
+    cat === 'data-analytics' || cat === 'finance-business' || cat === 'sales-negotiation'
+      ? ('chart' as const)
+      : ('diagram' as const);
+
+  return [
+    {
+      id: `${lesson.id}-scene-1`,
+      title: lesson.title,
+      narration: lesson.conceptSummary,
+      visualKind: 'nano_image',
+      imagePrompt: `Clean modern educational illustration explaining "${lesson.title}" in ${subSkill.name}. Show clear visual blocks and flow arrows connecting the core concept.`,
+      keyword: tag0,
+      takeaway: lesson.objectives[0] ?? lesson.conceptSummary,
+      accentColor: 'purple',
+      highlights: lesson.objectives.slice(0, 3),
+      analogyBlocks: [
+        { badge: '"Input"', label: tag0, sublabel: lesson.objectives[0]?.slice(0, 26), accent: 'cyan' },
+        { badge: 'Core', label: tag1, sublabel: lesson.objectives[1]?.slice(0, 26), accent: 'amber' },
+        { badge: 'Result', label: tag2, sublabel: lesson.exercise.title.slice(0, 26), accent: 'purple' },
+      ],
+    },
+    {
+      id: `${lesson.id}-scene-2`,
+      title: tr('2. Visual Breakdown & Flow', '٢. المخطط والتفصيل البصري', '2. Schéma & Structure'),
+      narration: lesson.objectives.slice(0, 2).join('. ') || lesson.conceptSummary,
+      visualKind: scene2Kind,
+      keyword: tag1,
+      takeaway: lesson.objectives[1] ?? lesson.objectives[0] ?? lesson.title,
+      accentColor: 'cyan',
+      highlights: lesson.exercise.deliverableSteps.slice(0, 3),
+    },
+    {
+      id: `${lesson.id}-scene-3`,
+      title: tr('3. Practical Application', '٣. المثال العملي', '3. Exemple pratique'),
+      narration: lesson.practicalExample,
+      visualKind: cat === 'finance-business' || cat === 'data-analytics' ? 'pie' : 'example',
+      imagePrompt: `Practical real-world visual scenario showing "${lesson.practicalExample.slice(0, 180)}" with step-by-step highlights.`,
+      keyword: tag2,
+      takeaway: lesson.exercise.title,
+      accentColor: 'lime',
+      highlights: lesson.exercise.deliverableSteps.slice(0, 3),
+    },
+  ];
 }
 
 export function deriveLearningMemorySummary(
@@ -408,6 +597,13 @@ export const aiTutorService: AiTutorServiceAdapter = {
       available: Boolean(data.available),
       model: typeof data.model === 'string' ? data.model : 'gemini-4-hydrogen',
       ttsModel: typeof data.ttsModel === 'string' ? data.ttsModel : undefined,
+      imageProviders:
+        data.imageProviders && typeof data.imageProviders === 'object'
+          ? {
+              gemini: Boolean((data.imageProviders as { gemini?: boolean }).gemini),
+              openai: Boolean((data.imageProviders as { openai?: boolean }).openai),
+            }
+          : undefined,
     };
   },
 
@@ -436,6 +632,46 @@ export const aiTutorService: AiTutorServiceAdapter = {
     const shouldShowVisual =
       typeof data.shouldShowVisual === 'boolean' ? data.shouldShowVisual : true;
 
+    const rawScenes =
+      Array.isArray(data.scenes) && data.scenes.length > 0
+        ? data.scenes
+        : Array.isArray(boardRaw.scenes)
+          ? boardRaw.scenes
+          : [];
+    const parsedScenes: VideoLessonScene[] = rawScenes
+      .filter((s): s is VideoLessonScene => Boolean(s) && typeof s === 'object')
+      .map((s, idx) => ({
+        id: typeof s.id === 'string' && s.id.trim() ? s.id : `scene-${idx + 1}`,
+        title: typeof s.title === 'string' ? s.title : `Scene ${idx + 1}`,
+        narration: typeof s.narration === 'string' ? s.narration : '',
+        visualKind:
+          s.visualKind === 'nano_image' ||
+          s.visualKind === 'diagram' ||
+          s.visualKind === 'chart' ||
+          s.visualKind === 'pie' ||
+          s.visualKind === 'example' ||
+          s.visualKind === 'comparison'
+            ? s.visualKind
+            : idx === 0
+              ? 'nano_image'
+              : 'diagram',
+        imagePrompt: typeof s.imagePrompt === 'string' ? s.imagePrompt : undefined,
+        keyword: typeof s.keyword === 'string' ? s.keyword : '',
+        takeaway: typeof s.takeaway === 'string' ? s.takeaway : '',
+        accentColor:
+          s.accentColor === 'purple' ||
+          s.accentColor === 'cyan' ||
+          s.accentColor === 'lime' ||
+          s.accentColor === 'amber'
+            ? s.accentColor
+            : 'purple',
+        highlights: Array.isArray(s.highlights)
+          ? s.highlights.filter((h): h is string => typeof h === 'string').slice(0, 4)
+          : undefined,
+        analogyBlocks: Array.isArray(s.analogyBlocks) ? s.analogyBlocks.slice(0, 4) : undefined,
+      }))
+      .filter((s) => s.narration.trim().length > 0);
+
     return {
       reply: typeof data.reply === 'string' ? data.reply : '',
       cycleStage: normalizeCycleStage(data.cycleStage),
@@ -448,6 +684,7 @@ export const aiTutorService: AiTutorServiceAdapter = {
         data.memoryUpdate && typeof data.memoryUpdate === 'object'
           ? (data.memoryUpdate as TutorMemoryUpdate)
           : undefined,
+      scenes: parsedScenes,
       boardContent: {
         title: typeof boardRaw.title === 'string' ? boardRaw.title : request.context.lessonTitle,
         type: typeof boardRaw.type === 'string' ? boardRaw.type : 'concept',
@@ -457,6 +694,7 @@ export const aiTutorService: AiTutorServiceAdapter = {
           ? boardRaw.keywords.filter((k): k is string => typeof k === 'string').slice(0, 6)
           : undefined,
         shouldShowVisual,
+        scenes: parsedScenes,
         steps: Array.isArray(boardRaw.steps) ? boardRaw.steps : undefined,
         diagramNodes: Array.isArray(boardRaw.diagramNodes) ? boardRaw.diagramNodes : undefined,
         timeline: Array.isArray(boardRaw.timeline) ? boardRaw.timeline : undefined,
@@ -466,6 +704,8 @@ export const aiTutorService: AiTutorServiceAdapter = {
           ? boardRaw.architectureLayers
           : undefined,
         chartData: boardRaw.chartData,
+        pieData: boardRaw.pieData,
+        analogyBlocks: Array.isArray(boardRaw.analogyBlocks) ? boardRaw.analogyBlocks : undefined,
         comparison: boardRaw.comparison,
         codeExample: boardRaw.codeExample,
         keyTakeaways: Array.isArray(boardRaw.keyTakeaways) ? boardRaw.keyTakeaways : undefined,
@@ -522,7 +762,8 @@ export const aiTutorService: AiTutorServiceAdapter = {
   async requestSpeechAudio(
     text: string,
     voiceName: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr' = 'Kore',
-    language: LearningLanguage = 'en'
+    language: LearningLanguage = 'en',
+    voiceTier: 'lite' | 'studio' = 'lite'
   ) {
     const res = await fetch('/api/tutor/tts', {
       method: 'POST',
@@ -531,7 +772,12 @@ export const aiTutorService: AiTutorServiceAdapter = {
         Accept: 'application/json',
         'X-Requested-With': 'SkillQuest',
       },
-      body: JSON.stringify({ text: text.slice(0, 1800), voiceName, language }),
+      body: JSON.stringify({
+        text: text.slice(0, 1800),
+        voiceName,
+        language,
+        voiceTier,
+      }),
     });
 
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -546,6 +792,71 @@ export const aiTutorService: AiTutorServiceAdapter = {
       audioBase64: data.audioBase64,
       mimeType: typeof data.mimeType === 'string' ? data.mimeType : 'audio/wav',
       model: typeof data.model === 'string' ? data.model : 'gemini-3.8-flash-lite-tts',
+    };
+  },
+
+  async requestSceneImage({
+    prompt,
+    quality = 'lite',
+    providerPreference = 'auto',
+    aspectRatio = '16:9',
+    useSearchGrounding = false,
+  }) {
+    const res = await fetch('/api/tutor/generate-image', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Requested-With': 'SkillQuest',
+      },
+      body: JSON.stringify({
+        prompt,
+        quality,
+        providerPreference,
+        aspectRatio,
+        useSearchGrounding,
+      }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || typeof data.dataUrl !== 'string') {
+      const errorMsg =
+        typeof data.error === 'string' ? data.error : 'AI illustration unavailable.';
+      const errorCode = typeof data.code === 'string' ? data.code : 'IMAGE_GEN_ERROR';
+      throw new TutorApiError(errorMsg, errorCode, res.status);
+    }
+
+    return {
+      dataUrl: data.dataUrl,
+      model: typeof data.model === 'string' ? data.model : 'gemini-3.1-flash-lite-image',
+      provider: data.provider === 'openai' ? 'openai' : 'gemini',
+      caption: typeof data.caption === 'string' ? data.caption : undefined,
+      cached: Boolean(data.cached),
+    };
+  },
+
+  async transcribeAudio({ audioBase64, mimeType, language = 'en' }) {
+    const res = await fetch('/api/tutor/transcribe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Requested-With': 'SkillQuest',
+      },
+      body: JSON.stringify({ audioBase64, mimeType, language }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || typeof data.transcript !== 'string') {
+      const errorMsg =
+        typeof data.error === 'string' ? data.error : 'Unable to transcribe audio.';
+      const errorCode = typeof data.code === 'string' ? data.code : 'TRANSCRIBE_ERROR';
+      throw new TutorApiError(errorMsg, errorCode, res.status);
+    }
+
+    return {
+      transcript: data.transcript,
+      model: typeof data.model === 'string' ? data.model : 'gemini-3.5-transcribe',
     };
   },
 

@@ -29,6 +29,7 @@ export function SyncedSubtitleBar({
   hint,
 }: SyncedSubtitleBarProps) {
   const isAr = language === 'ar';
+  const isFr = language === 'fr';
   const dir = isAr ? 'rtl' : 'ltr';
   const sentenceSpans = React.useMemo(() => extractSpokenSentencePlan(markdown), [markdown]);
 
@@ -45,7 +46,7 @@ export function SyncedSubtitleBar({
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-[#9CA3AF]">
               <span className="text-[#C4B5FD] font-semibold">
-                {isAr ? 'الترجمة المتزامنة' : 'Live Captions'}
+                {isAr ? 'الترجمة المتزامنة' : isFr ? 'Sous-titres en direct' : 'Live Captions'}
               </span>
               <span aria-hidden="true">·</span>
               <span>
@@ -89,7 +90,13 @@ export function SyncedSubtitleBar({
               type="button"
               onClick={onToggleFullScript}
               aria-expanded={fullScriptOpen}
-              title={isAr ? 'عرض النص الكامل للشرح' : 'Toggle full lesson notes'}
+              title={
+                isAr
+                  ? 'عرض النص الكامل للشرح'
+                  : isFr
+                    ? 'Afficher le script complet'
+                    : 'Toggle full lesson notes'
+              }
               className={`min-h-[36px] px-2.5 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors whitespace-nowrap ${
                 fullScriptOpen
                   ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
@@ -121,7 +128,7 @@ export function SyncedSubtitleBar({
           {hint && (
             <div className="rounded-xl border border-[#B6F36A]/35 bg-[#101C26] px-3 py-2 text-xs text-[#D9F99D]">
               <span className="font-semibold text-[#B6F36A]">
-                {isAr ? 'تلميح ذكي: ' : 'Mentor Tip: '}
+                {isAr ? 'تلميح ذكي: ' : isFr ? 'Conseil du tuteur : ' : 'Mentor Tip: '}
               </span>
               {hint}
             </div>

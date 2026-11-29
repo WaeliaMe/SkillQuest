@@ -10,8 +10,11 @@ export type TeacherCharacterState =
   | 'thinking'
   | 'explaining'
   | 'pointing'
+  | 'coding'
   | 'correcting'
   | 'celebrating';
+
+export type TeacherScaleMode = 'hero' | 'inline-medium' | 'inline-small' | 'compact';
 
 interface AiTeacherCharacterProps {
   state: TeacherCharacterState;
@@ -19,6 +22,8 @@ interface AiTeacherCharacterProps {
   calloutText?: string;
   pointingTarget?: string | null;
   compact?: boolean;
+  scaleMode?: TeacherScaleMode;
+  hideCalloutBubble?: boolean;
   onClick?: () => void;
 }
 
@@ -27,6 +32,7 @@ const STATE_META: Record<
   {
     en: string;
     ar: string;
+    fr: string;
     accent: string;
     sprite: string;
     haloClass: string;
@@ -35,6 +41,7 @@ const STATE_META: Record<
   idle: {
     en: 'AI Teacher Ready',
     ar: 'المعلّم الذكي جاهز',
+    fr: 'Professeur IA prêt',
     accent: '#C4B5FD',
     sprite: '/assets/robot/hero-pointing.png',
     haloClass: 'bg-[#8B5CF6]/25',
@@ -42,6 +49,7 @@ const STATE_META: Record<
   speaking: {
     en: 'Teaching Live',
     ar: 'يشرح بالصوت',
+    fr: 'Explication en direct',
     accent: '#B6F36A',
     sprite: '/assets/robot/hero-explaining.png',
     haloClass: 'bg-[#8B5CF6]/35',
@@ -49,6 +57,7 @@ const STATE_META: Record<
   explaining: {
     en: 'Explaining Concept',
     ar: 'يوضّح الفكرة',
+    fr: 'Explique le concept',
     accent: '#B6F36A',
     sprite: '/assets/robot/pose-idea.png',
     haloClass: 'bg-[#38BDF8]/30',
@@ -56,20 +65,31 @@ const STATE_META: Record<
   pointing: {
     en: 'Pointing to Diagram',
     ar: 'يشير إلى المخطط',
+    fr: 'Montre le schéma',
     accent: '#38BDF8',
     sprite: '/assets/robot/hero-pointing.png',
+    haloClass: 'bg-[#38BDF8]/35',
+  },
+  coding: {
+    en: 'Live Code Walkthrough',
+    ar: 'يشرح الكود عملياً',
+    fr: 'Démonstration de code',
+    accent: '#38BDF8',
+    sprite: '/assets/robot/pose-coding.png',
     haloClass: 'bg-[#38BDF8]/35',
   },
   listening: {
     en: 'Listening to You',
     ar: 'يستمع إليك',
+    fr: 'À votre écoute',
     accent: '#38BDF8',
-    sprite: '/assets/robot/pose-reading.png',
+    sprite: '/assets/robot/pose-listening.png',
     haloClass: 'bg-[#38BDF8]/30',
   },
   thinking: {
     en: 'Thinking...',
     ar: 'يفكّر ويحضّر الشرح...',
+    fr: 'Réflexion...',
     accent: '#C4B5FD',
     sprite: '/assets/robot/pose-thinking.png',
     haloClass: 'bg-[#8B5CF6]/30',
@@ -77,6 +97,7 @@ const STATE_META: Record<
   correcting: {
     en: 'Encouraging & Guiding',
     ar: 'يشجّعك ويصحّح المسار',
+    fr: 'Encourage et guide',
     accent: '#FBBF24',
     sprite: '/assets/robot/pose-correcting.png',
     haloClass: 'bg-[#F59E0B]/25',
@@ -84,11 +105,14 @@ const STATE_META: Record<
   celebrating: {
     en: 'Great Mastery!',
     ar: 'أحسنت الإنجاز!',
+    fr: 'Excellente maîtrise !',
     accent: '#B6F36A',
     sprite: '/assets/robot/pose-celebrating.png',
     haloClass: 'bg-[#B6F36A]/30',
   },
 };
+
+const BUBBLE_WAVE_HEIGHTS = [5, 10, 14, 8, 16, 11, 14, 7, 12, 6];
 
 export function AiTeacherCharacter({
   state,
@@ -96,12 +120,20 @@ export function AiTeacherCharacter({
   calloutText,
   pointingTarget,
   compact = false,
+  scaleMode,
+  hideCalloutBubble = false,
   onClick,
 }: AiTeacherCharacterProps) {
   const prefersReducedMotion = useReducedMotion();
   const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({});
   const isAr = language === 'ar';
+  const isFr = language === 'fr';
+  const resolvedScale: TeacherScaleMode = compact ? 'compact' : scaleMode ?? 'hero';
+  const isCompactMode = resolvedScale === 'compact';
+  const isInlineMode =
+    resolvedScale === 'inline-small' || resolvedScale === 'inline-medium';
   const meta = STATE_META[state] ?? STATE_META.idle;
+  const stateLabel = isAr ? meta.ar : isFr ? meta.fr : meta.en;
 
   // When actively pointing at a specific visual node during explaining/speaking, show hero pointing pose
   const spriteSrc =
@@ -109,7 +141,7 @@ export function AiTeacherCharacter({
       ? '/assets/robot/hero-pointing.png'
       : meta.sprite;
 
-  const isSpeaking = state === 'speaking' || state === 'explaining';
+  const isSpeaking = state === 'speaking' || state === 'explaining' || state === 'coding';
   const isPointing = state === 'pointing' || (isSpeaking && Boolean(pointingTarget));
   const isListening = state === 'listening';
   const isThinking = state === 'thinking';
@@ -119,49 +151,118 @@ export function AiTeacherCharacter({
   const bodyMotion = prefersReducedMotion
     ? undefined
     : isCelebrating
-      ? { y: [0, -10, 0], scale: [1, 1.03, 1] }
+      ? { y: [0, -8, 0], scale: [1, 1.03, 1] }
       : isSpeaking || isPointing
-        ? { y: [0, -6, 0], rotate: [0, 1.4, -0.8, 0] }
+        ? { y: [0, -4, 0], rotate: [0, 1.1, -0.5, 0] }
         : isThinking
-          ? { y: [0, -4, 0], rotate: [0, -2, 0] }
+          ? { y: [0, -3, 0], rotate: [0, -1.8, 0] }
           : isCorrecting
             ? { y: [0, -4, 0], scale: [1, 1.02, 1] }
-            : { y: [0, -4, 0] };
+            : { y: [0, -3, 0] };
 
   const bodyTransition = prefersReducedMotion
     ? undefined
     : {
-        duration: isCelebrating ? 1.4 : isSpeaking ? 2.6 : 4,
+        duration: isCelebrating ? 1.4 : isSpeaking ? 2.4 : 3.8,
         repeat: Infinity,
         ease: 'easeInOut' as const,
       };
 
   const imgBroken = Boolean(failedSrcs[spriteSrc]);
 
+  const wrapperSizeClass =
+    resolvedScale === 'compact'
+      ? 'w-20 h-20'
+      : resolvedScale === 'inline-small'
+        ? 'w-[68px] sm:w-[96px] h-[72px] sm:h-[100px]'
+        : resolvedScale === 'inline-medium'
+          ? 'w-[86px] sm:w-[122px] h-[90px] sm:h-[128px]'
+          : 'w-full max-w-[260px] min-h-[230px] sm:min-h-[260px]';
+
+  const spriteSizeClass =
+    resolvedScale === 'compact'
+      ? 'w-[72px] h-[72px]'
+      : resolvedScale === 'inline-small'
+        ? 'w-[64px] sm:w-[92px] h-[68px] sm:h-[96px]'
+        : resolvedScale === 'inline-medium'
+          ? 'w-[82px] sm:w-[118px] h-[86px] sm:h-[122px]'
+          : 'w-[215px] sm:w-[245px] h-[220px] sm:h-[250px]';
+
   return (
     <div
-      className={`relative flex flex-col items-center select-none ${
-        compact ? 'w-full' : 'w-full justify-between gap-2'
+      className={`relative flex flex-col items-center select-none transition-all duration-300 ${
+        isCompactMode || isInlineMode ? 'w-auto' : 'w-full justify-between gap-2'
       }`}
     >
-      {/* Floating Speech Callout Bubble above Robot Shoulder */}
-      {!compact && calloutText && (
+      {/* Floating Glowing Speech Bubble above Robot Shoulder */}
+      {!isCompactMode && !hideCalloutBubble && calloutText && (
         <motion.div
           dir={isAr ? 'rtl' : 'ltr'}
           initial={prefersReducedMotion ? false : { opacity: 0, y: 6, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.22 }}
-          className={`relative z-20 w-full max-w-[270px] rounded-2xl border border-[#8B5CF6]/55 bg-[#121736]/95 px-3.5 py-2.5 text-xs text-[#F3F4F6] shadow-[0_14px_32px_-10px_rgba(139,92,246,0.65)] backdrop-blur-md ${
-            isAr ? 'text-right' : 'text-left'
-          }`}
+          className={`relative z-20 rounded-2xl border border-[#A78BFA]/60 bg-gradient-to-br from-[#2B1B5E]/92 via-[#1A1642]/95 to-[#121636]/95 px-3 py-2 text-xs text-[#F3F4F6] shadow-[0_14px_34px_-10px_rgba(139,92,246,0.75)] backdrop-blur-md ${
+            isInlineMode ? 'max-w-[210px] sm:max-w-[255px] mb-1.5' : 'w-full max-w-[270px]'
+          } ${isAr ? 'text-right' : 'text-left'}`}
         >
-          <div className="flex items-center justify-between gap-2 mb-1 text-[10px] font-semibold text-[#C4B5FD]">
-            <span className="inline-flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2 mb-0.5 text-[10px] font-semibold text-[#C4B5FD]">
+            <span className="inline-flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-[#B6F36A] shrink-0" aria-hidden="true" />
-              <span>{isAr ? meta.ar : meta.en}</span>
+              <span>{stateLabel}</span>
             </span>
           </div>
-          <p className="leading-snug text-[12px] text-[#E5E7EB] line-clamp-3">{calloutText}</p>
+          <p
+            className={`leading-snug text-[#F3F4F6] ${
+              isInlineMode ? 'text-[11px] sm:text-xs line-clamp-2 sm:line-clamp-3' : 'text-[12px] line-clamp-3'
+            }`}
+          >
+            {calloutText}
+          </p>
+
+          {/* Animated Mini SVG Audio Waveform inside speech bubble when active */}
+          {(isSpeaking || isPointing || isListening) && (
+            <div className="mt-1.5 flex items-center justify-center" aria-hidden="true">
+              <svg width="74" height="16" viewBox="0 0 74 16" className="overflow-visible">
+                {BUBBLE_WAVE_HEIGHTS.map((h, i) => {
+                  const x = 6 + i * 7;
+                  const y = (16 - h) / 2;
+                  return (
+                    <motion.rect
+                      key={i}
+                      x={x}
+                      y={y}
+                      width="2.5"
+                      height={h}
+                      rx="1.25"
+                      fill={i % 2 === 0 ? '#38BDF8' : '#C4B5FD'}
+                      animate={
+                        prefersReducedMotion
+                          ? undefined
+                          : {
+                              scaleY: [0.55, 1.15, 0.65, 1],
+                            }
+                      }
+                      style={{ transformOrigin: `${x + 1.25}px 8px` }}
+                      transition={{
+                        duration: 0.75,
+                        repeat: Infinity,
+                        delay: i * 0.06,
+                        ease: 'easeInOut',
+                      }}
+                    />
+                  );
+                })}
+              </svg>
+            </div>
+          )}
+
+          {/* Subtle Bubble Tail aligned to language reading direction */}
+          <span
+            aria-hidden="true"
+            className={`absolute -bottom-1.5 w-3 h-3 rotate-45 border-b border-[#A78BFA]/60 bg-[#141539] ${
+              isAr ? 'right-8 border-l' : 'left-8 border-r'
+            }`}
+          />
         </motion.div>
       )}
 
@@ -169,10 +270,10 @@ export function AiTeacherCharacter({
       <button
         type="button"
         onClick={onClick}
-        aria-label={isAr ? meta.ar : meta.en}
-        className={`group relative flex flex-col items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B6F36A] rounded-3xl ${
-          compact ? 'w-24 h-24' : 'w-full max-w-[270px] min-h-[240px] sm:min-h-[270px]'
-        } ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
+        aria-label={stateLabel}
+        className={`group relative flex flex-col items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B6F36A] rounded-3xl transition-all duration-300 ${wrapperSizeClass} ${
+          onClick ? 'cursor-pointer' : 'cursor-default'
+        }`}
       >
         {/* Ambient Violet / State Halo */}
         <div
@@ -183,7 +284,7 @@ export function AiTeacherCharacter({
         />
 
         {/* Orbital Energy Ring behind Robot */}
-        {!compact && (
+        {!isCompactMode && !isInlineMode && (
           <svg
             aria-hidden="true"
             viewBox="0 0 260 260"
@@ -216,7 +317,7 @@ export function AiTeacherCharacter({
         {isListening && !prefersReducedMotion && (
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-6 rounded-full border-2 border-[#38BDF8]/65"
+            className="pointer-events-none absolute inset-4 rounded-full border-2 border-[#38BDF8]/65"
             animate={{ scale: [0.92, 1.12, 0.92], opacity: [0.7, 0.15, 0.7] }}
             transition={{ duration: 1.5, repeat: Infinity }}
           />
@@ -226,16 +327,20 @@ export function AiTeacherCharacter({
         <motion.div
           animate={bodyMotion}
           transition={bodyTransition}
-          className={`relative z-10 flex items-center justify-center ${
-            compact ? 'w-20 h-20' : 'w-[225px] sm:w-[250px] h-[230px] sm:h-[255px]'
-          }`}
+          className={`relative z-10 flex items-center justify-center transition-all duration-300 ${spriteSizeClass}`}
         >
           <AnimatePresence mode="wait">
             {!imgBroken ? (
               <motion.img
                 key={spriteSrc}
                 src={spriteSrc}
-                alt={isAr ? `المدرّس الذكي - ${meta.ar}` : `SkillQuest AI Robot Teacher - ${meta.en}`}
+                alt={
+                  isAr
+                    ? `المدرّس الذكي - ${meta.ar}`
+                    : isFr
+                      ? `Professeur IA SkillQuest - ${meta.fr}`
+                      : `SkillQuest AI Robot Teacher - ${meta.en}`
+                }
                 referrerPolicy="no-referrer"
                 onError={() => setFailedSrcs((prev) => ({ ...prev, [spriteSrc]: true }))}
                 initial={prefersReducedMotion ? false : { opacity: 0.35, scale: 0.95 }}
@@ -246,14 +351,14 @@ export function AiTeacherCharacter({
               />
             ) : (
               <div className="w-full h-full rounded-full border border-[#8B5CF6]/45 bg-gradient-to-br from-[#231B54] to-[#0E132B] flex flex-col items-center justify-center gap-2 p-4">
-                <Bot className="w-12 h-12 text-[#B6F36A]" aria-hidden="true" />
+                <Bot className="w-10 h-10 text-[#B6F36A]" aria-hidden="true" />
                 <span className="text-[11px] font-semibold text-[#DDD6FE]">SkillQuest AI</span>
               </div>
             )}
           </AnimatePresence>
 
           {/* Animated Directional Pointer Beacon toward the Central Whiteboard */}
-          {!compact && (isPointing || isSpeaking) && !prefersReducedMotion && (
+          {!isCompactMode && (isPointing || isSpeaking) && !prefersReducedMotion && (
             <motion.div
               aria-hidden="true"
               className="pointer-events-none absolute -right-2 top-[44%] flex items-center gap-1"
@@ -267,7 +372,7 @@ export function AiTeacherCharacter({
         </motion.div>
 
         {/* Active State + Pointed Concept Indicator */}
-        {!compact && (
+        {!isCompactMode && !isInlineMode && (
           <div className="relative z-10 mt-1 flex flex-col items-center gap-1">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#E5E7EB]">
               {isListening && (
@@ -278,7 +383,7 @@ export function AiTeacherCharacter({
                 style={{ backgroundColor: meta.accent }}
                 aria-hidden="true"
               />
-              <span>{isAr ? meta.ar : meta.en}</span>
+              <span>{stateLabel}</span>
             </div>
 
             {pointingTarget && (
@@ -286,7 +391,11 @@ export function AiTeacherCharacter({
                 dir={isAr ? 'rtl' : 'ltr'}
                 className="max-w-[230px] truncate text-[11px] font-medium text-[#B6F36A]"
               >
-                {isAr ? `يشير الآن: ${pointingTarget}` : `Pointing to: ${pointingTarget}`}
+                {isAr
+                  ? `يشير الآن: ${pointingTarget}`
+                  : isFr
+                    ? `Désigne : ${pointingTarget}`
+                    : `Pointing to: ${pointingTarget}`}
               </p>
             )}
           </div>

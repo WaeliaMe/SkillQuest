@@ -29,10 +29,11 @@ import { SkillMapPage } from './pages/SkillMapPage';
 import { SubSkillDetailPage } from './pages/SubSkillDetailPage';
 
 function SkillQuestShell() {
-  const { currentView } = useSkillQuest();
+  const { currentView, isLessonTheaterActive } = useSkillQuest();
   const { isPasswordRecovery } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const isLanding = currentView === 'landing';
+  const hideOuterWorkspaceChrome = currentView === 'sub-skill' && isLessonTheaterActive;
 
   const renderView = () => {
     switch (currentView) {
@@ -108,10 +109,10 @@ function SkillQuestShell() {
   return (
     <div className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex">
       <AmbientBackdrop />
-      <WorkspaceSidebar />
+      {!hideOuterWorkspaceChrome && <WorkspaceSidebar />}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        <WorkspaceTopBar />
-        <main className="flex-1 pb-24 md:pb-12">
+        {!hideOuterWorkspaceChrome && <WorkspaceTopBar />}
+        <main className={`flex-1 ${hideOuterWorkspaceChrome ? 'pb-4' : 'pb-24 md:pb-12'}`}>
           {sectionGroup && (
             <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pt-5 -mb-2">
               <WorkspaceSectionNav group={sectionGroup} />
@@ -120,7 +121,7 @@ function SkillQuestShell() {
           {renderView()}
         </main>
       </div>
-      <MobileBottomNav />
+      {!hideOuterWorkspaceChrome && <MobileBottomNav />}
       {authDialog}
       <LevelUpOverlay />
       <ToastBanner />

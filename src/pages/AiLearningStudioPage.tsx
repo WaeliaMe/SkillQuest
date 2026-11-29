@@ -323,7 +323,7 @@ export function AiLearningStudioPage() {
             className="inline-flex items-center rounded-xl border border-[#8B5CF6]/30 bg-[#080C1B] p-1 gap-1"
           >
             <Languages className="w-3.5 h-3.5 text-[#C4B5FD] mx-1" aria-hidden="true" />
-            {(['en', 'ar'] as const).map((langOpt) => (
+            {(['en', 'ar', 'fr'] as const).map((langOpt) => (
               <button
                 key={langOpt}
                 type="button"
@@ -334,7 +334,7 @@ export function AiLearningStudioPage() {
                     : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
                 }`}
               >
-                {langOpt === 'ar' ? 'العربية' : 'English'}
+                {langOpt === 'ar' ? 'العربية' : langOpt === 'fr' ? 'Français' : 'English'}
               </button>
             ))}
           </div>
@@ -700,14 +700,16 @@ export function AiLearningStudioPage() {
               board={displayedBoard}
               isLiveAiBoard={isLiveAiBoard}
               language={preferredLanguage}
-              onInspectElement={(label, detail) =>
-                void sendStudioMessage(
-                  preferredLanguage === 'ar'
-                    ? `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} بمثال واضح.`
-                    : `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} with a practical example.`,
-                  'explain-this'
-                )
-              }
+                onInspectElement={(label, detail) =>
+                  void sendStudioMessage(
+                    preferredLanguage === 'ar'
+                      ? `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} بمثال واضح.`
+                      : preferredLanguage === 'fr'
+                        ? `Explique-moi l’élément « ${label} »${detail ? ` (${detail})` : ''} avec un exemple pratique.`
+                        : `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} with a practical example.`,
+                    'explain-this'
+                  )
+                }
               onPracticePrompt={(p) => void sendStudioMessage(p, 'test-knowledge')}
             />
           )}

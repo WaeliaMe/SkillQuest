@@ -1,9 +1,67 @@
-import type { LearningBoardData, LearningLanguage } from '../types/skillquest';
+import type { LearningBoardData, LearningLanguage, VoiceTierMode } from '../types/skillquest';
 import { aiTutorService } from './aiTutorService';
 
 export type GeminiVoiceName = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 
-export type VoiceProviderMode = 'browser' | 'gemini';
+export interface VoicePersonaMeta {
+  id: GeminiVoiceName;
+  nameEn: string;
+  nameAr: string;
+  nameFr: string;
+  vibeEn: string;
+  vibeAr: string;
+  vibeFr: string;
+}
+
+export const VOICE_PERSONAS: VoicePersonaMeta[] = [
+  {
+    id: 'Kore',
+    nameEn: 'Maya',
+    nameAr: 'مايا',
+    nameFr: 'Maya',
+    vibeEn: 'Warm Mentor',
+    vibeAr: 'مرشدة دافئة',
+    vibeFr: 'Mentor chaleureuse',
+  },
+  {
+    id: 'Zephyr',
+    nameEn: 'Nova',
+    nameAr: 'نوفا',
+    nameFr: 'Nova',
+    vibeEn: 'Calm & Clear',
+    vibeAr: 'هادئة وواضحة',
+    vibeFr: 'Calme et claire',
+  },
+  {
+    id: 'Puck',
+    nameEn: 'Spark',
+    nameAr: 'سبارك',
+    nameFr: 'Spark',
+    vibeEn: 'Upbeat Guide',
+    vibeAr: 'نشيط ومحفّز',
+    vibeFr: 'Dynamique',
+  },
+  {
+    id: 'Charon',
+    nameEn: 'Atlas',
+    nameAr: 'أطلس',
+    nameFr: 'Atlas',
+    vibeEn: 'Deep Narrator',
+    vibeAr: 'عميق ومتزن',
+    vibeFr: 'Voix posée',
+  },
+  {
+    id: 'Fenrir',
+    nameEn: 'Studio',
+    nameAr: 'ستوديو',
+    nameFr: 'Studio',
+    vibeEn: 'Presenter',
+    vibeAr: 'مذيع تعليمي',
+    vibeFr: 'Présentateur',
+  },
+];
+
+export type VoiceProviderMode = VoiceTierMode;
 export type VoicePlaybackStatus =
   | 'idle'
   | 'loading'
@@ -204,13 +262,19 @@ export function isBrowserSpeechSupported(): boolean {
   );
 }
 
+export function getSpeechLocale(language: LearningLanguage): 'ar-SA' | 'fr-FR' | 'en-US' {
+  if (language === 'ar') return 'ar-SA';
+  if (language === 'fr') return 'fr-FR';
+  return 'en-US';
+}
+
 export function listBrowserVoicesForLanguage(
   language: LearningLanguage
 ): SpeechSynthesisVoice[] {
   if (!isBrowserSpeechSupported()) return [];
   const voices = window.speechSynthesis.getVoices();
   if (!voices || voices.length === 0) return [];
-  const targetPrefix = language === 'ar' ? 'ar' : 'en';
+  const targetPrefix = language === 'ar' ? 'ar' : language === 'fr' ? 'fr' : 'en';
   return voices.filter((v) => v.lang.toLowerCase().startsWith(targetPrefix));
 }
 
@@ -228,11 +292,31 @@ export function pickBrowserVoiceForLanguage(
 }
 
 const geminiAudioCache = new Map<string, string>();
+let sharedAudioCtx: AudioContext | null = null;
+
+export function unlockAudioPlayback(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      void sharedAudioCtx.resume().catch(() => undefined);
+    }
+  } catch {
+    // Ignore audio context restriction until user gesture
+  }
+}
 
 export async function fetchGeminiTtsObjectUrl(
   text: string,
   language: LearningLanguage = 'en',
-  voiceName: GeminiVoiceName = 'Kore'
+  voiceName: GeminiVoiceName = 'Kore',
+  voiceTier: 'lite' | 'studio' = 'lite'
 ): Promise<string> {
   const plan = extractSpokenWordPlan(text);
   const cleanText = (plan.speakableText || prepareSpeechSentences(text).join(' ')).slice(0, 1750);
@@ -240,11 +324,11 @@ export async function fetchGeminiTtsObjectUrl(
     throw new Error('No speakable text found.');
   }
 
-  const cacheKey = `${language}::${voiceName}::${cleanText}`;
+  const cacheKey = `${language}::${voiceTier}::${voiceName}::${cleanText}`;
   const cached = geminiAudioCache.get(cacheKey);
   if (cached) return cached;
 
-  const res = await aiTutorService.requestSpeechAudio(cleanText, voiceName, language);
+  const res = await aiTutorService.requestSpeechAudio(cleanText, voiceName, language, voiceTier);
   const binary = window.atob(res.audioBase64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
@@ -254,6 +338,16 @@ export async function fetchGeminiTtsObjectUrl(
   const objectUrl = URL.createObjectURL(blob);
   geminiAudioCache.set(cacheKey, objectUrl);
   return objectUrl;
+}
+
+export function prefetchGeminiTtsObjectUrl(
+  text: string,
+  language: LearningLanguage = 'en',
+  voiceName: GeminiVoiceName = 'Kore',
+  voiceTier: 'lite' | 'studio' = 'lite'
+): void {
+  if (!text.trim()) return;
+  void fetchGeminiTtsObjectUrl(text, language, voiceName, voiceTier).catch(() => undefined);
 }
 
 export function resolveSentenceIndexByProgress(

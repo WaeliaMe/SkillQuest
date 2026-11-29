@@ -3,39 +3,40 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  BarChart3,
   BookOpen,
-  CalendarClock,
   CheckCircle2,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   Code2,
   Compass,
-  GitBranch,
-  GitFork,
   HelpCircle,
   Image as ImageIcon,
   Languages,
-  Lightbulb,
+  Layers,
   Lock,
-  MessageCircleQuestion,
+  Maximize2,
+  MessageSquare,
   Mic,
   MicOff,
-  Network,
+  Minimize2,
+  MoreHorizontal,
   Play,
   RotateCcw,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Target,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import {
   aiTutorService,
   buildLessonCurriculumBoard,
+  buildLessonDefaultScenes,
   buildTutorContextSnapshot,
   TutorApiError,
   TutorStatusInfo,
@@ -44,10 +45,14 @@ import {
   computeProgressiveRevealState,
   extractSpokenSentencePlan,
   getBoardVisualSteps,
+  getSpeechLocale,
   isSpeechRecognitionSupported,
+  unlockAudioPlayback,
   VoicePlaybackStatus,
 } from '../../services/voiceTeacherService';
 import type {
+  ImageProviderChoice,
+  ImageQualityMode,
   LearningBoardData,
   LearningLanguage,
   Lesson,
@@ -56,12 +61,15 @@ import type {
   StudioLearningMode,
   SubSkill,
   TeachingCycleStage,
+  VideoLessonScene,
 } from '../../types/skillquest';
-import { KitCircularProgress } from '../ui/AssetKitPrimitives';
 import { XpProgressTrack } from '../gamification/XpProgressTrack';
+import { KitCircularProgress } from '../ui/AssetKitPrimitives';
+import { SkillQuestLogo } from '../ui/SkillQuestLogo';
 import { AiTeacherCharacter, TeacherCharacterState } from './AiTeacherCharacter';
-import { InteractiveLearningBoard } from './InteractiveLearningBoard';
 import { SyncedSubtitleBar } from './SyncedSubtitleBar';
+import { UiKitIcon, UiKitStarRating } from './UiKitIcon';
+import { VideoSceneStage } from './VideoSceneStage';
 import { VoiceTeacherPlayer } from './VoiceTeacherPlayer';
 
 interface LessonTheaterProps {
@@ -81,50 +89,64 @@ const LEARNING_STEPS: {
   id: TeachingCycleStage;
   enTitle: string;
   arTitle: string;
+  frTitle: string;
   enSub: string;
   arSub: string;
+  frSub: string;
 }[] = [
   {
     id: 'understand',
     enTitle: 'Understand',
     arTitle: 'الفهم الأساسي',
+    frTitle: 'Comprendre',
     enSub: 'Core mental model',
     arSub: 'الفكرة الجوهرية للدرس',
+    frSub: 'Modèle mental clé',
   },
   {
     id: 'explore',
     enTitle: 'Explore',
     arTitle: 'الاستكشاف البصري',
-    enSub: 'Interactive visual flow',
-    arSub: 'مخطط وأمثلة تفاعلية',
+    frTitle: 'Explorer',
+    enSub: 'Interactive scenes & visuals',
+    arSub: 'مشاهد ومخططات تفاعلية',
+    frSub: 'Scènes et schémas visuels',
   },
   {
     id: 'practice',
     enTitle: 'Practice',
     arTitle: 'التطبيق العملي',
+    frTitle: 'Pratiquer',
     enSub: 'Hands-on exercise',
     arSub: 'تنفيذ التمرين التطبيقي',
+    frSub: 'Exercice guidé',
   },
   {
     id: 'evaluate',
     enTitle: 'Evaluate',
     arTitle: 'التقييم الذكي',
+    frTitle: 'Évaluer',
     enSub: 'Check your understanding',
     arSub: 'مراجعة الإجابة وكشف الفجوات',
+    frSub: 'Vérifier vos acquis',
   },
   {
     id: 'apply',
     enTitle: 'Apply',
     arTitle: 'التثبيت والتوسع',
+    frTitle: 'Appliquer',
     enSub: 'Refine & real-world transfer',
     arSub: 'تطبيق عملي متقدم',
+    frSub: 'Cas concret réel',
   },
   {
     id: 'reflect',
     enTitle: 'Reflect',
     arTitle: 'الإتمام والانتقال',
+    frTitle: 'Réfléchir',
     enSub: 'Key takeaways & next step',
     arSub: 'الخلاصة وفتح الدرس التالي',
+    frSub: 'Bilan et suite',
   },
 ];
 
@@ -132,6 +154,21 @@ function getStepOrderIndex(stage: TeachingCycleStage): number {
   if (stage === 'improve') return 3;
   const idx = LEARNING_STEPS.findIndex((s) => s.id === stage);
   return idx >= 0 ? idx : 0;
+}
+
+const DEFAULT_MIC_LEVELS = [0.28, 0.55, 0.85, 0.48, 0.92, 0.64, 0.78, 0.42, 0.68, 0.34];
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Failed to read recorded audio.'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export function LessonTheater({
@@ -158,7 +195,12 @@ export function LessonTheater({
   } = useSkillQuest();
 
   const isAr = preferredLanguage === 'ar';
+  const isFr = preferredLanguage === 'fr';
   const dir = isAr ? 'rtl' : 'ltr';
+  const tr = useCallback(
+    (en: string, ar: string, fr: string) => (isAr ? ar : isFr ? fr : en),
+    [isAr, isFr]
+  );
 
   const completedSet = useMemo(
     () => new Set(profile.completedLessonIds ?? []),
@@ -171,9 +213,22 @@ export function LessonTheater({
   const [statusInfo, setStatusInfo] = useState<TutorStatusInfo | null>(null);
   const [messages, setMessages] = useState<MentorChatMessage[]>([]);
   const [activeBeatIndex, setActiveBeatIndex] = useState(0);
+  const [activeSceneIndex, setActiveSceneIndex] = useState(0);
+  const [imageQuality, setImageQuality] = useState<ImageQualityMode>('lite');
+  const [imageProviderChoice, setImageProviderChoice] = useState<ImageProviderChoice>('auto');
+  const [generateImageSignal, setGenerateImageSignal] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [inputValue, setInputValue] = useState('');
+
+  // Floating Drawers (keeps main stage clean & full-width)
+  const [askDrawerOpen, setAskDrawerOpen] = useState(false);
+  const [toolsDrawerOpen, setToolsDrawerOpen] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const [introResolved, setIntroResolved] = useState(false);
+
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const askInputRef = useRef<HTMLInputElement | null>(null);
 
   // Voice, Subtitle, Progressive Reveal & Character sync state
   const [autoVoice, setAutoVoice] = useState(true);
@@ -182,6 +237,7 @@ export function LessonTheater({
   const [activeWordIndex, setActiveWordIndex] = useState(-1);
   const [activeSentenceIdx, setActiveSentenceIdx] = useState(-1);
   const [spokenSentenceCount, setSpokenSentenceCount] = useState(0);
+  const [spokenSentencesList, setSpokenSentencesList] = useState<string[]>([]);
   const [playbackRatio, setPlaybackRatio] = useState(0);
   const [hasFinishedPlayback, setHasFinishedPlayback] = useState(false);
   const [revealAllOverride, setRevealAllOverride] = useState(false);
@@ -198,11 +254,18 @@ export function LessonTheater({
   const [isCssFullscreen, setIsCssFullscreen] = useState(false);
   const isFullscreenActive = isNativeFullscreen || isCssFullscreen;
 
-  // Voice Microphone Question state
+  // Voice Microphone Question (SpeechRecognition + MediaRecorder -> Gemini Transcribe fallback)
   const [isMicListening, setIsMicListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [micNotice, setMicNotice] = useState<string | null>(null);
+  const [micWaveLevels, setMicWaveLevels] = useState<number[]>(DEFAULT_MIC_LEVELS);
   const recognitionRef = useRef<{ stop?: () => void; abort?: () => void } | null>(null);
-  const micSupported = isSpeechRecognitionSupported();
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaChunksRef = useRef<BlobPart[]>([]);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const micAudioCtxRef = useRef<AudioContext | null>(null);
+  const micRafRef = useRef<number | null>(null);
+  const speechRecSupported = isSpeechRecognitionSupported();
 
   // Practice, Quiz & Evaluation Gate state
   const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
@@ -219,6 +282,11 @@ export function LessonTheater({
   const curriculumBoard = useMemo(
     () => buildLessonCurriculumBoard(subSkill, lesson),
     [lesson, subSkill]
+  );
+
+  const defaultScenes = useMemo(
+    () => buildLessonDefaultScenes(subSkill, lesson, preferredLanguage),
+    [lesson, preferredLanguage, subSkill]
   );
 
   const assistantMessages = useMemo(
@@ -243,26 +311,60 @@ export function LessonTheater({
     return curriculumBoard;
   }, [activeAssistantMsg, activeBeatIndex, assistantMessages, curriculumBoard]);
 
+  const activeScenes: VideoLessonScene[] = useMemo(() => {
+    const msgScenes = activeAssistantMsg?.scenes ?? activeVisualBoard.scenes;
+    if (msgScenes && msgScenes.length > 0) return msgScenes;
+    return defaultScenes;
+  }, [activeAssistantMsg?.scenes, activeVisualBoard.scenes, defaultScenes]);
+
+  const activeScene =
+    activeScenes[Math.max(0, Math.min(activeScenes.length - 1, activeSceneIndex))] ??
+    activeScenes[0];
+  const nextScene = activeScenes[activeSceneIndex + 1] ?? null;
+
+  const spokenSceneText = activeScene?.narration || activeAssistantMsg?.content || lesson.conceptSummary;
+  const fullScriptMarkdown = activeAssistantMsg?.content || lesson.conceptSummary;
   const isLiveVisual = activeVisualBoard !== curriculumBoard;
 
-  // Reset progressive reveal whenever switching to a different assistant explanation beat
   useEffect(() => {
+    setActiveSceneIndex(0);
     setPlaybackRatio(0);
     setActiveSentenceIdx(-1);
+    setActiveWordIndex(-1);
     setHasFinishedPlayback(false);
     setRevealAllOverride(false);
     setActiveInspectLabel(null);
   }, [activeAssistantMsg?.id, activeBeatIndex]);
+
+  useEffect(() => {
+    setPlaybackRatio(0);
+    setActiveSentenceIdx(-1);
+    setActiveWordIndex(-1);
+    setHasFinishedPlayback(false);
+    setRevealAllOverride(false);
+  }, [activeSceneIndex]);
 
   const visualSteps = useMemo(
     () => getBoardVisualSteps(activeVisualBoard),
     [activeVisualBoard]
   );
 
-  const totalSentencesForMsg = useMemo(
-    () => (activeAssistantMsg ? extractSpokenSentencePlan(activeAssistantMsg.content).length : 0),
-    [activeAssistantMsg]
+  const sceneSentencePlan = useMemo(
+    () => extractSpokenSentencePlan(spokenSceneText),
+    [spokenSceneText]
   );
+
+  const totalSentencesForScene = sceneSentencePlan.length;
+
+  const activeSentenceText = useMemo(() => {
+    if (activeSentenceIdx >= 0 && spokenSentencesList[activeSentenceIdx]) {
+      return spokenSentencesList[activeSentenceIdx];
+    }
+    if (activeSentenceIdx >= 0 && sceneSentencePlan[activeSentenceIdx]?.text) {
+      return sceneSentencePlan[activeSentenceIdx].text;
+    }
+    return sceneSentencePlan[0]?.text || activeScene?.narration || '';
+  }, [activeScene?.narration, activeSentenceIdx, sceneSentencePlan, spokenSentencesList]);
 
   const effectiveRevealAll =
     revealAllOverride ||
@@ -273,7 +375,7 @@ export function LessonTheater({
       computeProgressiveRevealState({
         totalItems: visualSteps.length,
         activeSentenceIndex: activeSentenceIdx,
-        totalSentences: spokenSentenceCount > 0 ? spokenSentenceCount : totalSentencesForMsg,
+        totalSentences: spokenSentenceCount > 0 ? spokenSentenceCount : totalSentencesForScene,
         playbackProgressRatio: playbackRatio,
         playbackStatus: voiceStatus,
         hasFinishedPlayback,
@@ -285,7 +387,7 @@ export function LessonTheater({
       hasFinishedPlayback,
       playbackRatio,
       spokenSentenceCount,
-      totalSentencesForMsg,
+      totalSentencesForScene,
       visualSteps.length,
       voiceStatus,
     ]
@@ -293,56 +395,66 @@ export function LessonTheater({
 
   const pointingTarget = useMemo(() => {
     if (activeInspectLabel) return activeInspectLabel;
-    if (
-      progressiveState.activeIndex >= 0 &&
-      visualSteps[progressiveState.activeIndex]
-    ) {
+    if (progressiveState.activeIndex >= 0 && visualSteps[progressiveState.activeIndex]) {
       return visualSteps[progressiveState.activeIndex].label;
     }
-    return null;
-  }, [activeInspectLabel, progressiveState.activeIndex, visualSteps]);
+    return activeScene?.keyword || null;
+  }, [activeInspectLabel, activeScene?.keyword, progressiveState.activeIndex, visualSteps]);
 
-  // Derive concise shoulder callout hook from current explanation
   const characterCalloutText = useMemo(() => {
     if (isMicListening) {
-      return isAr ? 'أنا أستمع لسؤالك الآن...' : "I'm listening to your question...";
+      return tr(
+        "I'm listening to your question...",
+        'أنا أستمع لسؤالك الآن...',
+        'Je vous écoute attentivement...'
+      );
+    }
+    if (isTranscribing) {
+      return tr(
+        'Understanding your voice...',
+        'جاري فهم رسالتك الصوتية...',
+        'Analyse de votre message vocal...'
+      );
     }
     if (isLoading || evalLoading) {
-      return isAr
-        ? 'أجهّز لك الشرح والمخطط التفاعلي...'
-        : 'Preparing a clear explanation & visual...';
+      return tr(
+        'Preparing next visual scenes...',
+        'أجهّز المشاهد والشرح التفاعلي...',
+        'Préparation des scènes visuelles...'
+      );
     }
     if (evalResult?.passed) {
-      return isAr
-        ? 'أحسنت! إجابتك متقنة ويمكنك الانتقال للدرس التالي.'
-        : 'Awesome work! You are ready for the next lesson.';
+      return tr(
+        'Awesome mastery! Ready for the next lesson.',
+        'أحسنت! يمكنك الآن الانتقال للدرس التالي.',
+        'Bravo ! Votre maîtrise est validée.'
+      );
     }
     if (evalResult && !evalResult.passed) {
-      return isAr
-        ? 'لا تقلق! لنراجع النقطة الغامضة معاً ونثبّتها.'
-        : "No worries! Let's clarify that step together and try again.";
+      return tr(
+        "Let's clarify that step together and retry.",
+        'لنراجع هذه النقطة معاً ثم نعيد المحاولة.',
+        'Revoyons ce point ensemble.'
+      );
     }
-    if (activeAssistantMsg) {
-      const spans = extractSpokenSentencePlan(activeAssistantMsg.content);
-      if (spans.length > 0) return spans[0].text;
+    if (activeScene?.title) {
+      return activeScene.title;
     }
-    return isAr
-      ? `لنستكشف "${lesson.title}" خطوة بخطوة.`
-      : `Let's understand "${lesson.title}" step by step.`;
+    return lesson.title;
   }, [
-    activeAssistantMsg,
+    activeScene?.title,
     evalLoading,
     evalResult,
-    isAr,
     isLoading,
     isMicListening,
+    isTranscribing,
     lesson.title,
+    tr,
   ]);
 
-  // Derive 8 expressive robot teacher states directly from live classroom events
   const teacherState: TeacherCharacterState = useMemo(() => {
     if (isMicListening) return 'listening';
-    if (isLoading || evalLoading) return 'thinking';
+    if (isLoading || evalLoading || isTranscribing) return 'thinking';
     if (evalResult?.passed || cycleStage === 'reflect') return 'celebrating';
     if (evalResult && !evalResult.passed) return 'correcting';
     if (voiceStatus === 'playing') {
@@ -359,29 +471,64 @@ export function LessonTheater({
     isLiveVisual,
     isLoading,
     isMicListening,
+    isTranscribing,
     phase,
     pointingTarget,
     voiceStatus,
   ]);
 
-  // Sync native fullscreen listener & Escape key for CSS fullscreen fallback
+  const lessonProgressPct = Math.round((lesson.order / Math.max(1, totalLessonsCount)) * 100);
+
+  // Sync native fullscreen listener & Escape/outside-click dismissal for menus/drawers
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const onFsChange = () => {
       setIsNativeFullscreen(Boolean(document.fullscreenElement));
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isCssFullscreen) {
+      if (e.key !== 'Escape') return;
+      if (moreActionsOpen) {
+        setMoreActionsOpen(false);
+        return;
+      }
+      if (askDrawerOpen) {
+        setAskDrawerOpen(false);
+        return;
+      }
+      if (toolsDrawerOpen) {
+        setToolsDrawerOpen(false);
+        return;
+      }
+      if (isCssFullscreen) {
         setIsCssFullscreen(false);
       }
     };
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        moreActionsOpen &&
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(e.target as Node)
+      ) {
+        setMoreActionsOpen(false);
+      }
+    };
     document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('mousedown', onMouseDown);
     window.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isCssFullscreen]);
+  }, [askDrawerOpen, isCssFullscreen, moreActionsOpen, toolsDrawerOpen]);
+
+  useEffect(() => {
+    if (!askDrawerOpen) return;
+    const timer = window.setTimeout(() => {
+      askInputRef.current?.focus();
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [askDrawerOpen]);
 
   const handleToggleFullscreen = useCallback(async () => {
     if (isFullscreenActive) {
@@ -404,11 +551,27 @@ export function LessonTheater({
         setIsNativeFullscreen(true);
         return;
       } catch {
-        // iFrame permissions may block native fullscreen — fall back cleanly to CSS classroom overlay
+        // iFrame permissions may block native fullscreen — fall back to CSS overlay
       }
     }
     setIsCssFullscreen(true);
   }, [isFullscreenActive]);
+
+  const stopMicAnalyser = useCallback(() => {
+    if (micRafRef.current !== null) {
+      window.cancelAnimationFrame(micRafRef.current);
+      micRafRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((track) => track.stop());
+      micStreamRef.current = null;
+    }
+    if (micAudioCtxRef.current) {
+      void micAudioCtxRef.current.close().catch(() => undefined);
+      micAudioCtxRef.current = null;
+    }
+    setMicWaveLevels(DEFAULT_MIC_LEVELS);
+  }, []);
 
   const stopMicIfActive = useCallback(() => {
     if (recognitionRef.current) {
@@ -419,14 +582,53 @@ export function LessonTheater({
       }
       recognitionRef.current = null;
     }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+    }
+    stopMicAnalyser();
     setIsMicListening(false);
-  }, []);
+  }, [stopMicAnalyser]);
 
   useEffect(() => {
     return () => {
       stopMicIfActive();
     };
   }, [stopMicIfActive]);
+
+  const startLiveMicWaveformFromStream = useCallback((stream: MediaStream) => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      micAudioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 32;
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        if (!micAudioCtxRef.current) return;
+        analyser.getByteFrequencyData(dataArray);
+        const bars = Array.from({ length: 10 }, (_, idx) => {
+          const val = dataArray[idx % dataArray.length] ?? 40;
+          return Math.max(0.22, Math.min(1, val / 180));
+        });
+        setMicWaveLevels(bars);
+        micRafRef.current = window.requestAnimationFrame(tick);
+      };
+      micRafRef.current = window.requestAnimationFrame(tick);
+    } catch {
+      // Animated waveform fallback
+    }
+  }, []);
 
   const sendToTeacher = useCallback(
     async (
@@ -499,6 +701,7 @@ export function LessonTheater({
           cycleStage: response.cycleStage,
           hint: response.hint,
           boardContent: response.boardContent,
+          scenes: response.scenes,
           shouldShowVisual: response.shouldShowVisual,
           suggestedPrompts: response.suggestedPrompts,
           timestamp: new Date().toISOString(),
@@ -510,6 +713,7 @@ export function LessonTheater({
           setActiveBeatIndex(Math.max(0, nextAssistantsCount - 1));
           return next;
         });
+        setActiveSceneIndex(0);
         setAutoPlayNonce((n) => n + 1);
       } catch (err: unknown) {
         if (err instanceof TutorApiError) {
@@ -518,11 +722,16 @@ export function LessonTheater({
           setErrorBanner(
             lang === 'ar'
               ? 'تعذّر الاتصال بالمدرّس الذكي حالياً.'
-              : 'Unable to reach the AI Mentor service right now.'
+              : lang === 'fr'
+                ? 'Impossible de joindre le Professeur IA pour le moment.'
+                : 'Unable to reach the AI Mentor service right now.'
           );
         }
       } finally {
         setIsLoading(false);
+        if (options?.isAutoIntro) {
+          setIntroResolved(true);
+        }
       }
     },
     [
@@ -539,7 +748,7 @@ export function LessonTheater({
     ]
   );
 
-  // Automatically greet and start teaching when entering a lesson or switching language
+  // Automatically greet and start video-style teaching when entering a lesson or switching language
   useEffect(() => {
     const key = `${lesson.id}::${preferredLanguage}`;
     if (initKeyRef.current === key) return;
@@ -549,7 +758,11 @@ export function LessonTheater({
     setPhase('explain');
     setCycleStage('understand');
     setMessages([]);
+    setIntroResolved(false);
+    setAskDrawerOpen(false);
+    setMoreActionsOpen(false);
     setActiveBeatIndex(0);
+    setActiveSceneIndex(0);
     setErrorBanner(null);
     setActiveWordIndex(-1);
     setActiveSentenceIdx(-1);
@@ -567,21 +780,32 @@ export function LessonTheater({
     setEvalError(null);
 
     let cancelled = false;
-    void aiTutorService.checkStatus().then((info) => {
-      if (cancelled) return;
-      setStatusInfo(info);
-      if (info.available) {
-        const firstName = profile.displayName.split(' ')[0] || 'Learner';
-        const introPrompt =
-          preferredLanguage === 'ar'
-            ? `رحّب بالمتعلم ${firstName} شخصياً في الدرس ${lesson.order}: "${lesson.title}" ضمن مهارة ${subSkill.name} (${moduleTitle})، مع مراعاة مستواه (Lv.${levelInfo.level}) وإنجازه (${(profile.completedLessonIds ?? []).length} دروس مكتملة)، واشرح الفكرة الجوهرية بأسلوب واضح وممتع مع مخطط بصري تفاعلي.`
-            : `Welcome ${firstName} personally to Lesson ${lesson.order}: "${lesson.title}" in ${subSkill.name} (${moduleTitle}), adapting to Lv.${levelInfo.level} (${(profile.completedLessonIds ?? []).length} lessons completed). Explain the core mental model clearly with an interactive visual diagram.`;
-        void sendToTeacher(introPrompt, 'introduce-lesson', {
-          isAutoIntro: true,
-          langOverride: preferredLanguage,
-        });
-      }
-    });
+    void aiTutorService
+      .checkStatus()
+      .then((info) => {
+        if (cancelled) return;
+        setStatusInfo(info);
+        if (info.available) {
+          const firstName = profile.displayName.split(' ')[0] || 'Learner';
+          const introPrompt =
+            preferredLanguage === 'ar'
+              ? `رحّب بالمتعلم ${firstName} في الدرس ${lesson.order}: "${lesson.title}" ضمن مهارة ${subSkill.name} (${moduleTitle})، وقسّم الشرح إلى مشاهد فيديو تعليمية متسلسلة مع رسوم ومخطط بصري واضح.`
+              : preferredLanguage === 'fr'
+                ? `Souhaite la bienvenue à ${firstName} dans la leçon ${lesson.order} : « ${lesson.title} » (${subSkill.name}), et structure l’explication en scènes vidéo progressives avec schéma visuel.`
+                : `Welcome ${firstName} to Lesson ${lesson.order}: "${lesson.title}" in ${subSkill.name} (${moduleTitle}), structured into progressive explainer video scenes with clear visual diagrams.`;
+          void sendToTeacher(introPrompt, 'introduce-lesson', {
+            isAutoIntro: true,
+            langOverride: preferredLanguage,
+          });
+        } else {
+          setIntroResolved(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIntroResolved(true);
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -589,23 +813,15 @@ export function LessonTheater({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id, preferredLanguage]);
 
-  const handleToggleMic = () => {
+  const handleToggleMic = async () => {
     setMicNotice(null);
+    unlockAudioPlayback();
+
     if (isMicListening) {
       stopMicIfActive();
       return;
     }
 
-    if (!micSupported) {
-      setMicNotice(
-        isAr
-          ? 'الإدخال الصوتي غير مدعوم في هذا المتصفح — يمكنك كتابة سؤالك مباشرة.'
-          : 'Browser voice microphone is unavailable here — type your question below.'
-      );
-      return;
-    }
-
-    // Cancel active TTS before capturing mic so speaker output isn't transcribed
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -614,129 +830,215 @@ export function LessonTheater({
       }
     }
 
-    const win = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        maxAlternatives: number;
-        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: ((ev: { error?: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
+    // Prefer native live SpeechRecognition when available, with MediaRecorder + Gemini Transcribe fallback
+    if (speechRecSupported) {
+      const win = window as unknown as {
+        SpeechRecognition?: new () => {
+          lang: string;
+          interimResults: boolean;
+          maxAlternatives: number;
+          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onerror: ((ev: { error?: string }) => void) | null;
+          onend: (() => void) | null;
+          start: () => void;
+          stop: () => void;
+        };
+        webkitSpeechRecognition?: new () => {
+          lang: string;
+          interimResults: boolean;
+          maxAlternatives: number;
+          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onerror: ((ev: { error?: string }) => void) | null;
+          onend: (() => void) | null;
+          start: () => void;
+          stop: () => void;
+        };
       };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        maxAlternatives: number;
-        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: ((ev: { error?: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
-      };
-    };
 
-    const RecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!RecognitionCtor) return;
+      const RecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+      if (RecognitionCtor) {
+        try {
+          const recognition = new RecognitionCtor();
+          recognition.lang = getSpeechLocale(preferredLanguage);
+          recognition.interimResults = true;
+          recognition.maxAlternatives = 1;
 
-    try {
-      const recognition = new RecognitionCtor();
-      recognition.lang = isAr ? 'ar-SA' : 'en-US';
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+          let latestTranscript = '';
+          recognition.onresult = (ev) => {
+            const parts: string[] = [];
+            for (let i = 0; i < ev.results.length; i += 1) {
+              parts.push(ev.results[i][0]?.transcript || '');
+            }
+            latestTranscript = parts.join(' ').trim();
+            if (latestTranscript) {
+              setInputValue(latestTranscript);
+            }
+          };
 
-      let latestTranscript = '';
-      recognition.onresult = (ev) => {
-        const parts: string[] = [];
-        for (let i = 0; i < ev.results.length; i += 1) {
-          parts.push(ev.results[i][0]?.transcript || '');
+          recognition.onerror = (ev) => {
+            stopMicAnalyser();
+            setIsMicListening(false);
+            recognitionRef.current = null;
+            if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+              setMicNotice(
+                tr(
+                  'Microphone permission denied. Allow mic access or type your question.',
+                  'يرجى السماح بصلاحية الميكروفون للتحدث مع المدرس.',
+                  'Accès au microphone refusé.'
+                )
+              );
+            } else if (ev.error && ev.error !== 'aborted') {
+              setMicNotice(
+                tr(
+                  'Could not hear clearly. Try speaking again or type your question.',
+                  'لم يتم التقاط صوت واضح. جرّب مجدداً أو اكتب سؤالك.',
+                  'Audio peu clair. Réessayez ou tapez votre question.'
+                )
+              );
+            }
+          };
+
+          recognition.onend = () => {
+            stopMicAnalyser();
+            setIsMicListening(false);
+            recognitionRef.current = null;
+            const spoken = latestTranscript.trim();
+            if (spoken.length >= 2) {
+              void sendToTeacher(spoken, 'teach-me');
+            }
+          };
+
+          recognitionRef.current = recognition;
+          setIsMicListening(true);
+          recognition.start();
+
+          if (navigator.mediaDevices?.getUserMedia) {
+            void navigator.mediaDevices
+              .getUserMedia({ audio: true })
+              .then((stream) => {
+                micStreamRef.current = stream;
+                startLiveMicWaveformFromStream(stream);
+              })
+              .catch(() => undefined);
+          }
+          return;
+        } catch {
+          // Fall through to MediaRecorder + Gemini Transcribe
         }
-        latestTranscript = parts.join(' ').trim();
-        if (latestTranscript) {
-          setInputValue(latestTranscript);
-        }
-      };
-
-      recognition.onerror = (ev) => {
-        setIsMicListening(false);
-        recognitionRef.current = null;
-        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-          setMicNotice(
-            isAr
-              ? 'يرجى السماح بصلاحية الميكروفون للتحدث مع المدرس.'
-              : 'Microphone permission denied. Allow mic access or type your question.'
-          );
-        } else if (ev.error && ev.error !== 'aborted') {
-          setMicNotice(
-            isAr
-              ? 'لم يتم التقاط صوت واضح. جرّب التحدث مجدداً أو اكتب سؤالك.'
-              : 'Could not hear clearly. Try speaking again or type your question.'
-          );
-        }
-      };
-
-      recognition.onend = () => {
-        setIsMicListening(false);
-        recognitionRef.current = null;
-        const spoken = latestTranscript.trim();
-        if (spoken.length >= 2) {
-          void sendToTeacher(spoken, 'teach-me');
-        }
-      };
-
-      recognitionRef.current = recognition;
-      setIsMicListening(true);
-      recognition.start();
-    } catch {
-      setIsMicListening(false);
-      setMicNotice(
-        isAr
-          ? 'تعذّر تشغيل الميكروفون الآن.'
-          : 'Unable to start voice recognition right now.'
-      );
+      }
     }
+
+    // MediaRecorder + server-side gemini-3.5-transcribe fallback
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices?.getUserMedia &&
+      typeof MediaRecorder !== 'undefined'
+    ) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micStreamRef.current = stream;
+        startLiveMicWaveformFromStream(stream);
+        mediaChunksRef.current = [];
+
+        const recorder = new MediaRecorder(stream);
+        mediaRecorderRef.current = recorder;
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            mediaChunksRef.current.push(ev.data);
+          }
+        };
+        recorder.onstop = async () => {
+          const blob = new Blob(mediaChunksRef.current, {
+            type: recorder.mimeType || 'audio/webm',
+          });
+          mediaChunksRef.current = [];
+          stopMicAnalyser();
+          setIsMicListening(false);
+
+          if (blob.size < 400) return;
+          setIsTranscribing(true);
+          try {
+            const base64 = await blobToBase64(blob);
+            const res = await aiTutorService.transcribeAudio({
+              audioBase64: base64,
+              mimeType: blob.type || 'audio/webm',
+              language: preferredLanguage,
+            });
+            if (res.transcript.trim()) {
+              setInputValue(res.transcript.trim());
+              void sendToTeacher(res.transcript.trim(), 'teach-me');
+            }
+          } catch {
+            setMicNotice(
+              tr(
+                'Could not transcribe voice clip. Try typing your question.',
+                'تعذّر تحويل الصوت إلى نص. يمكنك كتابة سؤالك أدناه.',
+                'Transcription impossible. Saisissez votre question ci-dessous.'
+              )
+            );
+          } finally {
+            setIsTranscribing(false);
+          }
+        };
+
+        setIsMicListening(true);
+        recorder.start();
+        return;
+      } catch {
+        stopMicAnalyser();
+      }
+    }
+
+    setMicNotice(
+      tr(
+        'Microphone is unavailable in this browser — type your question below.',
+        'الميكروفون غير متاح في هذا المتصفح — يمكنك كتابة سؤالك أدناه.',
+        'Le microphone n’est pas disponible — saisissez votre question ci-dessous.'
+      )
+    );
   };
+
+  const handleSelectScene = useCallback((idx: number) => {
+    unlockAudioPlayback();
+    setActiveSceneIndex(idx);
+    setAutoPlayNonce((n) => n + 1);
+  }, []);
+
+  const handleUnderstoodNextScene = useCallback(() => {
+    unlockAudioPlayback();
+    if (activeSceneIndex + 1 < activeScenes.length) {
+      setCycleStage('explore');
+      setActiveSceneIndex((prev) => prev + 1);
+      setAutoPlayNonce((n) => n + 1);
+    } else {
+      setCycleStage('practice');
+      setPhase('practice');
+    }
+  }, [activeSceneIndex, activeScenes.length]);
+
+  const handleSceneAudioFinished = useCallback(() => {
+    setPlaybackRatio(1);
+    setHasFinishedPlayback(true);
+    // Auto-advance seamlessly to the next video scene while playing
+    if (autoVoice && activeSceneIndex + 1 < activeScenes.length) {
+      window.setTimeout(() => {
+        setCycleStage('explore');
+        setActiveSceneIndex((prev) =>
+          prev + 1 < activeScenes.length ? prev + 1 : prev
+        );
+        setAutoPlayNonce((n) => n + 1);
+      }, 650);
+    }
+  }, [activeSceneIndex, activeScenes.length, autoVoice]);
 
   const handleInspectVisualElement = (label: string, detail?: string) => {
     setActiveInspectLabel(label);
-    const prompt = isAr
-      ? `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} في هذا المخطط بمثال عملي مبسط.`
-      : `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} from this diagram with a clear practical example.`;
+    const prompt = tr(
+      `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} from this diagram with a clear practical example.`,
+      `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} في هذا المخطط بمثال عملي مبسط.`,
+      `Zoome sur « ${label} »${detail ? ` (${detail})` : ''} dans ce schéma et explique-le avec un exemple concret.`
+    );
     void sendToTeacher(prompt, 'explain-this');
-  };
-
-  const handleRequestVisualType = (
-    kind: 'flowchart' | 'decision' | 'concept_map' | 'timeline' | 'chart' | 'code'
-  ) => {
-    setActiveInspectLabel(null);
-    const prompts: Record<typeof kind, { en: string; ar: string }> = {
-      flowchart: {
-        en: `Draw a clear step-by-step flowchart showing how "${lesson.title}" works from input to outcome.`,
-        ar: `أنشئ مخططاً انسيابياً واضحاً يوضح آلية عمل "${lesson.title}" خطوة بخطوة.`,
-      },
-      decision: {
-        en: `Build a branching decision tree (Start -> Condition? -> Yes/No -> Result) showing key choices in "${lesson.title}".`,
-        ar: `أنشئ شجرة قرار منطقية (البداية -> الشرط؟ -> نعم/لا -> النتيجة) توضح أهم القرارات في "${lesson.title}".`,
-      },
-      concept_map: {
-        en: `Build a visual concept map connecting the key ideas inside "${lesson.title}".`,
-        ar: `أنشئ خريطة مفاهيم تربط الأفكار الأساسية في درس "${lesson.title}".`,
-      },
-      timeline: {
-        en: `Show a clear milestone timeline of stages and progression for "${lesson.title}".`,
-        ar: `اعرض خطاً زمنياً واضحاً لمراحل وتطور "${lesson.title}".`,
-      },
-      chart: {
-        en: `Create a quantitative bar and trend chart visualizing the impact or progression of "${lesson.title}".`,
-        ar: `أنشئ رسماً بيانياً مقارناً مع خط اتجاه يوضح أثر وتقدّم "${lesson.title}".`,
-      },
-      code: {
-        en: `Show a clean, practical code or template example illustrating "${lesson.title}".`,
-        ar: `اعرض مثالاً عملياً أو نموذجاً تطبيقياً واضحاً يشرح "${lesson.title}".`,
-      },
-    };
-    void sendToTeacher(prompts[kind][preferredLanguage], 'explain-this');
   };
 
   const handleCycleAnotherDiagram = () => {
@@ -749,19 +1051,47 @@ export function LessonTheater({
     ];
     const nextKind = cycleOrder[diagramCycleIdx % cycleOrder.length];
     setDiagramCycleIdx((prev) => prev + 1);
-    handleRequestVisualType(nextKind);
+    const kindPrompts: Record<typeof nextKind, { en: string; ar: string; fr: string }> = {
+      flowchart: {
+        en: `Draw a clear step-by-step flowchart showing how "${lesson.title}" works.`,
+        ar: `أنشئ مخططاً انسيابياً واضحاً يوضح آلية عمل "${lesson.title}" خطوة بخطوة.`,
+        fr: `Trace un organigramme illustrant « ${lesson.title} ».`,
+      },
+      decision: {
+        en: `Build a branching decision tree (Start -> Condition? -> Yes/No -> Result) for "${lesson.title}".`,
+        ar: `أنشئ شجرة قرار منطقية توضح أهم القرارات في "${lesson.title}".`,
+        fr: `Construis un arbre de décision pour « ${lesson.title} ».`,
+      },
+      concept_map: {
+        en: `Build a visual concept map connecting the key ideas in "${lesson.title}".`,
+        ar: `أنشئ خريطة مفاهيم تربط الأفكار الأساسية في "${lesson.title}".`,
+        fr: `Crée une carte conceptuelle pour « ${lesson.title} ».`,
+      },
+      timeline: {
+        en: `Show a milestone timeline of stages for "${lesson.title}".`,
+        ar: `اعرض خطاً زمنياً لمراحل وتطور "${lesson.title}".`,
+        fr: `Affiche une chronologie pour « ${lesson.title} ».`,
+      },
+      chart: {
+        en: `Create a quantitative bar and trend chart visualizing "${lesson.title}".`,
+        ar: `أنشئ رسماً بيانياً مقارناً مع خط اتجاه يوضح "${lesson.title}".`,
+        fr: `Génère un graphique en barres avec courbe de tendance pour « ${lesson.title} ».`,
+      },
+    };
+    void sendToTeacher(kindPrompts[nextKind][preferredLanguage], 'explain-this');
   };
 
-  const isQuizCorrect =
-    quizChecked && selectedQuizOption === lesson.quiz.correctIndex;
+  const isQuizCorrect = quizChecked && selectedQuizOption === lesson.quiz.correctIndex;
 
   const handleEvaluateExercise = async () => {
     const trimmed = practiceNotes.trim();
     if (trimmed.length < 10) {
       setEvalError(
-        isAr
-          ? 'اكتب إجابتك الفعلية للتمرين (10 أحرف على الأقل) قبل إرسالها للمراجعة.'
-          : 'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.'
+        tr(
+          'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.',
+          'اكتب إجابتك الفعلية للتمرين (10 أحرف على الأقل) قبل إرسالها للمراجعة.',
+          'Rédigez une vraie réponse pratique (au moins 10 caractères) avant l’évaluation IA.'
+        )
       );
       return;
     }
@@ -809,9 +1139,11 @@ export function LessonTheater({
         setEvalError(err.message);
       } else {
         setEvalError(
-          isAr
-            ? 'تعذّر تقييم الإجابة الآن. حاول مجدداً.'
-            : 'Unable to evaluate your submission right now.'
+          tr(
+            'Unable to evaluate your submission right now.',
+            'تعذّر تقييم الإجابة الآن. حاول مجدداً.',
+            'Impossible d’évaluer votre réponse pour le moment.'
+          )
         );
       }
     } finally {
@@ -824,9 +1156,11 @@ export function LessonTheater({
       ? `${evalResult.mistakes.join(' | ')} — ${evalResult.improvementGuidance}`
       : lesson.conceptSummary;
 
-    const prompt = isAr
-      ? `واجهت صعوبة في التمرين (${gapContext}). أعد شرح المفهوم بأسلوب أبسط مع رسم أو مخطط يوضح الخطأ وكيف أصححه.`
-      : `I struggled with this exercise (${gapContext}). Re-explain the concept more simply with a visual comparison showing the mistake and how to fix it.`;
+    const prompt = tr(
+      `I struggled with this exercise (${gapContext}). Re-explain the concept simply with a visual comparison showing how to fix it.`,
+      `واجهت صعوبة في التمرين (${gapContext}). أعد شرح المفهوم بأسلوب أبسط مع مخطط يوضح التصحيح.`,
+      `J’ai eu des difficultés sur cet exercice (${gapContext}). Réexplique le concept simplement avec un schéma comparatif.`
+    );
 
     setPhase('explain');
     void sendToTeacher(prompt, 're-explain-gap');
@@ -837,10 +1171,16 @@ export function LessonTheater({
   const handleCompleteAndAdvance = () => {
     if (!isNextUnlocked) {
       showToast(
-        isAr ? 'أكمل التقييم أولاً' : 'Pass the practice evaluation first',
-        isAr
-          ? 'أرسل إجابتك للمدرس الذكي للحصول على التقييم وفتح الدرس التالي.'
-          : 'Submit your exercise response for AI review to unlock the next lesson.',
+        tr(
+          'Pass the practice evaluation first',
+          'أكمل التقييم أولاً',
+          'Validez d’abord l’évaluation pratique'
+        ),
+        tr(
+          'Submit your exercise response for AI review to unlock the next lesson.',
+          'أرسل إجابتك للمدرس الذكي للحصول على التقييم وفتح الدرس التالي.',
+          'Soumettez votre réponse à l’IA pour débloquer la leçon suivante.'
+        ),
         'warning'
       );
       return;
@@ -858,1035 +1198,1316 @@ export function LessonTheater({
     }
   };
 
-  const lessonProgressPct = Math.round((lesson.order / Math.max(1, totalLessonsCount)) * 100);
   const currentStepIdx = getStepOrderIndex(cycleStage);
+  const isFinalScene = activeSceneIndex >= activeScenes.length - 1;
+
+  const renderSceneDotsPill = (compactMobile = false) => (
+    <div
+      className={`items-center gap-2 rounded-full border border-[#8B5CF6]/40 bg-[#0A0F24]/95 px-2.5 py-1 shadow-[0_6px_20px_-8px_rgba(139,92,246,0.5)] ${
+        compactMobile ? 'flex sm:hidden w-full justify-between' : 'hidden sm:inline-flex'
+      }`}
+    >
+      <button
+        type="button"
+        disabled={activeSceneIndex <= 0}
+        onClick={() => handleSelectScene(Math.max(0, activeSceneIndex - 1))}
+        aria-label={tr('Previous scene', 'المشهد السابق', 'Scène précédente')}
+        className="w-7 h-7 rounded-full border border-white/10 bg-[#121936] text-[#D1D5DB] hover:text-white flex items-center justify-center disabled:opacity-35 shrink-0"
+      >
+        <ChevronLeft className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
+      </button>
+
+      <div className="flex items-center gap-2 px-1">
+        <div className="flex items-center gap-1.5">
+          {activeScenes.map((sc, idx) => {
+            const active = idx === activeSceneIndex;
+            const done = idx < activeSceneIndex;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => handleSelectScene(idx)}
+                aria-label={sc.title}
+                title={sc.title}
+                className={`h-2 rounded-full transition-all ${
+                  active
+                    ? 'w-5 bg-white shadow-[0_0_10px_rgba(56,189,248,0.85)]'
+                    : done
+                      ? 'w-2 bg-[#8B5CF6]'
+                      : 'w-2 bg-white/25 hover:bg-white/45'
+                }`}
+              />
+            );
+          })}
+        </div>
+        <span className="font-mono-num text-[11px] font-semibold text-[#E5E7EB] whitespace-nowrap tabular-nums">
+          {tr(
+            `Scene ${activeSceneIndex + 1} of ${activeScenes.length}`,
+            `المشهد ${activeSceneIndex + 1} من ${activeScenes.length}`,
+            `Scène ${activeSceneIndex + 1} / ${activeScenes.length}`
+          )}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        disabled={activeSceneIndex >= activeScenes.length - 1}
+        onClick={() => handleSelectScene(Math.min(activeScenes.length - 1, activeSceneIndex + 1))}
+        aria-label={tr('Next scene', 'المشهد التالي', 'Scène suivante')}
+        className="w-7 h-7 rounded-full border border-white/10 bg-[#121936] text-[#D1D5DB] hover:text-white flex items-center justify-center disabled:opacity-35 shrink-0"
+      >
+        <ChevronRight className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
+      </button>
+    </div>
+  );
+
+  const renderBottomDockActions = () => (
+    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full lg:w-auto">
+      {/* Quick Teacher Action Buttons — always show concise readable labels */}
+      <button
+        type="button"
+        onClick={() => setAskDrawerOpen((prev) => !prev)}
+        title={tr('Ask AI Teacher', 'اسأل المدرس', 'Demander au prof')}
+        className={`min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+          askDrawerOpen || isMicListening
+            ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#E0F2FE]'
+            : 'border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[#E5E7EB] hover:text-[#B6F36A]'
+        }`}
+      >
+        <MessageSquare className="w-4 h-4 text-[#C4B5FD] shrink-0" aria-hidden="true" />
+        <span>{tr('Ask Teacher', 'اسأل المدرس', 'Question')}</span>
+      </button>
+
+      <button
+        type="button"
+        disabled={isLoading}
+        onClick={() =>
+          void sendToTeacher(
+            tr(
+              `Give me a concrete real-world example demonstrating "${lesson.title}".`,
+              `أعطني مثالاً عملياً واقعياً يوضح "${lesson.title}".`,
+              `Donne-moi un exemple concret illustrant « ${lesson.title} ».`
+            ),
+            'teach-me'
+          )
+        }
+        title={tr('Real Example', 'أعطني مثالاً', 'Exemple concret')}
+        className="min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
+      >
+        <Code2 className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+        <span>{tr('Example', 'مثال عملي', 'Exemple')}</span>
+      </button>
+
+      <button
+        type="button"
+        disabled={isLoading}
+        onClick={() =>
+          void sendToTeacher(
+            tr(
+              `Explain "${lesson.title}" much more simply using an everyday analogy.`,
+              `اشرح "${lesson.title}" بأسلوب أبسط وتشبيه يومي واضح.`,
+              `Explique « ${lesson.title} » plus simplement avec une analogie.`
+            ),
+            'explain-this'
+          )
+        }
+        title={tr('Explain Simpler', 'اشرح أبسط', 'Plus simple')}
+        className="min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
+      >
+        <Sparkles className="w-4 h-4 text-[#E879F9] shrink-0" aria-hidden="true" />
+        <span>{tr('Simpler', 'اشرح أبسط', 'Simple')}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setGenerateImageSignal((s) => s + 1)}
+        title={tr('Illustrate Scene', 'رسم توضيحي', 'Illustrer')}
+        className="min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+      >
+        <ImageIcon className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+        <span>{tr('Illustrate', 'رسم توضيحي', 'Image')}</span>
+      </button>
+
+      {/* Overflow Menu for Test Me & New Diagram */}
+      <div ref={moreMenuRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setMoreActionsOpen((prev) => !prev)}
+          aria-expanded={moreActionsOpen}
+          aria-label={tr('More learning actions', 'أدوات إضافية', 'Plus d’actions')}
+          className="min-h-[42px] sm:min-h-[38px] min-w-[42px] sm:min-w-[38px] px-2 py-1.5 rounded-xl border border-white/10 bg-[#121936] hover:border-[#8B5CF6]/60 text-[#DDD6FE] inline-flex items-center justify-center transition-colors"
+        >
+          <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+        </button>
+
+        {moreActionsOpen && (
+          <div
+            className={`absolute bottom-12 ${
+              isAr ? 'left-0' : 'right-0'
+            } z-40 w-48 rounded-2xl border border-[#8B5CF6]/50 bg-[#0B1026]/98 p-1.5 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl space-y-1`}
+          >
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => {
+                setMoreActionsOpen(false);
+                handleCycleAnotherDiagram();
+              }}
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl text-start text-xs font-semibold text-[#E5E7EB] hover:bg-[#8B5CF6]/20 hover:text-[#B6F36A] flex items-center gap-2"
+            >
+              <Layers className="w-3.5 h-3.5 text-[#C4B5FD]" />
+              <span>{tr('New Diagram', 'مخطط آخر', 'Autre schéma')}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => {
+                setMoreActionsOpen(false);
+                void sendToTeacher(
+                  tr(
+                    `Test my understanding of "${lesson.title}" with one short question.`,
+                    `اختبر فهمي بسؤال قصير حول "${lesson.title}".`,
+                    `Teste ma compréhension de « ${lesson.title} » avec une question.`
+                  ),
+                  'test-knowledge'
+                );
+              }}
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl text-start text-xs font-semibold text-[#D9F99D] hover:bg-[#B6F36A]/15 flex items-center gap-2"
+            >
+              <Target className="w-3.5 h-3.5 text-[#B6F36A]" />
+              <span>{tr('Test Me', 'اختبر فهمي', 'Tester')}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Previous Scene Pill */}
+      <button
+        type="button"
+        disabled={activeSceneIndex <= 0}
+        onClick={() => handleSelectScene(Math.max(0, activeSceneIndex - 1))}
+        aria-label={tr('Previous scene', 'المشهد السابق', 'Scène précédente')}
+        className="min-h-[42px] sm:min-h-[38px] min-w-[40px] px-2.5 py-1.5 rounded-full border border-white/15 bg-[#121936] hover:border-[#8B5CF6]/60 text-[#E5E7EB] disabled:opacity-35 inline-flex items-center justify-center transition-colors"
+      >
+        <ChevronLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+      </button>
+
+      {/* Primary Neon-Lime Next / Start Practice CTA */}
+      <button
+        type="button"
+        onClick={handleUnderstoodNextScene}
+        className="min-h-[44px] sm:min-h-[40px] px-4 py-1.5 rounded-full bg-[#B6F36A] hover:bg-[#a6e755] text-[#0B0F1E] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[0_0_22px_-4px_rgba(182,243,106,0.85)] transition-all whitespace-nowrap shrink-0"
+      >
+        <span>
+          {isFinalScene
+            ? tr('Practice', 'ابدأ التمرين', 'Pratique')
+            : tr('Next', 'التالي', 'Suivant')}
+        </span>
+        <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+      </button>
+    </div>
+  );
 
   return (
     <div
       dir={dir}
-      className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-4 md:py-5 space-y-4"
+      className="relative w-full max-w-[1520px] mx-auto px-2.5 sm:px-5 lg:px-7 py-3 sm:py-4 space-y-3"
     >
-      {/* A. Clean Lesson Header (Unboxed breadcrumb metadata + controls) */}
-      <header className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-white/10">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onExitToSyllabus}
-            aria-label={isAr ? 'العودة للمنهج' : 'Back to syllabus'}
-            className="sq-glass-btn min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
-            <span className="hidden sm:inline">{isAr ? 'المنهج' : 'Syllabus'}</span>
-          </button>
+      {/* A. Minimal Classroom Top Bar */}
+      <header className="space-y-2">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onExitToSyllabus}
+              aria-label={tr('Back to syllabus', 'العودة للمنهج', 'Retour au programme')}
+              className="sq-glass-btn min-h-[38px] px-2.5 sm:px-3 py-1 rounded-xl text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <span className="hidden md:inline">{tr('Syllabus', 'المنهج', 'Programme')}</span>
+            </button>
 
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#C4B5FD]">
-              <span className="truncate">{subSkill.name}</span>
-              <span aria-hidden="true" className="text-[#9CA3AF]">
+            <span className="hidden lg:inline-flex items-center shrink-0">
+              <SkillQuestLogo variant="horizontal" size="sm" />
+            </span>
+            <span className="inline-flex lg:hidden items-center shrink-0">
+              <SkillQuestLogo variant="icon-only" size="sm" />
+            </span>
+
+            <div className="min-w-0 flex items-center gap-1.5 text-xs sm:text-sm">
+              <span className="truncate font-semibold text-[#C4B5FD] hidden sm:inline">
+                {subSkill.name}
+              </span>
+              <span aria-hidden="true" className="text-[#6B7280] hidden sm:inline">
                 ›
               </span>
-              <span className="truncate text-[#9CA3AF]">
-                {moduleTitle.replace(/^Module \d+:\s*/, '')}
+              <span className="truncate font-bold text-[#F3F4F6] max-w-[145px] sm:max-w-[260px] lg:max-w-none">
+                {lesson.title}
               </span>
-              <span aria-hidden="true" className="text-[#9CA3AF]">
-                ›
-              </span>
-              <span className="font-mono-num text-[#B6F36A] whitespace-nowrap">
-                {isAr
-                  ? `الدرس ${lesson.order} من ${totalLessonsCount}`
-                  : `Lesson ${lesson.order} of ${totalLessonsCount}`}
+              <span className="font-mono-num text-[11px] font-bold text-[#B6F36A] whitespace-nowrap shrink-0">
+                · {tr(`L${lesson.order}`, `د${lesson.order}`, `L${lesson.order}`)}
               </span>
             </div>
-            <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#F3F4F6] text-balance truncate">
-              {lesson.title}
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* Active Stage Switcher */}
-          <div
-            role="tablist"
-            aria-label="Lesson Theater Stage"
-            className="inline-flex items-center rounded-xl border border-white/10 bg-[#080C1B] p-1 gap-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={phase === 'explain'}
-              onClick={() => setPhase('explain')}
-              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                phase === 'explain'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isAr ? 'الشرح البصري' : 'Visual Classroom'}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={phase === 'practice'}
-              onClick={() => {
-                setCycleStage('practice');
-                setPhase('practice');
-              }}
-              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                phase === 'practice'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              <Target className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isAr ? 'التمرين والتقييم' : 'Practice & Gate'}</span>
-            </button>
           </div>
 
-          {/* Bilingual Toggle */}
-          <div
-            role="group"
-            aria-label="Lesson language"
-            className="inline-flex items-center rounded-xl border border-[#8B5CF6]/30 bg-[#080C1B] p-1 gap-1"
-          >
-            <Languages className="w-3.5 h-3.5 text-[#C4B5FD] mx-1" aria-hidden="true" />
-            {(['en', 'ar'] as const).map((langOpt) => (
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Compact Streak & XP Chips (using extracted asset badges) */}
+            <div className="hidden xl:inline-flex items-center gap-1.5 me-1">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-[#12162E] px-2.5 py-1 text-[11px] font-mono-num font-bold text-[#FDE68A] tabular-nums">
+                <UiKitIcon name="badge-flame" size="xs" glow="gold" />
+                <span>{profile.streakDays}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#8B5CF6]/40 bg-[#12162E] px-2.5 py-1 text-[11px] font-mono-num font-bold text-[#DDD6FE] tabular-nums">
+                <UiKitIcon name="badge-xp" size="xs" glow="purple" />
+                <span>{profile.xp.toLocaleString()} XP</span>
+              </span>
+            </div>
+            {/* Scene Progress Pill (Desktop & Tablet) */}
+            {phase === 'explain' && renderSceneDotsPill(false)}
+
+            {/* Compact Stage Switcher: Visual | Practice */}
+            <div
+              role="tablist"
+              aria-label="Lesson Theater Stage"
+              className="inline-flex items-center rounded-full border border-white/10 bg-[#080C1B] p-0.5 gap-0.5"
+            >
               <button
-                key={langOpt}
                 type="button"
-                onClick={() => setPreferredLanguage(langOpt)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                  preferredLanguage === langOpt
-                    ? 'bg-[#B6F36A] text-[#0B0F1E]'
+                role="tab"
+                aria-selected={phase === 'explain'}
+                onClick={() => setPhase('explain')}
+                className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  phase === 'explain'
+                    ? 'sq-btn-primary text-white'
                     : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
                 }`}
               >
-                {langOpt === 'ar' ? 'العربية' : 'English'}
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{tr('Lesson', 'الدرس', 'Cours')}</span>
               </button>
-            ))}
-          </div>
-
-          {/* Auto-Voice Toggle */}
-          <button
-            type="button"
-            onClick={() => setAutoVoice((prev) => !prev)}
-            className={`min-h-[36px] px-2.5 py-1 rounded-xl border text-[11px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-              autoVoice
-                ? 'border-[#B6F36A]/45 bg-[#B6F36A]/10 text-[#B6F36A]'
-                : 'border-white/10 bg-[#121933] text-[#9CA3AF]'
-            }`}
-          >
-            {autoVoice ? (
-              <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">
-              {autoVoice
-                ? isAr
-                  ? 'نطق تلقائي'
-                  : 'Auto Voice'
-                : isAr
-                  ? 'نطق يدوي'
-                  : 'Manual'}
-            </span>
-          </button>
-        </div>
-      </header>
-
-      {/* MAIN GRID: Visual Classroom Stage (9 cols) + Progress & Learning Steps Rail (3 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT/CENTER STAGE */}
-        <main className="lg:col-span-9 space-y-4 min-w-0">
-          {phase === 'explain' ? (
-            <>
-              {/* B. Unified Visual Teaching Stage: Animated Robot Teacher + Large Central Whiteboard */}
-              <section
-                ref={visualStageRef}
-                aria-label="Visual Teaching Stage"
-                className={`relative rounded-3xl border border-[#8B5CF6]/35 bg-gradient-to-br from-[#121735]/95 via-[#0C1124]/98 to-[#090D1C]/98 p-4 sm:p-5 space-y-4 shadow-[0_24px_60px_-24px_rgba(139,92,246,0.48)] ${
-                  isCssFullscreen
-                    ? 'fixed inset-0 z-50 rounded-none overflow-y-auto'
-                    : isNativeFullscreen
-                      ? 'overflow-y-auto'
-                      : 'overflow-hidden'
+              <button
+                type="button"
+                role="tab"
+                aria-selected={phase === 'practice'}
+                onClick={() => {
+                  setCycleStage('practice');
+                  setPhase('practice');
+                }}
+                className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  phase === 'practice'
+                    ? 'sq-btn-primary text-white'
+                    : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
                 }`}
               >
-                {/* Stage Top Bar: Live Status + Beat Pager + Diagram Format Switchers */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs text-[#D1D5DB]">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        statusInfo?.available ? 'bg-[#B6F36A]' : 'bg-amber-400'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="font-semibold text-[#F3F4F6]">
-                      {statusInfo?.available
-                        ? isAr
-                          ? 'المعلّم الذكي التفاعلي'
-                          : 'AI Teacher Active'
-                        : isAr
-                          ? 'مطلوب GEMINI_API_KEY'
-                          : 'GEMINI_API_KEY Needed'}
-                    </span>
-                    {assistantMessages.length > 1 && (
-                      <div className="inline-flex items-center gap-1 ms-2">
-                        <button
-                          type="button"
-                          disabled={activeBeatIndex <= 0}
-                          onClick={() => {
-                            setActiveWordIndex(-1);
-                            setActiveBeatIndex((i) => Math.max(0, i - 1));
-                          }}
-                          aria-label="Previous explanation beat"
-                          className="w-7 h-7 rounded-lg border border-white/10 bg-[#0B1022] text-[#D1D5DB] flex items-center justify-center disabled:opacity-40"
-                        >
-                          <ChevronLeft className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
-                        </button>
-                        <span className="font-mono-num text-[11px] text-[#C4B5FD] px-1">
-                          {activeBeatIndex + 1}/{assistantMessages.length}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={activeBeatIndex >= assistantMessages.length - 1}
-                          onClick={() => {
-                            setActiveWordIndex(-1);
-                            setActiveBeatIndex((i) =>
-                              Math.min(assistantMessages.length - 1, i + 1)
-                            );
-                          }}
-                          aria-label="Next explanation beat"
-                          className="w-7 h-7 rounded-lg border border-white/10 bg-[#0B1022] text-[#D1D5DB] flex items-center justify-center disabled:opacity-40"
-                        >
-                          <ChevronRight className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                <Target className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{tr('Practice', 'التمرين', 'Pratique')}</span>
+              </button>
+            </div>
 
-                  {/* Diagram Format Quick Switchers */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        { id: 'flowchart', en: 'Flowchart', ar: 'تدفق', Icon: GitBranch },
-                        { id: 'decision', en: 'Decision', ar: 'شجرة قرار', Icon: GitFork },
-                        { id: 'concept_map', en: 'Concept Map', ar: 'خريطة مفاهيم', Icon: Network },
-                        { id: 'timeline', en: 'Timeline', ar: 'خط زمني', Icon: CalendarClock },
-                        { id: 'chart', en: 'Chart', ar: 'رسم بياني', Icon: BarChart3 },
-                        { id: 'code', en: 'Example', ar: 'مثال عملي', Icon: Code2 },
-                      ] as const
-                    ).map(({ id, en, ar, Icon }) => (
-                      <button
-                        key={id}
-                        type="button"
-                        disabled={isLoading}
-                        onClick={() => handleRequestVisualType(id)}
-                        className="min-h-[32px] px-2.5 py-1 rounded-xl border border-[#8B5CF6]/30 bg-[#0B1022]/85 hover:border-[#B6F36A]/60 text-[11px] font-medium text-[#DDD6FE] hover:text-[#B6F36A] inline-flex items-center gap-1 transition-colors disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{isAr ? ar : en}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            {/* Tools & Progress Floating Drawer Trigger */}
+            <button
+              type="button"
+              onClick={() => setToolsDrawerOpen((prev) => !prev)}
+              aria-expanded={toolsDrawerOpen}
+              title={tr('Lesson steps & settings', 'المراحل والإعدادات', 'Étapes & outils')}
+              className={`min-h-[36px] px-2.5 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                toolsDrawerOpen
+                  ? 'border-[#B6F36A]/65 bg-[#B6F36A]/15 text-[#B6F36A]'
+                  : 'border-white/15 bg-[#0E142D] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">
+                {tr('Steps & Tools', 'المراحل والأدوات', 'Outils')}
+              </span>
+            </button>
 
-                {/* Character + Large Central Whiteboard Grid (dir=ltr keeps robot pointing rightward toward whiteboard without flipping chest logo) */}
-                <div
-                  dir="ltr"
-                  className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center"
-                >
-                  {/* Animated 3D Graduation-Cap Robot Teacher */}
-                  <div className="md:col-span-4 flex flex-col items-center justify-center">
-                    <AiTeacherCharacter
-                      state={teacherState}
-                      language={preferredLanguage}
-                      calloutText={characterCalloutText}
-                      pointingTarget={pointingTarget}
-                    />
-                  </div>
-
-                  {/* Large Central Interactive Whiteboard */}
-                  <div dir={dir} className="md:col-span-8 min-w-0">
-                    {errorBanner && (
-                      <div
-                        role="alert"
-                        className="mb-3 rounded-xl border border-amber-400/45 bg-amber-500/10 p-3 flex items-start justify-between gap-3 text-xs text-amber-100"
-                      >
-                        <div className="flex items-start gap-2">
-                          <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-                          <span>{errorBanner}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void sendToTeacher(
-                              isAr
-                                ? `اشرح لي الدرس "${lesson.title}" بوضوح.`
-                                : `Introduce Lesson "${lesson.title}" clearly.`,
-                              'introduce-lesson',
-                              { isAutoIntro: assistantMessages.length === 0 }
-                            )
-                          }
-                          className="text-[11px] font-semibold text-[#B6F36A] hover:underline shrink-0"
-                        >
-                          {isAr ? 'إعادة المحاولة' : 'Retry'}
-                        </button>
-                      </div>
-                    )}
-
-                    <InteractiveLearningBoard
-                      board={activeVisualBoard}
-                      isLiveAiBoard={isLiveVisual}
-                      language={preferredLanguage}
-                      activeInspectLabel={activeInspectLabel}
-                      isAnimatingFlow={voiceStatus === 'playing'}
-                      revealedCount={progressiveState.revealedCount}
-                      activeElementIndex={progressiveState.activeIndex}
-                      totalVisualSteps={visualSteps.length}
-                      revealAll={effectiveRevealAll}
-                      onToggleRevealAll={() => setRevealAllOverride((prev) => !prev)}
-                      onInspectElement={handleInspectVisualElement}
-                      onPracticePrompt={(p) => void sendToTeacher(p, 'test-knowledge')}
-                    />
-                  </div>
-                </div>
-
-                {/* Active-Sentence Synchronized Subtitles + Expandable CC Full Script */}
-                {activeAssistantMsg && (
-                  <SyncedSubtitleBar
-                    markdown={activeAssistantMsg.content}
-                    activeWordIndex={activeWordIndex}
-                    language={preferredLanguage}
-                    fullScriptOpen={fullScriptOpen}
-                    hideInlineCcButton={true}
-                    onToggleFullScript={() => setFullScriptOpen((prev) => !prev)}
-                    onWordClick={(wIdx) => {
-                      setHasFinishedPlayback(false);
-                      setJumpWordReq({ wordIndex: wIdx, nonce: Date.now() });
-                    }}
-                    hint={activeAssistantMsg.hint}
-                  />
-                )}
-
-                {/* Full Stage Audio Control Bar (Volume, Voice Picker, Speed, CC, Fullscreen) */}
-                {activeAssistantMsg && (
-                  <VoiceTeacherPlayer
-                    text={activeAssistantMsg.content}
-                    language={preferredLanguage}
-                    autoPlay={autoVoice}
-                    autoPlayNonce={autoPlayNonce}
-                    hideTranscriptBox={true}
-                    showWaveform={true}
-                    captionsOpen={fullScriptOpen}
-                    onToggleCaptions={() => setFullScriptOpen((prev) => !prev)}
-                    isFullscreen={isFullscreenActive}
-                    onToggleFullscreen={() => void handleToggleFullscreen()}
-                    jumpToWordRequest={jumpWordReq}
-                    onActiveWordChange={setActiveWordIndex}
-                    onActiveSentenceChange={(sIdx, sList) => {
-                      setActiveSentenceIdx(sIdx);
-                      setSpokenSentenceCount(sList.length);
-                    }}
-                    onProgressChange={(ratio) => {
-                      setPlaybackRatio(ratio);
-                      if (ratio < 0.99) {
-                        setHasFinishedPlayback(false);
-                      }
-                    }}
-                    onPlaybackFinished={() => {
-                      setPlaybackRatio(1);
-                      setHasFinishedPlayback(true);
-                    }}
-                    onPlaybackStatusChange={setVoiceStatus}
-                  />
-                )}
-              </section>
-
-              {/* C. Teacher Interaction Dock: 5 Quick Pedagogy Actions + Mic + Question Composer */}
-              <section
-                aria-label="Ask AI Teacher"
-                className="rounded-2xl border border-white/10 bg-[#0B1022]/90 p-3.5 sm:p-4 space-y-3"
+            {/* Fullscreen Button */}
+            {phase === 'explain' && (
+              <button
+                type="button"
+                onClick={() => void handleToggleFullscreen()}
+                aria-label={isFullscreenActive ? 'Exit fullscreen classroom' : 'Fullscreen classroom'}
+                title={tr('Fullscreen', 'ملء الشاشة', 'Plein écran')}
+                className={`min-h-[36px] min-w-[36px] rounded-full border inline-flex items-center justify-center transition-colors ${
+                  isFullscreenActive
+                    ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
+                    : 'border-white/15 bg-[#0E142D] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
+                }`}
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() =>
-                      void sendToTeacher(
-                        isAr
-                          ? `اشرح "${lesson.title}" بأسلوب أبسط وتشبيه يومي واضح.`
-                          : `Explain "${lesson.title}" much more simply using an everyday analogy.`,
-                        'explain-this'
-                      )
-                    }
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/30 bg-[#121933] hover:border-[#B6F36A]/60 text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50"
-                  >
-                    <Lightbulb className="w-3.5 h-3.5 text-[#FACC15]" aria-hidden="true" />
-                    <span>{isAr ? 'اشرح ببساطة' : 'Explain Simpler'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() =>
-                      void sendToTeacher(
-                        isAr
-                          ? `أعطني مثالاً عملياً واقعياً يوضح "${lesson.title}".`
-                          : `Give me a concrete real-world example demonstrating "${lesson.title}".`,
-                        'teach-me'
-                      )
-                    }
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/30 bg-[#121933] hover:border-[#B6F36A]/60 text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50"
-                  >
-                    <Code2 className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
-                    <span>{isAr ? 'أعطني مثالاً عملياً' : 'Give Me an Example'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={handleCycleAnotherDiagram}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/30 bg-[#121933] hover:border-[#B6F36A]/60 text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
-                    <span>{isAr ? 'اعرض رسماً توضيحياً آخر' : 'Show Another Diagram'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() =>
-                      void sendToTeacher(
-                        isAr
-                          ? `اطرح عليّ سؤالاً تفاعلياً قصيراً حول "${lesson.title}" لأفكر فيه معك.`
-                          : `Ask me one short interactive thinking question about "${lesson.title}" before moving on.`,
-                        'test-knowledge'
-                      )
-                    }
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/30 bg-[#121933] hover:border-[#B6F36A]/60 text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50"
-                  >
-                    <MessageCircleQuestion
-                      className="w-3.5 h-3.5 text-[#A78BFA]"
-                      aria-hidden="true"
-                    />
-                    <span>{isAr ? 'اسألني سؤالاً' : 'Ask Me a Question'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() =>
-                      void sendToTeacher(
-                        isAr
-                          ? `اختبر فهمي بسؤال تطبيقي متدرّج حول "${lesson.title}" دون كشف الإجابة.`
-                          : `Test my understanding of "${lesson.title}" with a focused diagnostic check question.`,
-                        'test-knowledge'
-                      )
-                    }
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/30 bg-[#121933] hover:border-[#B6F36A]/60 text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50"
-                  >
-                    <Target className="w-3.5 h-3.5 text-[#B6F36A]" aria-hidden="true" />
-                    <span>{isAr ? 'اختبر فهمي' : 'Test My Understanding'}</span>
-                  </button>
-                </div>
-
-                {/* Microphone Voice Question + Text Composer */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void sendToTeacher(inputValue, 'teach-me');
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <button
-                    type="button"
-                    onClick={handleToggleMic}
-                    aria-label={
-                      isMicListening
-                        ? isAr
-                          ? 'إيقاف الميكروفون'
-                          : 'Stop microphone'
-                        : isAr
-                          ? 'اسأل المدرس بالصوت'
-                          : 'Ask AI Teacher by voice'
-                    }
-                    title={
-                      isMicListening
-                        ? isAr
-                          ? 'اضغط للإيقاف والإرسال'
-                          : 'Click to stop & send'
-                        : isAr
-                          ? 'تحدث لطرح سؤالك'
-                          : 'Speak your question'
-                    }
-                    className={`min-h-[44px] min-w-[44px] px-3 rounded-xl border flex items-center justify-center transition-colors shrink-0 ${
-                      isMicListening
-                        ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8] animate-pulse'
-                        : 'border-[#8B5CF6]/35 bg-[#121933] hover:border-[#38BDF8]/60 text-[#DDD6FE]'
-                    }`}
-                  >
-                    {isMicListening ? (
-                      <MicOff className="w-4 h-4" aria-hidden="true" />
-                    ) : (
-                      <Mic className="w-4 h-4" aria-hidden="true" />
-                    )}
-                  </button>
-
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    placeholder={
-                      isMicListening
-                        ? isAr
-                          ? 'جاري الاستماع إلى صوتك...'
-                          : 'Listening... speak your question'
-                        : isAr
-                          ? `اسأل المدرّس الذكي أي سؤال حول "${lesson.title}"...`
-                          : `Ask your AI Teacher anything about "${lesson.title}"...`
-                    }
-                    aria-label="Ask your AI Teacher"
-                    className="flex-1 min-h-[44px] px-4 rounded-xl border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={!inputValue.trim() || isLoading}
-                    aria-label="Send question"
-                    className="sq-btn-primary min-h-[44px] min-w-[44px] px-4 rounded-xl text-white flex items-center justify-center disabled:opacity-45 shrink-0"
-                  >
-                    <Send className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
-                  </button>
-                </form>
-
-                {micNotice && (
-                  <p className="text-xs text-amber-300 leading-snug">{micNotice}</p>
+                {isFullscreenActive ? (
+                  <Minimize2 className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" aria-hidden="true" />
                 )}
+              </button>
+            )}
+          </div>
+        </div>
 
-                {activeAssistantMsg?.suggestedPrompts &&
-                  activeAssistantMsg.suggestedPrompts.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      {activeAssistantMsg.suggestedPrompts.map((sp, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          disabled={isLoading}
-                          onClick={() => void sendToTeacher(sp, 'teach-me')}
-                          className="text-[11px] px-2.5 py-1 rounded-lg border border-white/10 bg-[#070A16] hover:border-[#8B5CF6]/55 text-[#C4B5FD] hover:text-[#F3F4F6] text-start transition-colors"
-                        >
-                          {sp}
-                        </button>
-                      ))}
-                    </div>
+        {/* Mobile Compact Scene Progress Row */}
+        {phase === 'explain' && renderSceneDotsPill(true)}
+      </header>
+
+      {/* B. FULL-WIDTH EDUCATIONAL WORKSPACE (NO Permanent Right Rail) */}
+      <main className="w-full space-y-3 min-w-0">
+        {phase === 'explain' ? (
+          <section
+            ref={visualStageRef}
+            aria-label="Unified Video Teaching Stage"
+            className={`space-y-3 ${
+              isCssFullscreen
+                ? 'fixed inset-0 z-50 bg-[#070A16] p-3 sm:p-6 overflow-y-auto flex flex-col justify-between'
+                : isNativeFullscreen
+                  ? 'bg-[#070A16] p-3 sm:p-6 overflow-y-auto flex flex-col justify-between'
+                  : ''
+            }`}
+          >
+            {errorBanner && (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-400/45 bg-amber-500/10 p-3 flex items-start justify-between gap-3 text-xs text-amber-100"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                  <span>{errorBanner}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void sendToTeacher(
+                      tr(
+                        `Introduce Lesson "${lesson.title}" clearly.`,
+                        `اشرح لي الدرس "${lesson.title}" بوضوح.`,
+                        `Présente clairement la leçon « ${lesson.title} ».`
+                      ),
+                      'introduce-lesson',
+                      { isAutoIntro: assistantMessages.length === 0 }
+                    )
+                  }
+                  className="text-[11px] font-semibold text-[#B6F36A] hover:underline shrink-0"
+                >
+                  {tr('Retry', 'إعادة المحاولة', 'Réessayer')}
+                </button>
+              </div>
+            )}
+
+            {isLoading && assistantMessages.length === 0 && (
+              <div
+                aria-live="polite"
+                className="rounded-xl border border-[#8B5CF6]/45 bg-[#12183A]/90 px-3.5 py-2 flex items-center gap-2.5 text-xs text-[#DDD6FE]"
+              >
+                <Compass className="w-4 h-4 animate-spin text-[#B6F36A] shrink-0" aria-hidden="true" />
+                <span>
+                  {tr(
+                    'Preparing live AI scenes & voice narration...',
+                    'جاري تحضير مشاهد الدرس التفاعلية وصوت المدرس الذكي...',
+                    'Préparation des scènes IA et de la narration vocale...'
                   )}
-              </section>
-            </>
-          ) : (
-            /* E. STAGE 2: PRACTICE, HONEST AI EVALUATION & GATED PROGRESSION */
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-              <section className="xl:col-span-7 sq-kit-card rounded-2xl p-5 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-                  <div>
+                </span>
+              </div>
+            )}
+
+            {/* 1. Spacious Cosmic Lesson Stage */}
+            <VideoSceneStage
+              scenes={activeScenes}
+              activeSceneIndex={activeSceneIndex}
+              onSelectScene={handleSelectScene}
+              onUnderstoodNext={handleUnderstoodNextScene}
+              isFinalScene={isFinalScene}
+              board={activeVisualBoard}
+              isLiveAiBoard={isLiveVisual}
+              language={preferredLanguage}
+              categoryId={subSkill.categoryId}
+              imageQuality={imageQuality}
+              onChangeImageQuality={setImageQuality}
+              imageProviderChoice={imageProviderChoice}
+              onChangeImageProviderChoice={setImageProviderChoice}
+              generateImageSignal={generateImageSignal}
+              hideSceneNavigationFooter={true}
+              activeSentenceText={activeSentenceText}
+              teacherState={teacherState}
+              teacherCallout={characterCalloutText}
+              pointingTarget={pointingTarget}
+              playbackRatio={playbackRatio}
+              isPlaying={voiceStatus === 'playing'}
+              revealedCount={progressiveState.revealedCount}
+              activeElementIndex={progressiveState.activeIndex}
+              totalVisualSteps={visualSteps.length}
+              revealAll={effectiveRevealAll}
+              onToggleRevealAll={() => setRevealAllOverride((prev) => !prev)}
+              activeInspectLabel={activeInspectLabel}
+              onInspectElement={handleInspectVisualElement}
+              onPracticePrompt={(p) => void sendToTeacher(p, 'test-knowledge')}
+            />
+
+            {/* 2. Expandable Live Captions & Full Script Drawer (shown when CC is toggled) */}
+            {fullScriptOpen && (
+              <div className="space-y-2">
+                <SyncedSubtitleBar
+                  markdown={spokenSceneText}
+                  activeWordIndex={activeWordIndex}
+                  language={preferredLanguage}
+                  fullScriptOpen={fullScriptOpen}
+                  hideInlineCcButton={true}
+                  onToggleFullScript={() => setFullScriptOpen((prev) => !prev)}
+                  onWordClick={(wIdx) => {
+                    setHasFinishedPlayback(false);
+                    setJumpWordReq({ wordIndex: wIdx, nonce: Date.now() });
+                  }}
+                  hint={activeAssistantMsg?.hint}
+                />
+                {fullScriptMarkdown !== spokenSceneText && (
+                  <div className="rounded-2xl border border-white/10 bg-[#080C1B]/95 p-4 text-xs sm:text-sm text-[#E5E7EB] leading-relaxed whitespace-pre-line">
+                    {fullScriptMarkdown}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3. Unified Bottom Control Dock (Player + Quick Actions + Prev/Next) */}
+            <VoiceTeacherPlayer
+              text={spokenSceneText}
+              prefetchText={nextScene?.narration}
+              language={preferredLanguage}
+              autoPlay={autoVoice && introResolved}
+              autoPlayNonce={autoPlayNonce}
+              dockMode={true}
+              hideTranscriptBox={true}
+              showWaveform={true}
+              captionsOpen={fullScriptOpen}
+              onToggleCaptions={() => setFullScriptOpen((prev) => !prev)}
+              isFullscreen={isFullscreenActive}
+              onToggleFullscreen={() => void handleToggleFullscreen()}
+              jumpToWordRequest={jumpWordReq}
+              onActiveWordChange={setActiveWordIndex}
+              onActiveSentenceChange={(sIdx, sList) => {
+                setActiveSentenceIdx(sIdx);
+                setSpokenSentenceCount(sList.length);
+                setSpokenSentencesList(sList);
+              }}
+              onProgressChange={(ratio) => {
+                setPlaybackRatio(ratio);
+                if (ratio < 0.99) {
+                  setHasFinishedPlayback(false);
+                }
+              }}
+              onPlaybackFinished={handleSceneAudioFinished}
+              onPlaybackStatusChange={setVoiceStatus}
+              rightActions={renderBottomDockActions()}
+            />
+          </section>
+        ) : (
+          /* PRACTICE, HONEST AI EVALUATION & GAMIFIED REWARD CARD */
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <section className="xl:col-span-7 sq-kit-card rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div className="flex items-center gap-3 min-w-0">
+                  <UiKitIcon name="icon-dumbbell" size="lg" glow="lime" />
+                  <div className="min-w-0">
                     <p className="font-mono-num text-[11px] font-semibold text-[#B6F36A]">
-                      {isAr
-                        ? 'المرحلة الثانية · التطبيق والتقييم'
-                        : 'Stage 2 · Practical Application'}
+                      {tr(
+                        'Stage 2 · Practical Application',
+                        'المرحلة الثانية · التطبيق والتقييم',
+                        'Étape 2 · Application pratique'
+                      )}
                     </p>
                     <h2 className="font-display text-lg sm:text-xl font-bold text-[#F3F4F6]">
                       {lesson.exercise.title}
                     </h2>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowExerciseHint((prev) => !prev)}
-                    className="sq-glass-btn min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold text-[#C4B5FD] hover:text-[#B6F36A] inline-flex items-center gap-1.5"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>
-                      {showExerciseHint
-                        ? isAr
-                          ? 'إخفاء التلميح'
-                          : 'Hide Hint'
-                        : isAr
-                          ? 'عرض تلميح'
-                          : 'Show Hint'}
-                    </span>
-                  </button>
                 </div>
 
-                <p className="text-sm text-[#D1D5DB] leading-relaxed">{lesson.exercise.prompt}</p>
+                <button
+                  type="button"
+                  onClick={() => setShowExerciseHint((prev) => !prev)}
+                  className="sq-glass-btn min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold text-[#C4B5FD] hover:text-[#B6F36A] inline-flex items-center gap-1.5"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {showExerciseHint
+                      ? tr('Hide Hint', 'إخفاء التلميح', 'Masquer l’indice')
+                      : tr('Show Hint', 'عرض تلميح', 'Afficher un indice')}
+                  </span>
+                </button>
+              </div>
 
-                {showExerciseHint && (
-                  <div className="rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-3.5 py-2.5 text-xs text-[#DDD6FE]">
-                    <span className="font-semibold text-[#B6F36A]">
-                      {isAr ? 'تلميح: ' : 'Hint: '}
-                    </span>
-                    {lesson.exercise.hint}
-                  </div>
-                )}
+              <p className="text-sm text-[#D1D5DB] leading-relaxed">{lesson.exercise.prompt}</p>
 
-                <div className="space-y-2">
-                  {lesson.exercise.deliverableSteps.map((stepText, idx) => {
-                    const checked = checkedSteps.includes(idx);
+              {showExerciseHint && (
+                <div className="rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-3.5 py-2.5 text-xs text-[#DDD6FE]">
+                  <span className="font-semibold text-[#B6F36A]">
+                    {tr('Hint: ', 'تلميح: ', 'Indice : ')}
+                  </span>
+                  {lesson.exercise.hint}
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {lesson.exercise.deliverableSteps.map((stepText, idx) => {
+                  const checked = checkedSteps.includes(idx);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      onClick={() =>
+                        setCheckedSteps((prev) =>
+                          prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+                        )
+                      }
+                      className={`w-full text-start rounded-xl border px-3.5 py-2.5 flex items-start gap-3 transition-colors ${
+                        checked
+                          ? 'border-[#B6F36A]/45 bg-[#B6F36A]/10 text-[#F3F4F6]'
+                          : 'border-white/10 bg-[#121933]/70 hover:border-[#8B5CF6]/45 text-[#D1D5DB]'
+                      }`}
+                    >
+                      {checked ? (
+                        <CheckSquare className="w-4 h-4 text-[#B6F36A] shrink-0 mt-0.5" />
+                      ) : (
+                        <Square className="w-4 h-4 text-[#9CA3AF] shrink-0 mt-0.5" />
+                      )}
+                      <span className="text-xs sm:text-sm">{stepText}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-[#080C1B]/90 p-4 space-y-3">
+                <p className="text-xs font-semibold text-[#C4B5FD]">
+                  {tr(
+                    'Quick Comprehension Check:',
+                    'تحقق سريع من الفهم:',
+                    'Vérification rapide :'
+                  )}
+                </p>
+                <p className="text-sm font-medium text-[#F3F4F6]">{lesson.quiz.question}</p>
+                <div className="space-y-1.5">
+                  {lesson.quiz.options.map((opt, idx) => {
+                    const selected = selectedQuizOption === idx;
+                    const isCorrectOpt = idx === lesson.quiz.correctIndex;
+                    let optClass =
+                      'border-white/10 bg-[#121933]/70 hover:border-[#8B5CF6]/50 text-[#D1D5DB]';
+                    if (quizChecked && selected && isCorrectOpt) {
+                      optClass = 'border-[#B6F36A] bg-[#B6F36A]/15 text-[#F3F4F6]';
+                    } else if (quizChecked && selected && !isCorrectOpt) {
+                      optClass = 'border-amber-400/70 bg-amber-500/10 text-amber-100';
+                    } else if (selected) {
+                      optClass = 'border-[#8B5CF6] bg-[#8B5CF6]/20 text-[#F3F4F6]';
+                    }
                     return (
                       <button
                         key={idx}
                         type="button"
-                        role="checkbox"
-                        aria-checked={checked}
-                        onClick={() =>
-                          setCheckedSteps((prev) =>
-                            prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
-                          )
-                        }
-                        className={`w-full text-start rounded-xl border px-3.5 py-2.5 flex items-start gap-3 transition-colors ${
-                          checked
-                            ? 'border-[#B6F36A]/45 bg-[#B6F36A]/10 text-[#F3F4F6]'
-                            : 'border-white/10 bg-[#121933]/70 hover:border-[#8B5CF6]/45 text-[#D1D5DB]'
-                        }`}
+                        onClick={() => {
+                          setSelectedQuizOption(idx);
+                          setQuizChecked(true);
+                        }}
+                        className={`w-full text-start rounded-lg border px-3 py-2 text-xs flex items-center gap-2.5 transition-colors ${optClass}`}
                       >
-                        {checked ? (
-                          <CheckSquare className="w-4 h-4 text-[#B6F36A] shrink-0 mt-0.5" />
-                        ) : (
-                          <Square className="w-4 h-4 text-[#9CA3AF] shrink-0 mt-0.5" />
-                        )}
-                        <span className="text-xs sm:text-sm">{stepText}</span>
+                        <span className="font-mono-num font-bold px-1.5 py-0.5 rounded bg-[#080C1B] border border-white/10">
+                          {String.fromCharCode(65 + idx)}
+                        </span>
+                        <span>{opt}</span>
                       </button>
                     );
                   })}
                 </div>
-
-                <div className="rounded-xl border border-white/10 bg-[#080C1B]/90 p-4 space-y-3">
-                  <p className="text-xs font-semibold text-[#C4B5FD]">
-                    {isAr ? 'تحقق سريع من الفهم:' : 'Quick Comprehension Check:'}
+                {quizChecked && (
+                  <p className={`text-xs ${isQuizCorrect ? 'text-[#B6F36A]' : 'text-amber-300'}`}>
+                    {lesson.quiz.explanation}
                   </p>
-                  <p className="text-sm font-medium text-[#F3F4F6]">{lesson.quiz.question}</p>
-                  <div className="space-y-1.5">
-                    {lesson.quiz.options.map((opt, idx) => {
-                      const selected = selectedQuizOption === idx;
-                      const isCorrectOpt = idx === lesson.quiz.correctIndex;
-                      let optClass =
-                        'border-white/10 bg-[#121933]/70 hover:border-[#8B5CF6]/50 text-[#D1D5DB]';
-                      if (quizChecked && selected && isCorrectOpt) {
-                        optClass = 'border-[#B6F36A] bg-[#B6F36A]/15 text-[#F3F4F6]';
-                      } else if (quizChecked && selected && !isCorrectOpt) {
-                        optClass = 'border-amber-400/70 bg-amber-500/10 text-amber-100';
-                      } else if (selected) {
-                        optClass = 'border-[#8B5CF6] bg-[#8B5CF6]/20 text-[#F3F4F6]';
-                      }
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            setSelectedQuizOption(idx);
-                            setQuizChecked(true);
-                          }}
-                          className={`w-full text-start rounded-lg border px-3 py-2 text-xs flex items-center gap-2.5 transition-colors ${optClass}`}
-                        >
-                          <span className="font-mono-num font-bold px-1.5 py-0.5 rounded bg-[#080C1B] border border-white/10">
-                            {String.fromCharCode(65 + idx)}
-                          </span>
-                          <span>{opt}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {quizChecked && (
-                    <p className={`text-xs ${isQuizCorrect ? 'text-[#B6F36A]' : 'text-amber-300'}`}>
-                      {lesson.quiz.explanation}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <label
-                    htmlFor="theater-exercise-answer"
-                    className="block text-xs font-semibold text-[#DDD6FE]"
-                  >
-                    {isAr
-                      ? 'اكتب إجابتك العملية هنا ليراجعها المعلّم الذكي:'
-                      : 'Write your practical solution here for AI Teacher review:'}
-                  </label>
-                  <textarea
-                    id="theater-exercise-answer"
-                    rows={5}
-                    value={practiceNotes}
-                    onChange={(e) => setPracticeNotes(e.target.value)}
-                    placeholder={
-                      isAr
-                        ? 'اكتب خطوات الحل، المثال، أو الكود الخاص بك...'
-                        : 'Write your problem breakdown, solution steps, or code...'
-                    }
-                    className="w-full p-3.5 rounded-xl border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/60 focus:outline-none focus:border-[#8B5CF6]"
-                  />
-                </div>
-
-                {evalError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-amber-400/45 bg-amber-500/10 p-3 flex items-start gap-2 text-xs text-amber-100"
-                  >
-                    <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-                    <span>{evalError}</span>
-                  </div>
                 )}
+              </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setPhase('explain')}
-                    className="sq-glass-btn min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold text-[#D1D5DB] hover:text-[#F3F4F6] inline-flex items-center gap-1.5"
-                  >
-                    <ArrowLeft className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
-                    <span>{isAr ? 'رجوع للشرح البصري' : 'Back to Visual Classroom'}</span>
-                  </button>
+              <div className="space-y-2">
+                <label
+                  htmlFor="theater-exercise-answer"
+                  className="block text-xs font-semibold text-[#DDD6FE]"
+                >
+                  {tr(
+                    'Write your practical solution here for AI Teacher review:',
+                    'اكتب إجابتك العملية هنا ليراجعها المعلّم الذكي:',
+                    'Rédigez votre réponse pratique ici pour l’évaluation du Professeur IA :'
+                  )}
+                </label>
+                <textarea
+                  id="theater-exercise-answer"
+                  rows={5}
+                  value={practiceNotes}
+                  onChange={(e) => setPracticeNotes(e.target.value)}
+                  placeholder={tr(
+                    'Write your problem breakdown, solution steps, or code...',
+                    'اكتب خطوات الحل، المثال، أو الكود الخاص بك...',
+                    'Décrivez votre raisonnement, vos étapes ou votre code...'
+                  )}
+                  className="w-full p-3.5 rounded-xl border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/60 focus:outline-none focus:border-[#8B5CF6]"
+                />
+              </div>
 
-                  <button
-                    type="button"
-                    disabled={evalLoading}
-                    onClick={() => void handleEvaluateExercise()}
-                    className="sq-btn-primary min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-55"
-                  >
-                    {evalLoading ? (
-                      <Compass className="w-4 h-4 animate-spin text-[#B6F36A]" />
-                    ) : (
-                      <Sparkles className="w-4 h-4 text-[#B6F36A]" />
+              {evalError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-400/45 bg-amber-500/10 p-3 flex items-start gap-2 text-xs text-amber-100"
+                >
+                  <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                  <span>{evalError}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPhase('explain')}
+                  className="sq-glass-btn min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold text-[#D1D5DB] hover:text-[#F3F4F6] inline-flex items-center gap-1.5"
+                >
+                  <ArrowLeft className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
+                  <span>
+                    {tr(
+                      'Back to Visual Stage',
+                      'رجوع لعرض الدرس',
+                      'Retour à la classe visuelle'
                     )}
-                    <span>
-                      {evalLoading
-                        ? isAr
-                          ? 'جاري مراجعة إجابتك...'
-                          : 'Reviewing Your Answer...'
-                        : isAr
-                          ? 'أرسل الإجابة للتقييم'
-                          : 'Submit for AI Review'}
-                    </span>
-                  </button>
-                </div>
-              </section>
+                  </span>
+                </button>
 
-              {/* Evaluation Verdict & Teacher Reaction */}
-              <aside className="xl:col-span-5 sq-kit-card rounded-2xl p-5 space-y-4">
-                <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <AiTeacherCharacter
-                      state={
-                        evalLoading
-                          ? 'thinking'
-                          : evalResult?.passed
-                            ? 'celebrating'
-                            : evalResult
-                              ? 'correcting'
-                              : 'idle'
-                      }
-                      language={preferredLanguage}
-                      compact
-                    />
-                    <div className="min-w-0">
-                      <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
-                        {isAr ? 'قرار المعلّم الذكي' : 'AI Teacher Verdict'}
-                      </h3>
-                      <p className="text-[11px] text-[#9CA3AF]">
-                        {isAr
-                          ? 'تقييم حقيقي لإجابتك قبل الانتقال'
-                          : 'Honest answer check before advancing'}
-                      </p>
-                    </div>
-                  </div>
-                  {evalResult && (
-                    <span
-                      className={`font-mono-num text-sm font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
-                        evalResult.passed
-                          ? 'border-[#B6F36A]/55 bg-[#B6F36A]/15 text-[#B6F36A]'
-                          : 'border-amber-400/55 bg-amber-500/15 text-amber-200'
-                      }`}
-                    >
-                      {evalResult.score}%
-                    </span>
+                <button
+                  type="button"
+                  disabled={evalLoading}
+                  onClick={() => void handleEvaluateExercise()}
+                  className="sq-btn-primary min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-55"
+                >
+                  {evalLoading ? (
+                    <Compass className="w-4 h-4 animate-spin text-[#B6F36A]" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 text-[#B6F36A]" />
                   )}
-                </div>
-
-                {!evalResult && !evalLoading && (
-                  <p className="text-xs text-[#9CA3AF] leading-relaxed">
-                    {isAr
-                      ? 'اكتب حل التمرين في المساحة المجاورة ثم أرسله. سيحلل المعلّم الذكي إجابتك، يوضح الأخطاء إن وجدت، ويفتح الدرس التالي عند النجاح.'
-                      : 'Write your exercise solution and click Submit for AI Review. Your AI Teacher analyzes your real answer, explains mistakes, and unlocks the next lesson upon passing.'}
-                  </p>
-                )}
-
-                {evalResult && (
-                  <div className="space-y-3 text-xs">
-                    <div
-                      className={`rounded-xl border p-3.5 space-y-1.5 ${
-                        evalResult.passed
-                          ? 'border-[#B6F36A]/45 bg-[#0F1E28]'
-                          : 'border-amber-400/45 bg-[#1D1627]'
-                      }`}
-                    >
-                      <p className="font-display text-sm font-bold text-[#F3F4F6] inline-flex items-center gap-2">
-                        {evalResult.passed ? (
-                          <CheckCircle2 className="w-4 h-4 text-[#B6F36A]" />
-                        ) : (
-                          <AlertCircle className="w-4 h-4 text-amber-300" />
+                  <span>
+                    {evalLoading
+                      ? tr(
+                          'Reviewing Your Answer...',
+                          'جاري مراجعة إجابتك...',
+                          'Analyse de votre réponse...'
+                        )
+                      : tr(
+                          'Submit for AI Review',
+                          'أرسل الإجابة للتقييم',
+                          'Soumettre à l’évaluation IA'
                         )}
-                        <span>
-                          {evalResult.passed
-                            ? isAr
-                              ? 'مستعد للانتقال للدرس التالي!'
-                              : 'Ready to Advance!'
-                            : isAr
-                              ? 'تحتاج إلى توضيح وتحسين قبل الانتقال'
-                              : 'Needs Clarification Before Advancing'}
-                        </span>
-                      </p>
-                      <p className="text-[#E5E7EB] leading-relaxed">{evalResult.summary}</p>
-                    </div>
+                  </span>
+                </button>
+              </div>
+            </section>
 
-                    <VoiceTeacherPlayer
-                      text={`${evalResult.summary} ${evalResult.improvementGuidance}`}
-                      language={preferredLanguage}
-                      compact
-                      hideTranscriptBox
-                      showWaveform={false}
-                    />
-
-                    {evalResult.strengths.length > 0 && (
-                      <div className="rounded-xl border border-white/10 bg-[#0B1022] p-3 space-y-1">
-                        <p className="font-semibold text-[#B6F36A]">
-                          {isAr ? 'نقاط القوة:' : 'What You Got Right:'}
-                        </p>
-                        <ul className="space-y-1 text-[#E5E7EB]">
-                          {evalResult.strengths.map((s, idx) => (
-                            <li key={idx}>• {s}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {evalResult.mistakes.length > 0 && (
-                      <div className="rounded-xl border border-amber-400/30 bg-[#181426] p-3 space-y-1">
-                        <p className="font-semibold text-amber-300">
-                          {isAr ? 'الأخطاء أو النقاط الناقصة:' : 'Mistakes & Gaps Found:'}
-                        </p>
-                        <ul className="space-y-1 text-amber-100/90">
-                          {evalResult.mistakes.map((m, idx) => (
-                            <li key={idx}>• {m}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    <div className="rounded-xl border border-white/10 bg-[#0B1022] p-3 space-y-1">
-                      <p className="font-semibold text-[#C4B5FD]">
-                        {isAr ? 'كيف تحسّن إجابتك:' : 'Guidance to Improve:'}
-                      </p>
-                      <p className="text-[#D1D5DB] leading-relaxed">
-                        {evalResult.improvementGuidance}
-                      </p>
-                    </div>
-
-                    {!evalResult.passed && (
-                      <button
-                        type="button"
-                        onClick={handleReExplainMistakes}
-                        className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[#8B5CF6]/55 bg-[#8B5CF6]/20 hover:bg-[#8B5CF6]/30 text-xs font-semibold text-[#F3F4F6] inline-flex items-center justify-center gap-2 transition-colors"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 text-[#B6F36A]" />
-                        <span>
-                          {isAr
-                            ? 'أعد شرح النقطة الغامضة بالصوت والرسم'
-                            : 'Re-explain Missed Concept (Visual + Voice)'}
-                        </span>
-                      </button>
-                    )}
+            {/* Evaluation Verdict & Gamified Medal + Stars Reward Card */}
+            <aside className="xl:col-span-5 sq-kit-card rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
+                <div className="flex items-center gap-3 min-w-0">
+                  <AiTeacherCharacter
+                    state={
+                      evalLoading
+                        ? 'thinking'
+                        : evalResult?.passed
+                          ? 'celebrating'
+                          : evalResult
+                            ? 'correcting'
+                            : 'idle'
+                    }
+                    language={preferredLanguage}
+                    compact
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                      {tr('AI Teacher Verdict', 'قرار المعلّم الذكي', 'Verdict du Professeur IA')}
+                    </h3>
+                    <p className="text-[11px] text-[#9CA3AF]">
+                      {tr(
+                        'Honest answer check before advancing',
+                        'تقييم حقيقي لإجابتك قبل الانتقال',
+                        'Vérification réelle avant de continuer'
+                      )}
+                    </p>
                   </div>
-                )}
-
-                <div className="pt-3 border-t border-white/10 space-y-2">
-                  <button
-                    type="button"
-                    onClick={handleCompleteAndAdvance}
-                    className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors ${
-                      isNextUnlocked
-                        ? 'bg-[#B6F36A] hover:bg-[#a6e755] text-[#0B0F1E]'
-                        : 'border border-white/15 bg-[#121933] text-[#9CA3AF]'
+                </div>
+                {evalResult && (
+                  <span
+                    className={`font-mono-num text-sm font-bold px-2.5 py-0.5 rounded-full border shrink-0 tabular-nums ${
+                      evalResult.passed
+                        ? 'border-[#B6F36A]/55 bg-[#B6F36A]/15 text-[#B6F36A]'
+                        : 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                     }`}
                   >
-                    {isNextUnlocked ? (
-                      <CheckCircle2 className="w-4 h-4" />
-                    ) : (
-                      <Lock className="w-4 h-4" />
-                    )}
-                    <span>
-                      {nextLesson
-                        ? isLessonCompleted
-                          ? isAr
-                            ? `الانتقال للدرس ${nextLesson.order}`
-                            : `Next: Lesson ${nextLesson.order}`
-                          : isAr
-                            ? `اعتماد الدرس (+${lesson.xpReward} XP) والانتقال للتالي`
-                            : `Complete (+${lesson.xpReward} XP) & Next Lesson`
-                        : isAr
-                          ? `إتمام المسار (+${lesson.xpReward} XP)`
-                          : `Complete Lesson (+${lesson.xpReward} XP)`}
-                    </span>
-                    <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
-                  </button>
+                    {evalResult.score}%
+                  </span>
+                )}
+              </div>
+
+              {(evalResult?.passed || isLessonCompleted) && (
+                <div className="rounded-2xl border border-[#FBBF24]/45 bg-gradient-to-br from-[#23194D]/95 via-[#17183B]/95 to-[#102624]/95 p-4 flex items-center justify-between gap-3 shadow-[0_12px_30px_-12px_rgba(251,191,36,0.4)]">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <UiKitIcon
+                      name="medal-gold"
+                      size="xl"
+                      glow="gold"
+                      alt={tr('Gold mastery medal', 'وسام الإتقان الذهبي', 'Médaille d’or')}
+                    />
+                    <div className="space-y-1.5 min-w-0">
+                      <p className="font-display text-xs sm:text-sm font-extrabold text-[#FEF3C7]">
+                        {tr(
+                          'Mastery Reward Unlocked!',
+                          'تم فتح مكافأة الإتقان!',
+                          'Récompense de maîtrise débloquée !'
+                        )}
+                      </p>
+                      <UiKitStarRating
+                        score={evalResult?.score ?? profile.lessonQuizScores?.[lesson.id] ?? 100}
+                        size="xs"
+                      />
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#B6F36A]/55 bg-[#B6F36A]/20 text-[11px] font-mono-num font-extrabold text-[#D9F99D] tabular-nums">
+                        <span>⚡ +{lesson.xpReward} XP</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <KitCircularProgress
+                    percent={evalResult?.score ?? profile.lessonQuizScores?.[lesson.id] ?? 100}
+                    size={56}
+                    strokeWidth={5}
+                  />
                 </div>
-              </aside>
+              )}
+
+              {!evalResult && !evalLoading && (
+                <p className="text-xs text-[#9CA3AF] leading-relaxed">
+                  {tr(
+                    'Write your exercise solution and click Submit for AI Review. Your AI Teacher analyzes your real answer, explains mistakes, and unlocks the next lesson upon passing.',
+                    'اكتب حل التمرين في المساحة المجاورة ثم أرسله. سيحلل المعلّم الذكي إجابتك، يوضح الأخطاء إن وجدت، ويفتح الدرس التالي عند النجاح.',
+                    'Rédigez votre solution et cliquez sur Soumettre. Votre Professeur IA analyse votre vraie réponse, explique les erreurs et débloque la suite.'
+                  )}
+                </p>
+              )}
+
+              {evalResult && (
+                <div className="space-y-3 text-xs">
+                  <div
+                    className={`rounded-xl border p-3.5 space-y-1.5 ${
+                      evalResult.passed
+                        ? 'border-[#B6F36A]/45 bg-[#0F1E28]'
+                        : 'border-amber-400/45 bg-[#1D1627]'
+                    }`}
+                  >
+                    <p className="font-display text-sm font-bold text-[#F3F4F6] inline-flex items-center gap-2">
+                      {evalResult.passed ? (
+                        <CheckCircle2 className="w-4 h-4 text-[#B6F36A]" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 text-amber-300" />
+                      )}
+                      <span>
+                        {evalResult.passed
+                          ? tr(
+                              'Ready to Advance!',
+                              'مستعد للانتقال للدرس التالي!',
+                              'Prêt pour la suite !'
+                            )
+                          : tr(
+                              'Needs Clarification Before Advancing',
+                              'تحتاج إلى توضيح وتحسين قبل الانتقال',
+                              'À clarifier avant de continuer'
+                            )}
+                      </span>
+                    </p>
+                    <p className="text-[#E5E7EB] leading-relaxed">{evalResult.summary}</p>
+                  </div>
+
+                  <VoiceTeacherPlayer
+                    text={`${evalResult.summary} ${evalResult.improvementGuidance}`}
+                    language={preferredLanguage}
+                    compact
+                    hideTranscriptBox
+                    showWaveform={false}
+                  />
+
+                  {evalResult.strengths.length > 0 && (
+                    <div className="rounded-xl border border-white/10 bg-[#0B1022] p-3 space-y-1">
+                      <p className="font-semibold text-[#B6F36A]">
+                        {tr('What You Got Right:', 'نقاط القوة:', 'Points forts :')}
+                      </p>
+                      <ul className="space-y-1 text-[#E5E7EB]">
+                        {evalResult.strengths.map((s, idx) => (
+                          <li key={idx}>• {s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {evalResult.mistakes.length > 0 && (
+                    <div className="rounded-xl border border-amber-400/30 bg-[#181426] p-3 space-y-1">
+                      <p className="font-semibold text-amber-300">
+                        {tr(
+                          'Mistakes & Gaps Found:',
+                          'الأخطاء أو النقاط الناقصة:',
+                          'Points à corriger :'
+                        )}
+                      </p>
+                      <ul className="space-y-1 text-amber-100/90">
+                        {evalResult.mistakes.map((m, idx) => (
+                          <li key={idx}>• {m}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-white/10 bg-[#0B1022] p-3 space-y-1">
+                    <p className="font-semibold text-[#C4B5FD]">
+                      {tr('Guidance to Improve:', 'كيف تحسّن إجابتك:', 'Conseils d’amélioration :')}
+                    </p>
+                    <p className="text-[#D1D5DB] leading-relaxed">
+                      {evalResult.improvementGuidance}
+                    </p>
+                  </div>
+
+                  {!evalResult.passed && (
+                    <button
+                      type="button"
+                      onClick={handleReExplainMistakes}
+                      className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[#8B5CF6]/55 bg-[#8B5CF6]/20 hover:bg-[#8B5CF6]/30 text-xs font-semibold text-[#F3F4F6] inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-[#B6F36A]" />
+                      <span>
+                        {tr(
+                          'Re-explain Missed Concept (Visual + Voice)',
+                          'أعد شرح النقطة الغامضة بالصوت والرسم',
+                          'Réexpliquer le point manqué (Visuel + Voix)'
+                        )}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <button
+                  type="button"
+                  onClick={handleCompleteAndAdvance}
+                  className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+                    isNextUnlocked
+                      ? 'bg-[#B6F36A] hover:bg-[#a6e755] text-[#0B0F1E]'
+                      : 'border border-white/15 bg-[#121933] text-[#9CA3AF]'
+                  }`}
+                >
+                  {isNextUnlocked ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <Lock className="w-4 h-4" />
+                  )}
+                  <span>
+                    {nextLesson
+                      ? isLessonCompleted
+                        ? tr(
+                            `Next: Lesson ${nextLesson.order}`,
+                            `الانتقال للدرس ${nextLesson.order}`,
+                            `Suivant : Leçon ${nextLesson.order}`
+                          )
+                        : tr(
+                            `Complete (+${lesson.xpReward} XP) & Next Lesson`,
+                            `اعتماد الدرس (+${lesson.xpReward} XP) والانتقال للتالي`,
+                            `Valider (+${lesson.xpReward} XP) & Leçon suivante`
+                          )
+                      : tr(
+                          `Complete Lesson (+${lesson.xpReward} XP)`,
+                          `إتمام المسار (+${lesson.xpReward} XP)`,
+                          `Terminer la leçon (+${lesson.xpReward} XP)`
+                        )}
+                  </span>
+                  <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
+            </aside>
+          </div>
+        )}
+      </main>
+
+      {/* C. Floating Ask AI Teacher Sheet (Voice Mic + Quick Question + Inline Q&A History) */}
+      {askDrawerOpen && (
+        <div
+          role="dialog"
+          aria-label={tr('Ask AI Teacher', 'اسأل المدرس الذكي', 'Demander au Professeur IA')}
+          className="fixed inset-x-3 bottom-4 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:w-[460px] z-50 rounded-3xl border border-[#8B5CF6]/55 bg-[#0B1026]/98 p-4 shadow-[0_24px_64px_-12px_rgba(139,92,246,0.75)] backdrop-blur-xl space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <div className="flex items-center gap-2">
+              <UiKitIcon name="icon-brain" size="sm" glow="purple" />
+              <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                {tr('Ask Your AI Teacher', 'اسأل مدرسك الذكي', 'Posez votre question')}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAskDrawerOpen(false)}
+              aria-label={tr('Close', 'إغلاق', 'Fermer')}
+              className="w-8 h-8 rounded-full border border-white/10 bg-[#121936] text-[#9CA3AF] hover:text-white flex items-center justify-center"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {messages.length > 1 && (
+            <div className="max-h-48 overflow-y-auto space-y-2 pe-1">
+              {messages.slice(-4).map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                    msg.role === 'user'
+                      ? 'ms-6 border border-[#38BDF8]/35 bg-[#0E1E3A] text-[#E0F2FE]'
+                      : 'me-4 border border-[#8B5CF6]/35 bg-[#12183A]/90 text-[#E5E7EB]'
+                  }`}
+                >
+                  <p className="text-[10px] font-semibold mb-0.5 text-[#C4B5FD]">
+                    {msg.role === 'user'
+                      ? tr('You', 'أنت', 'Vous')
+                      : tr('AI Teacher', 'المدرس الذكي', 'Professeur IA')}
+                  </p>
+                  <p className="line-clamp-4 whitespace-pre-line">{msg.content}</p>
+                </div>
+              ))}
+              {isLoading && (
+                <div className="rounded-2xl px-3 py-2 text-xs border border-[#8B5CF6]/35 bg-[#12183A]/80 text-[#DDD6FE] inline-flex items-center gap-2">
+                  <Compass className="w-3.5 h-3.5 animate-spin text-[#B6F36A]" aria-hidden="true" />
+                  <span>{tr('Thinking & updating stage...', 'جاري التحضير وتحديث الشرح...', 'Réflexion en cours...')}</span>
+                </div>
+              )}
             </div>
           )}
-        </main>
 
-        {/* D. RIGHT PROGRESS & LEARNING STEPS RAIL (matches reference layout) */}
-        <aside className="lg:col-span-3 space-y-4">
-          {/* Lesson Progress Card */}
-          <section className="rounded-2xl border border-white/10 bg-[#0B1022]/90 p-4 space-y-3.5">
-            <h2 className="font-display text-sm font-bold text-[#F3F4F6]">
-              {isAr ? 'تقدّم الدرس' : 'Lesson Progress'}
-            </h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!inputValue.trim() || isLoading || isTranscribing) return;
+              unlockAudioPlayback();
+              void sendToTeacher(inputValue, 'teach-me');
+            }}
+            className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+          >
+            <button
+              type="button"
+              onClick={() => void handleToggleMic()}
+              aria-label={
+                isMicListening
+                  ? tr('Stop microphone', 'إيقاف الميكروفون', 'Arrêter le micro')
+                  : tr('Ask AI Teacher by voice', 'اسأل المدرس بالصوت', 'Poser une question à l’oral')
+              }
+              className={`min-h-[44px] min-w-[44px] px-3 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+                isMicListening
+                  ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8] shadow-[0_0_18px_-4px_rgba(56,189,248,0.8)]'
+                  : 'border-[#8B5CF6]/35 bg-[#121933] hover:border-[#38BDF8]/60 text-[#DDD6FE]'
+              }`}
+            >
+              {isMicListening ? (
+                <MicOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Mic className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
 
-            <div className="flex items-center gap-3.5">
-              <KitCircularProgress percent={lessonProgressPct} size={54} strokeWidth={5} />
-              <div className="min-w-0 space-y-1">
-                <p className="font-mono-num text-xs text-[#C4B5FD]">
-                  {isAr
-                    ? `الدرس ${lesson.order} من ${totalLessonsCount}`
-                    : `Lesson ${lesson.order} of ${totalLessonsCount}`}
-                </p>
-                <p className="text-xs font-semibold text-[#F3F4F6] truncate">{lesson.title}</p>
+            {isMicListening && (
+              <div
+                aria-live="polite"
+                className="min-h-[44px] px-3 rounded-full border border-[#38BDF8]/55 bg-[#0A1633] flex items-center gap-2 shrink-0"
+              >
+                <div aria-hidden="true" className="flex items-center gap-[2.5px] h-6">
+                  {micWaveLevels.map((lvl, idx) => (
+                    <span
+                      key={idx}
+                      style={{ height: `${Math.max(5, Math.round(lvl * 22))}px` }}
+                      className={`w-[2.5px] rounded-full transition-all duration-75 ${
+                        idx % 2 === 0 ? 'bg-[#38BDF8]' : 'bg-[#B6F36A]'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="text-[11px] font-semibold text-[#7DD3FC] whitespace-nowrap">
+                  {tr('Listening...', 'يستمع...', 'Écoute...')}
+                </span>
+              </div>
+            )}
+
+            <input
+              ref={askInputRef}
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder={
+                isMicListening
+                  ? tr('Listening... speak your question', 'جاري الاستماع إلى صوتك...', 'Écoute...')
+                  : isTranscribing
+                    ? tr('Transcribing voice...', 'جاري تحويل صوتك...', 'Transcription...')
+                    : tr(
+                        `Ask about "${lesson.title}"...`,
+                        `اسأل عن أي جزء من "${lesson.title}"...`,
+                        `Question sur « ${lesson.title} »...`
+                      )
+              }
+              aria-label="Ask your AI Teacher"
+              className="flex-1 min-w-[160px] min-h-[44px] px-4 rounded-full border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
+            />
+
+            <button
+              type="submit"
+              disabled={!inputValue.trim() || isLoading || isTranscribing}
+              aria-label="Send question"
+              className="sq-btn-primary min-h-[44px] min-w-[44px] px-4 rounded-full text-white flex items-center justify-center disabled:opacity-45 shrink-0"
+            >
+              <Send className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+            </button>
+          </form>
+
+          {micNotice && <p className="text-xs text-amber-300 leading-snug">{micNotice}</p>}
+        </div>
+      )}
+
+      {/* D. Floating Tools, Language & 6-Stage Learning Steps Drawer */}
+      {toolsDrawerOpen && (
+        <div
+          role="dialog"
+          aria-label={tr('Lesson steps and tools', 'مراحل الدرس والأدوات', 'Étapes et outils')}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex justify-end"
+          onClick={() => setToolsDrawerOpen(false)}
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[360px] h-full overflow-y-auto border-s border-[#8B5CF6]/40 bg-[#0A0F24]/98 p-5 space-y-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-[#B6F36A]" />
+                <h2 className="font-display text-base font-bold text-[#F3F4F6]">
+                  {tr('Steps & Classroom Tools', 'مراحل التعلّم والأدوات', 'Étapes & Outils')}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToolsDrawerOpen(false)}
+                aria-label={tr('Close drawer', 'إغلاق', 'Fermer')}
+                className="w-8 h-8 rounded-full border border-white/10 bg-[#121936] text-[#9CA3AF] hover:text-white flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Language + Auto-Voice Controls */}
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold text-[#C4B5FD]">
+                {tr('Language & Voice', 'اللغة والصوت التلقائي', 'Langue & Voix')}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="group"
+                  aria-label={tr('Lesson language', 'لغة الدرس', 'Langue de la leçon')}
+                  className="inline-flex items-center rounded-full border border-[#8B5CF6]/35 bg-[#080C1B] p-1 gap-1"
+                >
+                  <Languages className="w-3.5 h-3.5 text-[#C4B5FD] mx-1" aria-hidden="true" />
+                  {(['en', 'ar', 'fr'] as const).map((langOpt) => (
+                    <button
+                      key={langOpt}
+                      type="button"
+                      onClick={() => setPreferredLanguage(langOpt)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all whitespace-nowrap ${
+                        preferredLanguage === langOpt
+                          ? 'bg-[#B6F36A] text-[#0B0F1E]'
+                          : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                      }`}
+                    >
+                      {langOpt === 'ar' ? 'العربية' : langOpt === 'fr' ? 'FR' : 'EN'}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudioPlayback();
+                    setAutoVoice((prev) => !prev);
+                  }}
+                  className={`min-h-[34px] px-3 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    autoVoice
+                      ? 'border-[#B6F36A]/45 bg-[#B6F36A]/10 text-[#B6F36A]'
+                      : 'border-white/10 bg-[#121933] text-[#9CA3AF]'
+                  }`}
+                >
+                  {autoVoice ? (
+                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {autoVoice
+                      ? tr('Auto Voice On', 'صوت تلقائي', 'Voix auto')
+                      : tr('Muted', 'صامت', 'Muet')}
+                  </span>
+                </button>
               </div>
             </div>
 
-            <XpProgressTrack
-              variant="xp"
-              percent={lessonProgressPct}
-              currentValueLabel={`${(profile.completedLessonIds ?? []).length} completed`}
-              targetValueLabel={`+${lesson.xpReward} XP`}
-            />
-          </section>
+            {/* Lesson Progress, Streak & XP */}
+            <section className="rounded-2xl border border-white/10 bg-[#0E1530]/90 p-4 space-y-3">
+              <div className="flex items-center gap-3.5">
+                <KitCircularProgress percent={lessonProgressPct} size={52} strokeWidth={5} />
+                <div className="min-w-0 space-y-1">
+                  <p className="font-mono-num text-xs text-[#C4B5FD]">
+                    {tr(
+                      `Lesson ${lesson.order} of ${totalLessonsCount}`,
+                      `الدرس ${lesson.order} من ${totalLessonsCount}`,
+                      `Leçon ${lesson.order} sur ${totalLessonsCount}`
+                    )}
+                  </p>
+                  <p className="text-xs font-semibold text-[#F3F4F6] truncate">{lesson.title}</p>
+                </div>
+              </div>
 
-          {/* 6-Step Learning Steps Rail */}
-          <section className="rounded-2xl border border-white/10 bg-[#0B1022]/90 p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 pb-1">
-              <h2 className="font-display text-sm font-bold text-[#F3F4F6]">
-                {isAr ? 'مراحل التعلّم' : 'Learning Steps'}
-              </h2>
-              <button
-                type="button"
-                onClick={() =>
-                  openAiStudio({ subSkillId: subSkill.id, lessonId: lesson.id, mode: 'teach-me' })
-                }
-                className="text-[11px] font-medium text-[#C4B5FD] hover:text-[#B6F36A] whitespace-nowrap"
-              >
-                {isAr ? 'الاستوديو ↗' : 'AI Studio ↗'}
-              </button>
-            </div>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="rounded-xl border border-white/10 bg-[#080C1B]/80 px-2.5 py-2 flex items-center gap-1.5">
+                  <UiKitIcon name="badge-flame" size="sm" glow="gold" />
+                  <div className="min-w-0">
+                    <p className="font-mono-num text-xs font-bold text-[#FDE68A] tabular-nums">
+                      {profile.streakDays}
+                    </p>
+                    <p className="text-[10px] text-[#9CA3AF] truncate">
+                      {tr('Streak', 'سلسلة', 'Série')}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#080C1B]/80 px-2.5 py-2 flex items-center gap-1.5">
+                  <UiKitIcon name="badge-xp" size="sm" glow="lime" />
+                  <div className="min-w-0">
+                    <p className="font-mono-num text-xs font-bold text-[#B6F36A] tabular-nums">
+                      {profile.xp}
+                    </p>
+                    <p className="text-[10px] text-[#9CA3AF] truncate">XP</p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#080C1B]/80 px-2.5 py-2 flex items-center gap-1.5">
+                  <UiKitIcon name="badge-trophy" size="sm" glow="purple" />
+                  <div className="min-w-0">
+                    <p className="font-mono-num text-xs font-bold text-[#DDD6FE] tabular-nums">
+                      Lv.{levelInfo.level}
+                    </p>
+                    <p className="text-[10px] text-[#9CA3AF] truncate">
+                      {tr('Rank', 'المستوى', 'Niveau')}
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-            <div className="space-y-1.5">
-              {LEARNING_STEPS.map((step, idx) => {
-                const isDone = idx < currentStepIdx || isLessonCompleted;
-                const isActive = idx === currentStepIdx && !isLessonCompleted;
-                const isPracticeStep = idx >= 2;
+              <XpProgressTrack
+                variant="xp"
+                percent={lessonProgressPct}
+                currentValueLabel={`${(profile.completedLessonIds ?? []).length} ${tr('completed', 'مكتمل', 'terminées')}`}
+                targetValueLabel={`+${lesson.xpReward} XP`}
+              />
+            </section>
 
-                return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    onClick={() => {
-                      if (isPracticeStep) {
+            {/* 6-Stage Learning Steps */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                  {tr('Learning Steps', 'مراحل التعلّم', 'Étapes d’apprentissage')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToolsDrawerOpen(false);
+                    openAiStudio({ subSkillId: subSkill.id, lessonId: lesson.id, mode: 'teach-me' });
+                  }}
+                  className="text-[11px] font-semibold text-[#C4B5FD] hover:text-[#B6F36A] whitespace-nowrap"
+                >
+                  {tr('AI Studio ↗', 'الاستوديو ↗', 'Studio IA ↗')}
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                {LEARNING_STEPS.map((step, idx) => {
+                  const isDone = idx < currentStepIdx || isLessonCompleted;
+                  const isActive = idx === currentStepIdx && !isLessonCompleted;
+                  const isPracticeStep = idx >= 2;
+
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      onClick={() => {
                         setCycleStage(step.id);
-                        setPhase('practice');
-                      } else {
-                        setPhase('explain');
-                      }
-                    }}
-                    className={`w-full text-start rounded-xl border px-3 py-2.5 flex items-center gap-3 transition-colors ${
-                      isActive
-                        ? 'border-[#8B5CF6]/70 bg-[#8B5CF6]/20'
-                        : isDone
-                          ? 'border-[#B6F36A]/35 bg-[#B6F36A]/5 hover:border-[#B6F36A]/55'
-                          : 'border-white/5 bg-[#080C1B]/70 hover:border-white/15'
-                    }`}
-                  >
-                    <span
-                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                        isDone
-                          ? 'bg-[#B6F36A] text-[#0B0F1E]'
-                          : isActive
-                            ? 'bg-[#8B5CF6] text-white'
-                            : 'bg-[#151D38] text-[#9CA3AF]'
+                        setPhase(isPracticeStep ? 'practice' : 'explain');
+                        setToolsDrawerOpen(false);
+                      }}
+                      className={`w-full text-start rounded-xl border px-3 py-2.5 flex items-center gap-3 transition-colors ${
+                        isActive
+                          ? 'border-[#8B5CF6]/70 bg-[#8B5CF6]/20'
+                          : isDone
+                            ? 'border-[#B6F36A]/35 bg-[#B6F36A]/5 hover:border-[#B6F36A]/55'
+                            : 'border-white/5 bg-[#080C1B]/70 hover:border-white/15'
                       }`}
                     >
-                      {isDone ? (
-                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      ) : isActive ? (
-                        <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                      ) : (
-                        <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                    </span>
-
-                    <div className="min-w-0">
-                      <p
-                        className={`text-xs font-semibold truncate ${
-                          isActive || isDone ? 'text-[#F3F4F6]' : 'text-[#9CA3AF]'
+                      <span
+                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                          isDone
+                            ? 'bg-[#B6F36A] text-[#0B0F1E]'
+                            : isActive
+                              ? 'bg-[#8B5CF6] text-white'
+                              : 'bg-[#151D38] text-[#9CA3AF]'
                         }`}
                       >
-                        {isAr ? step.arTitle : step.enTitle}
-                      </p>
-                      <p className="text-[11px] text-[#9CA3AF] truncate">
-                        {isAr ? step.arSub : step.enSub}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                        {isDone ? (
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                        ) : isActive ? (
+                          <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </span>
 
-            {phase === 'explain' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCycleStage('practice');
-                  setPhase('practice');
-                }}
-                className="w-full min-h-[44px] mt-2 px-4 py-2.5 rounded-xl bg-[#B6F36A] hover:bg-[#a6e755] text-[#0B0F1E] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
-              >
-                <span>
-                  {isAr ? 'ابدأ التمرين والتقييم' : 'Start Practice & Evaluation'}
-                </span>
-                <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
-              </button>
-            )}
-          </section>
-
-          {/* Compact Lesson Memory Peek */}
-          {(learningMemory.needsReviewTopics.length > 0 ||
-            learningMemory.understoodTopics.length > 0) && (
-            <section className="rounded-2xl border border-white/10 bg-[#0B1022]/85 p-3.5 space-y-2 text-xs">
-              <p className="font-semibold text-[#DDD6FE]">
-                {isAr ? 'ذاكرة المعلّم' : 'Teacher Memory'}
-              </p>
-              {learningMemory.needsReviewTopics[0] && (
-                <p className="text-[#FDE68A] leading-snug">
-                  {isAr ? 'يحتاج مراجعة: ' : 'Needs review: '}
-                  {learningMemory.needsReviewTopics[0]}
-                </p>
-              )}
-              {learningMemory.understoodTopics[0] && (
-                <p className="text-[#B6F36A] leading-snug">
-                  {isAr ? 'مفهوم متقن: ' : 'Understood: '}
-                  {learningMemory.understoodTopics[0]}
-                </p>
-              )}
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-semibold truncate ${
+                            isActive || isDone ? 'text-[#F3F4F6]' : 'text-[#9CA3AF]'
+                          }`}
+                        >
+                          {tr(step.enTitle, step.arTitle, step.frTitle)}
+                        </p>
+                        <p className="text-[11px] text-[#9CA3AF] truncate">
+                          {tr(step.enSub, step.arSub, step.frSub)}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </section>
-          )}
-        </aside>
-      </div>
+
+            {/* Teacher Memory */}
+            {(learningMemory.needsReviewTopics.length > 0 ||
+              learningMemory.understoodTopics.length > 0) && (
+              <section className="rounded-2xl border border-white/10 bg-[#0E1530]/85 p-3.5 space-y-2 text-xs">
+                <p className="font-semibold text-[#DDD6FE]">
+                  {tr('Teacher Memory', 'ذاكرة المعلّم', 'Mémoire du tuteur')}
+                </p>
+                {learningMemory.needsReviewTopics[0] && (
+                  <p className="text-[#FDE68A] leading-snug">
+                    {tr('Needs review: ', 'يحتاج مراجعة: ', 'À revoir : ')}
+                    {learningMemory.needsReviewTopics[0]}
+                  </p>
+                )}
+                {learningMemory.understoodTopics[0] && (
+                  <p className="text-[#B6F36A] leading-snug">
+                    {tr('Understood: ', 'مفهوم متقن: ', 'Acquis : ')}
+                    {learningMemory.understoodTopics[0]}
+                  </p>
+                )}
+              </section>
+            )}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
