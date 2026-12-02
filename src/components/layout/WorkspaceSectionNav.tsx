@@ -30,29 +30,35 @@ export function WorkspaceSectionNav({ group }: { group: 'learn' | 'progress' }) 
   const items = group === 'learn' ? LEARN_GROUP_ITEMS : PROGRESS_GROUP_ITEMS;
 
   return (
-    <div
-      role="navigation"
-      aria-label={group === 'learn' ? 'Learning tools' : 'Progress and portfolio sections'}
-      className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl border border-[#8B5CF6]/20 bg-[#0B1022]/85"
-    >
-      {items.map(({ id, label, Icon }) => {
-        const active = currentView === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            onClick={() => navigate(id)}
-            className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-              active
-                ? 'sq-btn-primary text-white shadow-[0_4px_14px_-4px_rgba(139,92,246,0.7)]'
-                : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5'
-            }`}
-          >
-            <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#B6F36A]' : 'text-[#C4B5FD]'}`} />
-            <span>{label}</span>
-          </button>
-        );
-      })}
+    <div className="max-w-full overflow-x-auto pb-1">
+      <div
+        role="navigation"
+        aria-label={group === 'learn' ? 'Learning tools' : 'Progress and portfolio sections'}
+        className="inline-flex items-center gap-1.5 p-1 rounded-2xl sq-tab-group"
+      >
+        {items.map(({ id, label, Icon }) => {
+          const active = currentView === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => navigate(id)}
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                active
+                  ? 'sq-btn-primary text-white shadow-[0_4px_14px_-4px_rgba(139,92,246,0.65)]'
+                  : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5'
+              }`}
+            >
+              <Icon
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  active ? 'text-[#B6F36A]' : 'text-[#38BDF8]'
+                }`}
+              />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

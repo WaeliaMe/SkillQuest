@@ -7,11 +7,9 @@ import {
   CheckCircle2,
   CheckSquare,
   ChevronLeft,
-  ChevronRight,
   Code2,
   Compass,
   HelpCircle,
-  Image as ImageIcon,
   Languages,
   Layers,
   Lock,
@@ -39,7 +37,6 @@ import {
   buildLessonDefaultScenes,
   buildTutorContextSnapshot,
   TutorApiError,
-  TutorStatusInfo,
 } from '../../services/aiTutorService';
 import {
   computeProgressiveRevealState,
@@ -51,8 +48,6 @@ import {
   VoicePlaybackStatus,
 } from '../../services/voiceTeacherService';
 import type {
-  ImageProviderChoice,
-  ImageQualityMode,
   LearningBoardData,
   LearningLanguage,
   Lesson,
@@ -210,13 +205,9 @@ export function LessonTheater({
 
   const [phase, setPhase] = useState<TheaterPhase>('explain');
   const [cycleStage, setCycleStage] = useState<TeachingCycleStage>('understand');
-  const [statusInfo, setStatusInfo] = useState<TutorStatusInfo | null>(null);
   const [messages, setMessages] = useState<MentorChatMessage[]>([]);
   const [activeBeatIndex, setActiveBeatIndex] = useState(0);
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
-  const [imageQuality, setImageQuality] = useState<ImageQualityMode>('lite');
-  const [imageProviderChoice, setImageProviderChoice] = useState<ImageProviderChoice>('auto');
-  const [generateImageSignal, setGenerateImageSignal] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [inputValue, setInputValue] = useState('');
@@ -784,7 +775,6 @@ export function LessonTheater({
       .checkStatus()
       .then((info) => {
         if (cancelled) return;
-        setStatusInfo(info);
         if (info.available) {
           const firstName = profile.displayName.split(' ')[0] || 'Learner';
           const introPrompt =
@@ -1201,66 +1191,6 @@ export function LessonTheater({
   const currentStepIdx = getStepOrderIndex(cycleStage);
   const isFinalScene = activeSceneIndex >= activeScenes.length - 1;
 
-  const renderSceneDotsPill = (compactMobile = false) => (
-    <div
-      className={`items-center gap-2 rounded-full border border-[#8B5CF6]/40 bg-[#0A0F24]/95 px-2.5 py-1 shadow-[0_6px_20px_-8px_rgba(139,92,246,0.5)] ${
-        compactMobile ? 'flex sm:hidden w-full justify-between' : 'hidden sm:inline-flex'
-      }`}
-    >
-      <button
-        type="button"
-        disabled={activeSceneIndex <= 0}
-        onClick={() => handleSelectScene(Math.max(0, activeSceneIndex - 1))}
-        aria-label={tr('Previous scene', 'المشهد السابق', 'Scène précédente')}
-        className="w-7 h-7 rounded-full border border-white/10 bg-[#121936] text-[#D1D5DB] hover:text-white flex items-center justify-center disabled:opacity-35 shrink-0"
-      >
-        <ChevronLeft className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
-      </button>
-
-      <div className="flex items-center gap-2 px-1">
-        <div className="flex items-center gap-1.5">
-          {activeScenes.map((sc, idx) => {
-            const active = idx === activeSceneIndex;
-            const done = idx < activeSceneIndex;
-            return (
-              <button
-                key={sc.id}
-                type="button"
-                onClick={() => handleSelectScene(idx)}
-                aria-label={sc.title}
-                title={sc.title}
-                className={`h-2 rounded-full transition-all ${
-                  active
-                    ? 'w-5 bg-white shadow-[0_0_10px_rgba(56,189,248,0.85)]'
-                    : done
-                      ? 'w-2 bg-[#8B5CF6]'
-                      : 'w-2 bg-white/25 hover:bg-white/45'
-                }`}
-              />
-            );
-          })}
-        </div>
-        <span className="font-mono-num text-[11px] font-semibold text-[#E5E7EB] whitespace-nowrap tabular-nums">
-          {tr(
-            `Scene ${activeSceneIndex + 1} of ${activeScenes.length}`,
-            `المشهد ${activeSceneIndex + 1} من ${activeScenes.length}`,
-            `Scène ${activeSceneIndex + 1} / ${activeScenes.length}`
-          )}
-        </span>
-      </div>
-
-      <button
-        type="button"
-        disabled={activeSceneIndex >= activeScenes.length - 1}
-        onClick={() => handleSelectScene(Math.min(activeScenes.length - 1, activeSceneIndex + 1))}
-        aria-label={tr('Next scene', 'المشهد التالي', 'Scène suivante')}
-        className="w-7 h-7 rounded-full border border-white/10 bg-[#121936] text-[#D1D5DB] hover:text-white flex items-center justify-center disabled:opacity-35 shrink-0"
-      >
-        <ChevronRight className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
-      </button>
-    </div>
-  );
-
   const renderBottomDockActions = () => (
     <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full lg:w-auto">
       {/* Quick Teacher Action Buttons — always show concise readable labels */}
@@ -1281,7 +1211,8 @@ export function LessonTheater({
       <button
         type="button"
         disabled={isLoading}
-        onClick={() =>
+        onClick={() => {
+          unlockAudioPlayback();
           void sendToTeacher(
             tr(
               `Give me a concrete real-world example demonstrating "${lesson.title}".`,
@@ -1289,10 +1220,10 @@ export function LessonTheater({
               `Donne-moi un exemple concret illustrant « ${lesson.title} ».`
             ),
             'teach-me'
-          )
-        }
+          );
+        }}
         title={tr('Real Example', 'أعطني مثالاً', 'Exemple concret')}
-        className="min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
+        className="min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
       >
         <Code2 className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
         <span>{tr('Example', 'مثال عملي', 'Exemple')}</span>
@@ -1301,7 +1232,8 @@ export function LessonTheater({
       <button
         type="button"
         disabled={isLoading}
-        onClick={() =>
+        onClick={() => {
+          unlockAudioPlayback();
           void sendToTeacher(
             tr(
               `Explain "${lesson.title}" much more simply using an everyday analogy.`,
@@ -1309,23 +1241,13 @@ export function LessonTheater({
               `Explique « ${lesson.title} » plus simplement avec une analogie.`
             ),
             'explain-this'
-          )
-        }
+          );
+        }}
         title={tr('Explain Simpler', 'اشرح أبسط', 'Plus simple')}
-        className="min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
+        className="min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
       >
         <Sparkles className="w-4 h-4 text-[#E879F9] shrink-0" aria-hidden="true" />
         <span>{tr('Simpler', 'اشرح أبسط', 'Simple')}</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setGenerateImageSignal((s) => s + 1)}
-        title={tr('Illustrate Scene', 'رسم توضيحي', 'Illustrer')}
-        className="min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-      >
-        <ImageIcon className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-        <span>{tr('Illustrate', 'رسم توضيحي', 'Image')}</span>
       </button>
 
       {/* Overflow Menu for Test Me & New Diagram */}
@@ -1411,162 +1333,167 @@ export function LessonTheater({
   return (
     <div
       dir={dir}
-      className="relative w-full max-w-[1520px] mx-auto px-2.5 sm:px-5 lg:px-7 py-3 sm:py-4 space-y-3"
+      className={
+        phase === 'explain'
+          ? 'relative w-full h-[100dvh] flex flex-col overflow-hidden bg-[#060916]'
+          : 'relative w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-4'
+      }
     >
-      {/* A. Minimal Classroom Top Bar */}
-      <header className="space-y-2">
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={onExitToSyllabus}
-              aria-label={tr('Back to syllabus', 'العودة للمنهج', 'Retour au programme')}
-              className="sq-glass-btn min-h-[38px] px-2.5 sm:px-3 py-1 rounded-xl text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <ArrowLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
-              <span className="hidden md:inline">{tr('Syllabus', 'المنهج', 'Programme')}</span>
-            </button>
+      {/* A. Minimal Slim Classroom Header */}
+      <header
+        className={
+          phase === 'explain'
+            ? 'h-12 shrink-0 px-2.5 sm:px-5 flex items-center justify-between gap-2 border-b border-white/10 bg-[#070B19]/95'
+            : 'pb-2 border-b border-white/10 flex items-center justify-between gap-2'
+        }
+      >
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onExitToSyllabus}
+            aria-label={tr('Back to syllabus', 'العودة للمنهج', 'Retour au programme')}
+            className="sq-glass-btn min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <ArrowLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
+            <span className="hidden md:inline">{tr('Syllabus', 'المنهج', 'Programme')}</span>
+          </button>
 
-            <span className="hidden lg:inline-flex items-center shrink-0">
-              <SkillQuestLogo variant="horizontal" size="sm" />
+          <span className="hidden lg:inline-flex items-center shrink-0">
+            <SkillQuestLogo variant="horizontal" size="sm" />
+          </span>
+          <span className="inline-flex lg:hidden items-center shrink-0">
+            <SkillQuestLogo variant="icon-only" size="sm" />
+          </span>
+
+          <div className="min-w-0 flex items-center gap-1.5 text-xs sm:text-sm">
+            <span className="truncate font-bold text-[#F3F4F6] max-w-[130px] sm:max-w-[280px] lg:max-w-[420px]">
+              {lesson.title}
             </span>
-            <span className="inline-flex lg:hidden items-center shrink-0">
-              <SkillQuestLogo variant="icon-only" size="sm" />
+            <span className="font-mono-num text-[11px] font-bold text-[#B6F36A] whitespace-nowrap shrink-0">
+              · {tr(`L${lesson.order}`, `د${lesson.order}`, `L${lesson.order}`)}
             </span>
-
-            <div className="min-w-0 flex items-center gap-1.5 text-xs sm:text-sm">
-              <span className="truncate font-semibold text-[#C4B5FD] hidden sm:inline">
-                {subSkill.name}
-              </span>
-              <span aria-hidden="true" className="text-[#6B7280] hidden sm:inline">
-                ›
-              </span>
-              <span className="truncate font-bold text-[#F3F4F6] max-w-[145px] sm:max-w-[260px] lg:max-w-none">
-                {lesson.title}
-              </span>
-              <span className="font-mono-num text-[11px] font-bold text-[#B6F36A] whitespace-nowrap shrink-0">
-                · {tr(`L${lesson.order}`, `د${lesson.order}`, `L${lesson.order}`)}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Compact Streak & XP Chips (using extracted asset badges) */}
-            <div className="hidden xl:inline-flex items-center gap-1.5 me-1">
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-[#12162E] px-2.5 py-1 text-[11px] font-mono-num font-bold text-[#FDE68A] tabular-nums">
-                <UiKitIcon name="badge-flame" size="xs" glow="gold" />
-                <span>{profile.streakDays}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#8B5CF6]/40 bg-[#12162E] px-2.5 py-1 text-[11px] font-mono-num font-bold text-[#DDD6FE] tabular-nums">
-                <UiKitIcon name="badge-xp" size="xs" glow="purple" />
-                <span>{profile.xp.toLocaleString()} XP</span>
-              </span>
-            </div>
-            {/* Scene Progress Pill (Desktop & Tablet) */}
-            {phase === 'explain' && renderSceneDotsPill(false)}
-
-            {/* Compact Stage Switcher: Visual | Practice */}
-            <div
-              role="tablist"
-              aria-label="Lesson Theater Stage"
-              className="inline-flex items-center rounded-full border border-white/10 bg-[#080C1B] p-0.5 gap-0.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={phase === 'explain'}
-                onClick={() => setPhase('explain')}
-                className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                  phase === 'explain'
-                    ? 'sq-btn-primary text-white'
-                    : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">{tr('Lesson', 'الدرس', 'Cours')}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={phase === 'practice'}
-                onClick={() => {
-                  setCycleStage('practice');
-                  setPhase('practice');
-                }}
-                className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                  phase === 'practice'
-                    ? 'sq-btn-primary text-white'
-                    : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                }`}
-              >
-                <Target className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tr('Practice', 'التمرين', 'Pratique')}</span>
-              </button>
-            </div>
-
-            {/* Tools & Progress Floating Drawer Trigger */}
-            <button
-              type="button"
-              onClick={() => setToolsDrawerOpen((prev) => !prev)}
-              aria-expanded={toolsDrawerOpen}
-              title={tr('Lesson steps & settings', 'المراحل والإعدادات', 'Étapes & outils')}
-              className={`min-h-[36px] px-2.5 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                toolsDrawerOpen
-                  ? 'border-[#B6F36A]/65 bg-[#B6F36A]/15 text-[#B6F36A]'
-                  : 'border-white/15 bg-[#0E142D] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">
-                {tr('Steps & Tools', 'المراحل والأدوات', 'Outils')}
-              </span>
-            </button>
-
-            {/* Fullscreen Button */}
-            {phase === 'explain' && (
-              <button
-                type="button"
-                onClick={() => void handleToggleFullscreen()}
-                aria-label={isFullscreenActive ? 'Exit fullscreen classroom' : 'Fullscreen classroom'}
-                title={tr('Fullscreen', 'ملء الشاشة', 'Plein écran')}
-                className={`min-h-[36px] min-w-[36px] rounded-full border inline-flex items-center justify-center transition-colors ${
-                  isFullscreenActive
-                    ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
-                    : 'border-white/15 bg-[#0E142D] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
-                }`}
-              >
-                {isFullscreenActive ? (
-                  <Minimize2 className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Maximize2 className="w-4 h-4" aria-hidden="true" />
-                )}
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Mobile Compact Scene Progress Row */}
-        {phase === 'explain' && renderSceneDotsPill(true)}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Compact Stage Switcher: Lesson | Practice */}
+          <div
+            role="tablist"
+            aria-label="Lesson Theater Stage"
+            className="inline-flex items-center rounded-full border border-white/10 bg-[#080C1B] p-0.5 gap-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={phase === 'explain'}
+              onClick={() => setPhase('explain')}
+              className={`min-h-[32px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                phase === 'explain'
+                  ? 'sq-btn-primary text-white'
+                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{tr('Lesson', 'الدرس', 'Cours')}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={phase === 'practice'}
+              onClick={() => {
+                setCycleStage('practice');
+                setPhase('practice');
+              }}
+              className={`min-h-[32px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                phase === 'practice'
+                  ? 'sq-btn-primary text-white'
+                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+              }`}
+            >
+              <Target className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{tr('Practice', 'التمرين', 'Pratique')}</span>
+            </button>
+          </div>
+
+          {/* Tools & Progress Drawer Trigger */}
+          <button
+            type="button"
+            onClick={() => setToolsDrawerOpen((prev) => !prev)}
+            aria-expanded={toolsDrawerOpen}
+            title={tr('Lesson steps & settings', 'المراحل والإعدادات', 'Étapes & outils')}
+            className={`min-h-[34px] px-2.5 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              toolsDrawerOpen
+                ? 'border-[#B6F36A]/65 bg-[#B6F36A]/15 text-[#B6F36A]'
+                : 'border-white/15 bg-[#0E142D] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">
+              {tr('Steps & Tools', 'المراحل والأدوات', 'Outils')}
+            </span>
+          </button>
+
+          {/* Fullscreen Button */}
+          {phase === 'explain' && (
+            <button
+              type="button"
+              onClick={() => void handleToggleFullscreen()}
+              aria-label={isFullscreenActive ? 'Exit fullscreen classroom' : 'Fullscreen classroom'}
+              title={tr('Fullscreen', 'ملء الشاشة', 'Plein écran')}
+              className={`min-h-[34px] min-w-[34px] rounded-full border inline-flex items-center justify-center transition-colors ${
+                isFullscreenActive
+                  ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
+                  : 'border-white/15 bg-[#0E142D] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
+              }`}
+            >
+              {isFullscreenActive ? (
+                <Minimize2 className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </div>
       </header>
 
-      {/* B. FULL-WIDTH EDUCATIONAL WORKSPACE (NO Permanent Right Rail) */}
-      <main className="w-full space-y-3 min-w-0">
+      {/* B. FULL-SCREEN NATIVE PRESENTATION CLASSROOM */}
+      <main
+        className={
+          phase === 'explain'
+            ? 'flex-1 min-h-0 w-full flex flex-col overflow-hidden'
+            : 'w-full space-y-4 min-w-0'
+        }
+      >
         {phase === 'explain' ? (
           <section
             ref={visualStageRef}
-            aria-label="Unified Video Teaching Stage"
-            className={`space-y-3 ${
-              isCssFullscreen
-                ? 'fixed inset-0 z-50 bg-[#070A16] p-3 sm:p-6 overflow-y-auto flex flex-col justify-between'
-                : isNativeFullscreen
-                  ? 'bg-[#070A16] p-3 sm:p-6 overflow-y-auto flex flex-col justify-between'
-                  : ''
-            }`}
+            aria-label="Full-Screen AI Presentation Stage"
+            className={
+              isCssFullscreen || isNativeFullscreen
+                ? 'fixed inset-0 z-50 bg-[#060916] p-1.5 sm:p-2.5 flex flex-col gap-1.5 sm:gap-2 overflow-hidden'
+                : 'flex-1 min-h-0 w-full p-1.5 sm:p-2.5 flex flex-col gap-1.5 sm:gap-2 overflow-hidden'
+            }
           >
+            {/* Subtle Fullscreen Exit Bar (only in native/CSS fullscreen, outside the slide) */}
+            {isFullscreenActive && (
+              <div className="shrink-0 flex items-center justify-between gap-2 px-1">
+                <span className="text-xs font-bold text-[#F3F4F6] truncate">{lesson.title}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleFullscreen()}
+                  aria-label={tr('Exit fullscreen', 'تصغير الشاشة', 'Quitter plein écran')}
+                  className="min-h-[32px] px-3 py-1 rounded-full border border-white/15 bg-[#0E142D]/95 text-[#DDD6FE] hover:border-[#B6F36A]/60 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{tr('Exit Fullscreen', 'تصغير الشاشة', 'Réduire')}</span>
+                </button>
+              </div>
+            )}
+
             {errorBanner && (
               <div
                 role="alert"
-                className="rounded-xl border border-amber-400/45 bg-amber-500/10 p-3 flex items-start justify-between gap-3 text-xs text-amber-100"
+                className="shrink-0 rounded-xl border border-amber-400/45 bg-amber-500/10 px-3 py-2 flex items-start justify-between gap-3 text-xs text-amber-100"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
@@ -1595,40 +1522,29 @@ export function LessonTheater({
             {isLoading && assistantMessages.length === 0 && (
               <div
                 aria-live="polite"
-                className="rounded-xl border border-[#8B5CF6]/45 bg-[#12183A]/90 px-3.5 py-2 flex items-center gap-2.5 text-xs text-[#DDD6FE]"
+                className="shrink-0 rounded-xl border border-[#8B5CF6]/45 bg-[#12183A]/90 px-3 py-1.5 flex items-center gap-2 text-xs text-[#DDD6FE]"
               >
-                <Compass className="w-4 h-4 animate-spin text-[#B6F36A] shrink-0" aria-hidden="true" />
+                <Compass className="w-3.5 h-3.5 animate-spin text-[#B6F36A] shrink-0" aria-hidden="true" />
                 <span>
                   {tr(
-                    'Preparing live AI scenes & voice narration...',
-                    'جاري تحضير مشاهد الدرس التفاعلية وصوت المدرس الذكي...',
-                    'Préparation des scènes IA et de la narration vocale...'
+                    'Preparing live AI presentation & voice narration...',
+                    'جاري تحضير شرائح العرض التفاعلية وصوت المدرس الذكي...',
+                    'Préparation des diapositives IA et de la narration vocale...'
                   )}
                 </span>
               </div>
             )}
 
-            {/* 1. Spacious Cosmic Lesson Stage */}
+            {/* 1. Full-Viewport Presentation Slide Canvas (Scene indicator embedded inside slide) */}
             <VideoSceneStage
               scenes={activeScenes}
               activeSceneIndex={activeSceneIndex}
+              lessonTitle={lesson.title}
               onSelectScene={handleSelectScene}
-              onUnderstoodNext={handleUnderstoodNextScene}
-              isFinalScene={isFinalScene}
               board={activeVisualBoard}
               isLiveAiBoard={isLiveVisual}
               language={preferredLanguage}
               categoryId={subSkill.categoryId}
-              imageQuality={imageQuality}
-              onChangeImageQuality={setImageQuality}
-              imageProviderChoice={imageProviderChoice}
-              onChangeImageProviderChoice={setImageProviderChoice}
-              generateImageSignal={generateImageSignal}
-              hideSceneNavigationFooter={true}
-              activeSentenceText={activeSentenceText}
-              teacherState={teacherState}
-              teacherCallout={characterCalloutText}
-              pointingTarget={pointingTarget}
               playbackRatio={playbackRatio}
               isPlaying={voiceStatus === 'playing'}
               revealedCount={progressiveState.revealedCount}
@@ -1643,7 +1559,7 @@ export function LessonTheater({
 
             {/* 2. Expandable Live Captions & Full Script Drawer (shown when CC is toggled) */}
             {fullScriptOpen && (
-              <div className="space-y-2">
+              <div className="shrink-0 max-h-40 overflow-y-auto space-y-2 rounded-2xl border border-[#8B5CF6]/35 bg-[#080C1B]/98 p-2.5">
                 <SyncedSubtitleBar
                   markdown={spokenSceneText}
                   activeWordIndex={activeWordIndex}
@@ -1658,14 +1574,23 @@ export function LessonTheater({
                   hint={activeAssistantMsg?.hint}
                 />
                 {fullScriptMarkdown !== spokenSceneText && (
-                  <div className="rounded-2xl border border-white/10 bg-[#080C1B]/95 p-4 text-xs sm:text-sm text-[#E5E7EB] leading-relaxed whitespace-pre-line">
+                  <div className="rounded-xl border border-white/10 bg-[#0A0F24]/90 p-3 text-xs text-[#E5E7EB] leading-relaxed whitespace-pre-line">
                     {fullScriptMarkdown}
                   </div>
                 )}
               </div>
             )}
 
-            {/* 3. Unified Bottom Control Dock (Player + Quick Actions + Prev/Next) */}
+            {/* 3. Dedicated Non-Overlapping Presenter Bar + Unified Audio Dock */}
+            <div className="shrink-0 space-y-1.5">
+              <AiTeacherCharacter
+                scaleMode="hud"
+                state={teacherState}
+                language={preferredLanguage}
+                calloutText={activeSentenceText || characterCalloutText}
+                pointingTarget={pointingTarget}
+                onClick={() => setAskDrawerOpen((prev) => !prev)}
+              />
             <VoiceTeacherPlayer
               text={spokenSceneText}
               prefetchText={nextScene?.narration}
@@ -1696,6 +1621,145 @@ export function LessonTheater({
               onPlaybackStatusChange={setVoiceStatus}
               rightActions={renderBottomDockActions()}
             />
+            </div>
+
+            {/* Ask AI Teacher Floating Sheet — mounted INSIDE visualStageRef so it stays visible & interactive in Fullscreen */}
+            {askDrawerOpen && (
+              <div
+                role="dialog"
+                aria-label={tr('Ask AI Teacher', 'اسأل المدرس الذكي', 'Demander au Professeur IA')}
+                className="fixed inset-x-3 bottom-4 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:w-[460px] z-[90] rounded-3xl border border-[#8B5CF6]/55 bg-[#0B1026]/98 p-4 shadow-[0_24px_64px_-12px_rgba(139,92,246,0.75)] backdrop-blur-xl space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                  <div className="flex items-center gap-2">
+                    <UiKitIcon name="icon-brain" size="sm" glow="purple" />
+                    <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                      {tr('Ask Your AI Teacher', 'اسأل مدرسك الذكي', 'Posez votre question')}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAskDrawerOpen(false)}
+                    aria-label={tr('Close', 'إغلاق', 'Fermer')}
+                    className="w-8 h-8 rounded-full border border-white/10 bg-[#121936] text-[#9CA3AF] hover:text-white flex items-center justify-center"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {messages.length > 1 && (
+                  <div className="max-h-48 overflow-y-auto space-y-2 pe-1">
+                    {messages.slice(-4).map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={`rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                          msg.role === 'user'
+                            ? 'ms-6 border border-[#38BDF8]/35 bg-[#0E1E3A] text-[#E0F2FE]'
+                            : 'me-4 border border-[#8B5CF6]/35 bg-[#12183A]/90 text-[#E5E7EB]'
+                        }`}
+                      >
+                        <p className="text-[10px] font-semibold mb-0.5 text-[#C4B5FD]">
+                          {msg.role === 'user'
+                            ? tr('You', 'أنت', 'Vous')
+                            : tr('AI Teacher', 'المدرس الذكي', 'Professeur IA')}
+                        </p>
+                        <p className="line-clamp-4 whitespace-pre-line">{msg.content}</p>
+                      </div>
+                    ))}
+                    {isLoading && (
+                      <div className="rounded-2xl px-3 py-2 text-xs border border-[#8B5CF6]/35 bg-[#12183A]/80 text-[#DDD6FE] inline-flex items-center gap-2">
+                        <Compass className="w-3.5 h-3.5 animate-spin text-[#B6F36A]" aria-hidden="true" />
+                        <span>{tr('Thinking & updating stage...', 'جاري التحضير وتحديث الشرح...', 'Réflexion en cours...')}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!inputValue.trim() || isLoading || isTranscribing) return;
+                    unlockAudioPlayback();
+                    void sendToTeacher(inputValue, 'teach-me');
+                  }}
+                  className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleMic()}
+                    aria-label={
+                      isMicListening
+                        ? tr('Stop microphone', 'إيقاف الميكروفون', 'Arrêter le micro')
+                        : tr('Ask AI Teacher by voice', 'اسأل المدرس بالصوت', 'Poser une question à l’oral')
+                    }
+                    className={`min-h-[44px] min-w-[44px] px-3 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+                      isMicListening
+                        ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8] shadow-[0_0_18px_-4px_rgba(56,189,248,0.8)]'
+                        : 'border-[#8B5CF6]/35 bg-[#121933] hover:border-[#38BDF8]/60 text-[#DDD6FE]'
+                    }`}
+                  >
+                    {isMicListening ? (
+                      <MicOff className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Mic className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {isMicListening && (
+                    <div
+                      aria-live="polite"
+                      className="min-h-[44px] px-3 rounded-full border border-[#38BDF8]/55 bg-[#0A1633] flex items-center gap-2 shrink-0"
+                    >
+                      <div aria-hidden="true" className="flex items-center gap-[2.5px] h-6">
+                        {micWaveLevels.map((lvl, idx) => (
+                          <span
+                            key={idx}
+                            style={{ height: `${Math.max(5, Math.round(lvl * 22))}px` }}
+                            className={`w-[2.5px] rounded-full transition-all duration-75 ${
+                              idx % 2 === 0 ? 'bg-[#38BDF8]' : 'bg-[#B6F36A]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#7DD3FC] whitespace-nowrap">
+                        {tr('Listening...', 'يستمع...', 'Écoute...')}
+                      </span>
+                    </div>
+                  )}
+
+                  <input
+                    ref={askInputRef}
+                    type="text"
+                    value={inputValue}
+                    onChange={(e) => setInputValue(e.target.value)}
+                    placeholder={
+                      isMicListening
+                        ? tr('Listening... speak your question', 'جاري الاستماع إلى صوتك...', 'Écoute...')
+                        : isTranscribing
+                          ? tr('Transcribing voice...', 'جاري تحويل صوتك...', 'Transcription...')
+                          : tr(
+                              `Ask about "${lesson.title}"...`,
+                              `اسأل عن أي جزء من "${lesson.title}"...`,
+                              `Question sur « ${lesson.title} »...`
+                            )
+                    }
+                    aria-label="Ask your AI Teacher"
+                    className="flex-1 min-w-[160px] min-h-[44px] px-4 rounded-full border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={!inputValue.trim() || isLoading || isTranscribing}
+                    aria-label="Send question"
+                    className="sq-btn-primary min-h-[44px] min-w-[44px] px-4 rounded-full text-white flex items-center justify-center disabled:opacity-45 shrink-0"
+                  >
+                    <Send className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+                  </button>
+                </form>
+
+                {micNotice && <p className="text-xs text-amber-300 leading-snug">{micNotice}</p>}
+              </div>
+            )}
           </section>
         ) : (
           /* PRACTICE, HONEST AI EVALUATION & GAMIFIED REWARD CARD */
@@ -2128,12 +2192,12 @@ export function LessonTheater({
         )}
       </main>
 
-      {/* C. Floating Ask AI Teacher Sheet (Voice Mic + Quick Question + Inline Q&A History) */}
-      {askDrawerOpen && (
+      {/* C. Ask AI Teacher Sheet (when triggered outside explain stage) */}
+      {askDrawerOpen && phase !== 'explain' && (
         <div
           role="dialog"
           aria-label={tr('Ask AI Teacher', 'اسأل المدرس الذكي', 'Demander au Professeur IA')}
-          className="fixed inset-x-3 bottom-4 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:w-[460px] z-50 rounded-3xl border border-[#8B5CF6]/55 bg-[#0B1026]/98 p-4 shadow-[0_24px_64px_-12px_rgba(139,92,246,0.75)] backdrop-blur-xl space-y-3"
+          className="fixed inset-x-3 bottom-4 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:w-[460px] z-[90] rounded-3xl border border-[#8B5CF6]/55 bg-[#0B1026]/98 p-4 shadow-[0_24px_64px_-12px_rgba(139,92,246,0.75)] backdrop-blur-xl space-y-3"
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
             <div className="flex items-center gap-2">
@@ -2152,34 +2216,6 @@ export function LessonTheater({
             </button>
           </div>
 
-          {messages.length > 1 && (
-            <div className="max-h-48 overflow-y-auto space-y-2 pe-1">
-              {messages.slice(-4).map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`rounded-2xl px-3 py-2 text-xs leading-relaxed ${
-                    msg.role === 'user'
-                      ? 'ms-6 border border-[#38BDF8]/35 bg-[#0E1E3A] text-[#E0F2FE]'
-                      : 'me-4 border border-[#8B5CF6]/35 bg-[#12183A]/90 text-[#E5E7EB]'
-                  }`}
-                >
-                  <p className="text-[10px] font-semibold mb-0.5 text-[#C4B5FD]">
-                    {msg.role === 'user'
-                      ? tr('You', 'أنت', 'Vous')
-                      : tr('AI Teacher', 'المدرس الذكي', 'Professeur IA')}
-                  </p>
-                  <p className="line-clamp-4 whitespace-pre-line">{msg.content}</p>
-                </div>
-              ))}
-              {isLoading && (
-                <div className="rounded-2xl px-3 py-2 text-xs border border-[#8B5CF6]/35 bg-[#12183A]/80 text-[#DDD6FE] inline-flex items-center gap-2">
-                  <Compass className="w-3.5 h-3.5 animate-spin text-[#B6F36A]" aria-hidden="true" />
-                  <span>{tr('Thinking & updating stage...', 'جاري التحضير وتحديث الشرح...', 'Réflexion en cours...')}</span>
-                </div>
-              )}
-            </div>
-          )}
-
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -2189,65 +2225,16 @@ export function LessonTheater({
             }}
             className="flex flex-wrap sm:flex-nowrap items-center gap-2"
           >
-            <button
-              type="button"
-              onClick={() => void handleToggleMic()}
-              aria-label={
-                isMicListening
-                  ? tr('Stop microphone', 'إيقاف الميكروفون', 'Arrêter le micro')
-                  : tr('Ask AI Teacher by voice', 'اسأل المدرس بالصوت', 'Poser une question à l’oral')
-              }
-              className={`min-h-[44px] min-w-[44px] px-3 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
-                isMicListening
-                  ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8] shadow-[0_0_18px_-4px_rgba(56,189,248,0.8)]'
-                  : 'border-[#8B5CF6]/35 bg-[#121933] hover:border-[#38BDF8]/60 text-[#DDD6FE]'
-              }`}
-            >
-              {isMicListening ? (
-                <MicOff className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <Mic className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-
-            {isMicListening && (
-              <div
-                aria-live="polite"
-                className="min-h-[44px] px-3 rounded-full border border-[#38BDF8]/55 bg-[#0A1633] flex items-center gap-2 shrink-0"
-              >
-                <div aria-hidden="true" className="flex items-center gap-[2.5px] h-6">
-                  {micWaveLevels.map((lvl, idx) => (
-                    <span
-                      key={idx}
-                      style={{ height: `${Math.max(5, Math.round(lvl * 22))}px` }}
-                      className={`w-[2.5px] rounded-full transition-all duration-75 ${
-                        idx % 2 === 0 ? 'bg-[#38BDF8]' : 'bg-[#B6F36A]'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="text-[11px] font-semibold text-[#7DD3FC] whitespace-nowrap">
-                  {tr('Listening...', 'يستمع...', 'Écoute...')}
-                </span>
-              </div>
-            )}
-
             <input
               ref={askInputRef}
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder={
-                isMicListening
-                  ? tr('Listening... speak your question', 'جاري الاستماع إلى صوتك...', 'Écoute...')
-                  : isTranscribing
-                    ? tr('Transcribing voice...', 'جاري تحويل صوتك...', 'Transcription...')
-                    : tr(
-                        `Ask about "${lesson.title}"...`,
-                        `اسأل عن أي جزء من "${lesson.title}"...`,
-                        `Question sur « ${lesson.title} »...`
-                      )
-              }
+              placeholder={tr(
+                `Ask about "${lesson.title}"...`,
+                `اسأل عن أي جزء من "${lesson.title}"...`,
+                `Question sur « ${lesson.title} »...`
+              )}
               aria-label="Ask your AI Teacher"
               className="flex-1 min-w-[160px] min-h-[44px] px-4 rounded-full border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
             />
@@ -2261,8 +2248,6 @@ export function LessonTheater({
               <Send className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
             </button>
           </form>
-
-          {micNotice && <p className="text-xs text-amber-300 leading-snug">{micNotice}</p>}
         </div>
       )}
 

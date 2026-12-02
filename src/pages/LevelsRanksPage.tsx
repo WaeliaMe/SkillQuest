@@ -18,6 +18,7 @@ import {
   MountainBackdrop,
   PlatformStage,
 } from '../components/ui/AssetKitPrimitives';
+import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import {
   getJourneyMilestones,
@@ -206,16 +207,17 @@ export function LevelsRanksPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* LEFT 8 COLS: Centerpiece Rank Emblem + XP Progress */}
         <div className="lg:col-span-8 flex flex-col justify-between gap-5">
-          {/* Hero Pedestal Stage backed by extracted 3D mountain peaks and glowing 3D pedestal */}
-          <div className="sq-kit-card rounded-3xl p-6 sm:p-8 relative overflow-hidden flex-1 flex flex-col justify-center">
+          {/* Hero Pedestal Stage backed by Mountain Valley & SkillQuest Flag Backdrop */}
+          <div className="sq-card-gold rounded-3xl p-6 sm:p-8 relative overflow-hidden flex-1 flex flex-col justify-center">
+            <SectionBackdrop section="levels-ranks" variant="banner" />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
               style={{
-                background: `radial-gradient(ellipse 65% 58% at 32% 58%, ${currentPalette.rimMid}38 0%, transparent 72%)`,
+                background: `radial-gradient(ellipse 65% 58% at 32% 58%, ${currentPalette.rimMid}34 0%, transparent 72%)`,
               }}
             />
-            <MountainBackdrop className="h-36 sm:h-44" opacity={0.55} />
+            <MountainBackdrop className="h-32 sm:h-40" opacity={0.38} />
 
             <div className="relative z-10 flex flex-col md:flex-row items-center justify-center md:justify-between gap-6 sm:gap-8">
               {/* Massive 3D Level Emblem elevated on actual 3D Pedestal */}
@@ -357,8 +359,8 @@ export function LevelsRanksPage() {
                       <Check className="w-3.5 h-3.5 stroke-[3]" />
                     </span>
                   ) : isCurrent ? (
-                    <span className="w-6 h-6 rounded-full bg-[#1C1438] border-2 border-[#C084FC] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(192,132,252,0.7)]">
-                      <span className="w-2 h-2 rounded-full bg-[#B6F36A]" />
+                    <span className="w-6 h-6 rounded-full bg-[#1C1438] border-2 border-[#FBBF24] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(251,191,36,0.55)]">
+                      <Sparkles className="w-3 h-3 text-[#FDE68A]" aria-hidden="true" />
                     </span>
                   ) : (
                     <span className="w-6 h-6 rounded-full bg-[#161C32] border border-white/15 text-[#9CA3AF] flex items-center justify-center shrink-0">
@@ -513,7 +515,7 @@ export function LevelsRanksPage() {
       {/* Bottom Split: Next Level Rewards & Level Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Next Level Rewards */}
-        <div className="lg:col-span-7 sq-kit-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 sq-card-gold rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <PlatformStage asset="trophy-laurel" size="sm" glow="gold" />
             <div>
@@ -552,7 +554,7 @@ export function LevelsRanksPage() {
                     key={reward.id}
                     type="button"
                     onClick={() => handleRewardClick(reward)}
-                    className="rounded-xl border border-[#8B5CF6]/30 bg-[#0D1326]/90 hover:border-[#8B5CF6]/70 p-3.5 text-center flex flex-col items-center justify-between gap-2 transition-all hover:-translate-y-0.5"
+                    className="rounded-xl border border-[#FBBF24]/25 bg-[#0D1326]/90 hover:border-[#FBBF24]/60 p-3.5 text-center flex flex-col items-center justify-between gap-2 transition-all hover:-translate-y-0.5"
                   >
                     <GamificationIconContainer size="sm" tone={glow === 'lime' ? 'lime' : glow === 'gold' ? 'gold' : 'purple'}>
                       <AssetIcon name={asset} size="sm" glow={glow} />
@@ -570,10 +572,10 @@ export function LevelsRanksPage() {
               return (
                 <div
                   key={reward.id}
-                  className="rounded-xl border border-[#8B5CF6]/30 bg-[#0D1326]/90 p-3.5 text-center flex flex-col items-center justify-between gap-2"
+                  className="rounded-xl border border-[#FBBF24]/25 bg-[#0D1326]/90 p-3.5 text-center flex flex-col items-center justify-between gap-2"
                 >
-                  <GamificationIconContainer size="sm" tone="purple">
-                    <AssetIcon name={asset} size="sm" glow="purple" />
+                  <GamificationIconContainer size="sm" tone="gold">
+                    <AssetIcon name={asset} size="sm" glow="gold" />
                   </GamificationIconContainer>
                   <div className="w-full min-w-0">
                     <p className="font-mono-num text-xs font-bold text-[#B6F36A] truncate">
@@ -590,7 +592,7 @@ export function LevelsRanksPage() {
         </div>
 
         {/* Level Stats */}
-        <div className="lg:col-span-5 sq-kit-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <div className="lg:col-span-5 sq-card-cyan rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-[#F3F4F6] inline-flex items-center gap-2">
               <AssetIcon name="growth-chart" size="sm" glow="lime" />

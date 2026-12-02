@@ -21,6 +21,7 @@ import {
   PlatformStage,
 } from '../components/ui/AssetKitPrimitives';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import {
   ACHIEVEMENTS,
@@ -121,71 +122,64 @@ export function AchievementsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
-      {/* Top Header + Achievement Progress Summary Card */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-        <div className="lg:col-span-6 flex items-center gap-4">
-          <GamificationIconContainer size="lg" tone="gold">
-            <AssetIcon name="trophy-laurel" size="lg" glow="gold" />
-          </GamificationIconContainer>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+      {/* Achievements Hero Banner with Landscape-Only Aurora Horizon */}
+      <section className="relative rounded-3xl overflow-hidden border border-[#FBBF24]/25 bg-[#080D1F] p-5 sm:p-6 md:p-7 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
+        <SectionBackdrop section="achievements" variant="banner" />
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div className="lg:col-span-6 flex items-center gap-4">
+            <GamificationIconContainer size="lg" tone="gold">
+              <AssetIcon name="trophy-laurel" size="lg" glow="gold" />
+            </GamificationIconContainer>
+            <div>
+              <p className="text-xs font-semibold text-[#FDE68A] mb-0.5">
+                Hall of Mastery · {profile.displayName.split(' ')[0]}
+              </p>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
                 Achievements
               </h1>
-              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full border border-[#8B5CF6]/35 bg-[#151C34] text-[#DDD6FE]">
-                {profile.displayName.split(' ')[0]} · Demo Profile
-              </span>
+              <p className="text-xs sm:text-sm text-[#D1D5DB] mt-1">
+                Collect badges, prove your progress, and unlock exclusive rewards.
+              </p>
             </div>
-            <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1">
-              Collect badges, prove your progress, and unlock exclusive rewards.
-            </p>
           </div>
-        </div>
 
-        {/* Achievement Progress Card with Extracted Trophy Laurel */}
-        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-4 sm:p-5 flex items-center gap-4 relative overflow-hidden">
-          <img
-            src="/assets/ui-elements/pattern-dot-matrix.webp"
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="pointer-events-none absolute right-2 top-1 w-32 h-24 object-cover opacity-15 mix-blend-screen"
-          />
-          <div className="relative z-10 w-20 h-18 sm:w-24 sm:h-20 flex items-center justify-center shrink-0">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-1 rounded-full bg-[#8B5CF6]/35 blur-xl"
-            />
-            <img
-              src="/assets/aistudio/file_0000000002e48243ab8dec328165e399_3be94f8e.png"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              draggable={false}
-              className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_20px_rgba(139,92,246,0.55)]"
-            />
-          </div>
-          <div className="relative z-10 flex-1 min-w-0">
-            <div className="flex items-baseline justify-between gap-2 mb-1.5">
-              <div>
-                <h2 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
-                  Achievement Progress
-                </h2>
-                <p className="font-mono-num text-xs text-[#D1D5DB] mt-0.5">
-                  {unlockedCount} / {totalCount} Unlocked
-                </p>
-              </div>
-              <span className="font-mono-num text-base sm:text-lg font-extrabold text-[#B6F36A]">
-                {overallPercent}%
-              </span>
+          {/* Achievement Progress Card with Optimized Trophy WebP */}
+          <div className="lg:col-span-6 rounded-2xl border border-[#FBBF24]/30 bg-[#070B18]/80 backdrop-blur-md p-4 sm:p-5 flex items-center gap-4 relative overflow-hidden">
+            <div className="relative z-10 w-20 h-18 sm:w-24 sm:h-20 flex items-center justify-center shrink-0">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-1 rounded-full bg-[#F59E0B]/30 blur-xl"
+              />
+              <img
+                src="/assets/illustrations/trophy-hero.webp"
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                referrerPolicy="no-referrer"
+                className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_20px_rgba(245,158,11,0.45)]"
+              />
             </div>
-            <XpProgressTrack variant="compact" percent={overallPercent} />
+            <div className="relative z-10 flex-1 min-w-0">
+              <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                <div>
+                  <h2 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
+                    Achievement Progress
+                  </h2>
+                  <p className="font-mono-num text-xs text-[#D1D5DB] mt-0.5 tabular-nums">
+                    {unlockedCount} / {totalCount} Unlocked
+                  </p>
+                </div>
+                <span className="font-mono-num text-base sm:text-lg font-extrabold text-[#B6F36A] tabular-nums">
+                  {overallPercent}%
+                </span>
+              </div>
+              <XpProgressTrack variant="compact" percent={overallPercent} />
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Main Split: Left Filters + Next Reward | Right Category Strip + Badge Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -271,13 +265,13 @@ export function AchievementsPage() {
           </div>
 
           {/* Next Reward Panel with Mystery Box Illustration */}
-          <div className="sq-kit-card rounded-2xl p-5 text-center relative overflow-hidden">
+          <div className="sq-card-gold rounded-2xl p-5 text-center relative overflow-hidden">
             <div
-              className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-36 h-36 rounded-full bg-[#8B5CF6]/30 blur-2xl"
+              className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-36 h-36 rounded-full bg-[#F59E0B]/22 blur-2xl"
               aria-hidden="true"
             />
             <div className="relative z-10 flex flex-col items-center space-y-3">
-              <div className="w-36 h-22 rounded-xl overflow-hidden border border-[#8B5CF6]/35 bg-[#0D1026] shadow-[0_8px_24px_-6px_rgba(139,92,246,0.5)]">
+              <div className="w-36 h-22 rounded-xl overflow-hidden border border-[#FBBF24]/35 bg-[#0D1026] shadow-[0_8px_24px_-6px_rgba(245,158,11,0.35)]">
                 <img
                   src="/assets/illustrations/ill-mystery-box.webp"
                   alt=""

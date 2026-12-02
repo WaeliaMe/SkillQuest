@@ -14,6 +14,7 @@ import {
   KitStatChip,
 } from '../components/ui/AssetKitPrimitives';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import {
   ACHIEVEMENTS,
@@ -53,70 +54,135 @@ export function DashboardPage() {
     profile.unlockedAchievementIds.includes(a.id)
   ).slice(0, 3);
 
+  const activeQuestsCount = QUESTS.filter(
+    (q) => !profile.completedQuestIds.includes(q.id)
+  ).length;
+
   return (
     <div
       className={`max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6 transition-opacity duration-200 ${
         isSwitchingProfile ? 'opacity-50' : 'opacity-100'
       }`}
     >
-      {/* Welcome Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <GamificationIconContainer size="md" tone="purple">
-            <AssetIcon name="sq-emblem-3d" size="md" glow="purple" />
-          </GamificationIconContainer>
-          <div>
-            <h1 className="font-display text-2xl md:text-3xl font-bold tracking-tight text-[#F3F4F6]">
-              Welcome back, {profile.displayName.split(' ')[0]}!
-            </h1>
-            <p className="text-sm text-[#9CA3AF] mt-0.5">
-              {profile.personaId === 'fresh'
-                ? 'Start your skill assessment or pick a starter quest to earn your first XP.'
-                : "Keep going! You're one quest closer to your next rank milestone."}
-            </p>
-          </div>
-        </div>
+      {/* Immersive Home Hero Banner with Standing Traveler Landscape */}
+      <section className="relative rounded-3xl overflow-hidden border border-white/12 bg-[#080D1F] p-5 sm:p-7 md:p-8 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
+        <SectionBackdrop section="home" variant="banner" />
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div
-            role="group"
-            aria-label="Switch demo profile"
-            className="inline-flex items-center p-1 rounded-xl border border-[#8B5CF6]/25 bg-[#0B0F1E]"
-          >
+        <div className="relative z-10 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 max-w-2xl">
+              <GamificationIconContainer size="md" tone="purple">
+                <AssetIcon name="sq-emblem-3d" size="md" glow="purple" />
+              </GamificationIconContainer>
+              <div>
+                <p className="text-xs font-semibold text-[#38BDF8] mb-1">
+                  SkillQuest Workspace · {levelInfo.rank.label}
+                </p>
+                <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
+                  Welcome back, {profile.displayName.split(' ')[0]}!
+                </h1>
+                <p className="text-sm text-[#D1D5DB] mt-1 leading-relaxed">
+                  {profile.personaId === 'fresh'
+                    ? 'Start your skill assessment or pick a starter quest to earn your first XP.'
+                    : "Keep going! You're one quest closer to your next rank milestone."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div
+                role="group"
+                aria-label="Switch demo profile"
+                className="inline-flex items-center p-1 rounded-xl sq-tab-group"
+              >
+                <button
+                  type="button"
+                  onClick={() => switchPersona('experienced')}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    profile.personaId === 'experienced'
+                      ? 'sq-btn-primary text-white'
+                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  }`}
+                >
+                  Experienced (Lv.4)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchPersona('fresh')}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    profile.personaId === 'fresh'
+                      ? 'sq-btn-primary text-white'
+                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  }`}
+                >
+                  Fresh Start (Lv.1)
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate('assessment')}
+                className="sq-glass-btn min-h-[42px] px-4 py-2 rounded-xl text-xs md:text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+              >
+                <GraduationCap className="w-4 h-4 text-[#B6F36A]" strokeWidth={1.85} aria-hidden="true" />
+                <span>{profile.assessmentResult ? 'Recalibrate Path' : 'Skill Assessment'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Scannable KPI Strip & Direct Next-Action Bar */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 pt-4 border-t border-white/12 items-stretch">
+            <div className="rounded-xl bg-[#070B18]/78 border border-[#F59E0B]/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] text-[#9CA3AF]">Daily Streak</p>
+                <p className="font-mono-num text-base sm:text-lg font-bold text-[#FDE68A] tabular-nums">
+                  {profile.streakDays} Days
+                </p>
+              </div>
+              <AssetIcon name="streak-flame" size="sm" glow="gold" />
+            </div>
+
+            <div className="rounded-xl bg-[#070B18]/78 border border-[#38BDF8]/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] text-[#9CA3AF]">Active Quests</p>
+                <p className="font-mono-num text-base sm:text-lg font-bold text-[#BAE6FD] tabular-nums">
+                  {activeQuestsCount} Open
+                </p>
+              </div>
+              <AssetIcon name="target" size="sm" glow="cyan" />
+            </div>
+
+            <div className="rounded-xl bg-[#070B18]/78 border border-[#B6F36A]/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] text-[#9CA3AF]">Total XP</p>
+                <p className="font-mono-num text-base sm:text-lg font-bold text-[#B6F36A] tabular-nums">
+                  {profile.xp.toLocaleString()}
+                </p>
+              </div>
+              <AssetIcon name="sq-emblem-3d" size="sm" glow="lime" />
+            </div>
+
+            <div className="rounded-xl bg-[#070B18]/78 border border-[#8B5CF6]/30 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] text-[#9CA3AF]">Current Level</p>
+                <p className="font-mono-num text-base sm:text-lg font-bold text-[#F3F4F6] tabular-nums">
+                  Lv.{levelInfo.level} · {levelInfo.rank.label}
+                </p>
+              </div>
+              <AssetIcon name="crown" size="sm" glow="gold" />
+            </div>
+
             <button
               type="button"
-              onClick={() => switchPersona('experienced')}
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                profile.personaId === 'experienced'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
+              onClick={() => navigate('quest-detail', { questId: dailyQuest.id })}
+              className="col-span-2 lg:col-span-1 sq-btn-lime rounded-xl px-4 py-2.5 text-xs font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              Experienced (Lv.4)
-            </button>
-            <button
-              type="button"
-              onClick={() => switchPersona('fresh')}
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                profile.personaId === 'fresh'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              Fresh Start (Lv.1)
+              <span>Continue Learning</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('assessment')}
-            className="sq-glass-btn min-h-[42px] px-4 py-2 rounded-xl text-xs md:text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-          >
-            <GraduationCap className="w-4 h-4 text-[#B6F36A]" strokeWidth={1.85} aria-hidden="true" />
-            <span>{profile.assessmentResult ? 'Recalibrate Path' : 'Skill Assessment'}</span>
-          </button>
         </div>
-      </div>
+      </section>
 
       {/* Top Row: Premium Level Rank Emblem & Advanced XP Track + Streak & Daily Rewards */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
@@ -156,11 +222,11 @@ export function DashboardPage() {
 
       {/* Weekly XP Goal & My Learning Path */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 sq-kit-card rounded-2xl p-6 flex flex-col justify-between space-y-5">
+        <div className="lg:col-span-5 sq-card-cyan rounded-2xl p-6 flex flex-col justify-between space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <GamificationIconContainer size="md" tone="purple">
-                <AssetIcon name="growth-chart" size="md" glow="purple" />
+                <AssetIcon name="growth-chart" size="md" glow="cyan" />
               </GamificationIconContainer>
               <div>
                 <p className="text-xs text-[#9CA3AF]">Weekly XP Target</p>
@@ -273,16 +339,16 @@ export function DashboardPage() {
 
       {/* Skills Being Developed + Recent Collectible Achievements */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-6">
+        <div className="lg:col-span-6 sq-card-cyan rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
             <h2 className="font-display text-lg font-bold text-[#F3F4F6] inline-flex items-center gap-2.5">
-              <AssetIcon name="project-layers" size="sm" glow="purple" />
+              <AssetIcon name="project-layers" size="sm" glow="cyan" />
               <span>Skills Being Developed</span>
             </h2>
             <button
               type="button"
               onClick={() => navigate('explore')}
-              className="text-xs font-medium text-[#C4B5FD] hover:text-[#F3F4F6] transition-colors"
+              className="text-xs font-medium text-[#38BDF8] hover:text-[#B6F36A] transition-colors"
             >
               Browse Skills
             </button>
@@ -300,7 +366,7 @@ export function DashboardPage() {
                 return (
                   <div key={skill.skillName} className="flex items-center gap-3">
                     <GamificationIconContainer size="sm" tone="purple">
-                      <AssetIcon name={assetName} size="sm" glow="purple" />
+                      <AssetIcon name={assetName} size="sm" glow="cyan" />
                     </GamificationIconContainer>
                     <div className="flex-1 min-w-0">
                       <XpProgressTrack
@@ -319,7 +385,7 @@ export function DashboardPage() {
           )}
         </div>
 
-        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-6">
+        <div className="lg:col-span-6 sq-card-gold rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
             <h2 className="font-display text-lg font-bold text-[#F3F4F6] inline-flex items-center gap-2.5">
               <AssetIcon name="trophy-laurel" size="sm" glow="gold" />

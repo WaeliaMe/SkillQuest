@@ -315,11 +315,12 @@ export function LandingPage({ onOpenLogin }: LandingPageProps) {
                     className="pointer-events-none absolute left-1/2 top-[34%] -translate-x-1/2 -translate-y-1/2 w-80 h-80 sm:w-96 sm:h-96 rounded-full bg-[#8B5CF6]/30 blur-3xl"
                   />
                   <img
-                    src="/assets/aistudio/file_0000000060f881f48dc70130484af361_e401c6f5.png"
+                    src="/assets/illustrations/cosmic-rocket-stage.webp"
                     alt=""
                     loading="lazy"
                     decoding="async"
                     draggable={false}
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-[50%_26%] sm:object-[50%_42%] lg:object-[64%_46%]"
                     style={{
                       maskImage:
@@ -418,12 +419,13 @@ export function LandingPage({ onOpenLogin }: LandingPageProps) {
                     className="pointer-events-none absolute w-40 h-28 rounded-full bg-[#8B5CF6]/35 blur-2xl"
                   />
                   <img
-                    src="/assets/aistudio/file_0000000002e48243ab8dec328165e399_3be94f8e.png"
+                    src="/assets/illustrations/trophy-hero.webp"
                     alt="SkillQuest Achievement Trophy"
                     loading="lazy"
                     decoding="async"
                     draggable={false}
-                    className="relative z-10 w-36 h-32 sm:w-44 sm:h-36 object-contain drop-shadow-[0_14px_30px_rgba(139,92,246,0.58)]"
+                    referrerPolicy="no-referrer"
+                    className="relative z-10 w-36 h-32 sm:w-44 sm:h-36 object-contain drop-shadow-[0_14px_30px_rgba(245,158,11,0.42)]"
                   />
                 </div>
 

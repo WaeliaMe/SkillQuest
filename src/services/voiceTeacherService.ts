@@ -1,67 +1,6 @@
-import type { LearningBoardData, LearningLanguage, VoiceTierMode } from '../types/skillquest';
-import { aiTutorService } from './aiTutorService';
+import type { LearningBoardData, LearningLanguage } from '../types/skillquest';
+import { unlockAudioEngine } from './voiceAudioEngine';
 
-export type GeminiVoiceName = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
-
-export interface VoicePersonaMeta {
-  id: GeminiVoiceName;
-  nameEn: string;
-  nameAr: string;
-  nameFr: string;
-  vibeEn: string;
-  vibeAr: string;
-  vibeFr: string;
-}
-
-export const VOICE_PERSONAS: VoicePersonaMeta[] = [
-  {
-    id: 'Kore',
-    nameEn: 'Maya',
-    nameAr: 'مايا',
-    nameFr: 'Maya',
-    vibeEn: 'Warm Mentor',
-    vibeAr: 'مرشدة دافئة',
-    vibeFr: 'Mentor chaleureuse',
-  },
-  {
-    id: 'Zephyr',
-    nameEn: 'Nova',
-    nameAr: 'نوفا',
-    nameFr: 'Nova',
-    vibeEn: 'Calm & Clear',
-    vibeAr: 'هادئة وواضحة',
-    vibeFr: 'Calme et claire',
-  },
-  {
-    id: 'Puck',
-    nameEn: 'Spark',
-    nameAr: 'سبارك',
-    nameFr: 'Spark',
-    vibeEn: 'Upbeat Guide',
-    vibeAr: 'نشيط ومحفّز',
-    vibeFr: 'Dynamique',
-  },
-  {
-    id: 'Charon',
-    nameEn: 'Atlas',
-    nameAr: 'أطلس',
-    nameFr: 'Atlas',
-    vibeEn: 'Deep Narrator',
-    vibeAr: 'عميق ومتزن',
-    vibeFr: 'Voix posée',
-  },
-  {
-    id: 'Fenrir',
-    nameEn: 'Studio',
-    nameAr: 'ستوديو',
-    nameFr: 'Studio',
-    vibeEn: 'Presenter',
-    vibeAr: 'مذيع تعليمي',
-    vibeFr: 'Présentateur',
-  },
-];
-
-export type VoiceProviderMode = VoiceTierMode;
 export type VoicePlaybackStatus =
   | 'idle'
   | 'loading'
@@ -69,6 +8,7 @@ export type VoicePlaybackStatus =
   | 'paused'
   | 'blocked'
   | 'error';
+
 export type VoiceSpeed = 0.85 | 1 | 1.15 | 1.3;
 
 export interface ParsedMarkdownSegment {
@@ -87,6 +27,10 @@ export interface SpokenWordOffset {
 export interface SpokenWordPlan {
   speakableText: string;
   words: SpokenWordOffset[];
+}
+
+export function unlockAudioPlayback(): void {
+  unlockAudioEngine();
 }
 
 export function splitMarkdownSegments(raw: string): ParsedMarkdownSegment[] {
@@ -120,11 +64,6 @@ function stripInlineMarkdownMarkers(text: string): string {
   return text.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 }
 
-/**
- * Extracts a deterministic list of speakable prose lines in the exact order
- * rendered by MentorRichContent, assigning contiguous word indices so voice
- * narration highlights words directly inside the primary explanation text.
- */
 export function extractSpokenWordPlan(markdown: string): SpokenWordPlan {
   const segments = splitMarkdownSegments(markdown);
   const speakableLines: string[] = [];
@@ -194,19 +133,6 @@ export function extractSpokenWordPlan(markdown: string): SpokenWordPlan {
   };
 }
 
-export function resolveWordIndexByCharIndex(
-  words: SpokenWordOffset[],
-  charIndex: number
-): number {
-  if (words.length === 0) return -1;
-  for (let i = 0; i < words.length; i += 1) {
-    if (charIndex <= words[i].charEnd) {
-      return words[i].index;
-    }
-  }
-  return words[words.length - 1].index;
-}
-
 export function resolveWordIndexByProgress(
   words: SpokenWordOffset[],
   progressRatio: number
@@ -226,10 +152,6 @@ export function resolveWordIndexByProgress(
   return words[words.length - 1].index;
 }
 
-/**
- * Strips Markdown formatting into clean, natural spoken sentences
- * so both written display and sentence-level controls align cleanly.
- */
 export function prepareSpeechSentences(markdown: string): string[] {
   const withoutCodeBlocks = markdown.replace(
     /```[\s\S]*?```/g,
@@ -254,100 +176,10 @@ export function prepareSpeechSentences(markdown: string): string[] {
   return matches.map((s) => s.trim()).filter((s) => s.length > 0);
 }
 
-export function isBrowserSpeechSupported(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    typeof SpeechSynthesisUtterance !== 'undefined'
-  );
-}
-
 export function getSpeechLocale(language: LearningLanguage): 'ar-SA' | 'fr-FR' | 'en-US' {
   if (language === 'ar') return 'ar-SA';
   if (language === 'fr') return 'fr-FR';
   return 'en-US';
-}
-
-export function listBrowserVoicesForLanguage(
-  language: LearningLanguage
-): SpeechSynthesisVoice[] {
-  if (!isBrowserSpeechSupported()) return [];
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices || voices.length === 0) return [];
-  const targetPrefix = language === 'ar' ? 'ar' : language === 'fr' ? 'fr' : 'en';
-  return voices.filter((v) => v.lang.toLowerCase().startsWith(targetPrefix));
-}
-
-export function pickBrowserVoiceForLanguage(
-  language: LearningLanguage,
-  preferredVoiceUri?: string
-): SpeechSynthesisVoice | null {
-  const matched = listBrowserVoicesForLanguage(language);
-  if (matched.length === 0) return null;
-  if (preferredVoiceUri) {
-    const exact = matched.find((v) => v.voiceURI === preferredVoiceUri);
-    if (exact) return exact;
-  }
-  return matched.find((v) => v.localService) ?? matched[0];
-}
-
-const geminiAudioCache = new Map<string, string>();
-let sharedAudioCtx: AudioContext | null = null;
-
-export function unlockAudioPlayback(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-      sharedAudioCtx = new AudioCtx();
-    }
-    if (sharedAudioCtx.state === 'suspended') {
-      void sharedAudioCtx.resume().catch(() => undefined);
-    }
-  } catch {
-    // Ignore audio context restriction until user gesture
-  }
-}
-
-export async function fetchGeminiTtsObjectUrl(
-  text: string,
-  language: LearningLanguage = 'en',
-  voiceName: GeminiVoiceName = 'Kore',
-  voiceTier: 'lite' | 'studio' = 'lite'
-): Promise<string> {
-  const plan = extractSpokenWordPlan(text);
-  const cleanText = (plan.speakableText || prepareSpeechSentences(text).join(' ')).slice(0, 1750);
-  if (!cleanText) {
-    throw new Error('No speakable text found.');
-  }
-
-  const cacheKey = `${language}::${voiceTier}::${voiceName}::${cleanText}`;
-  const cached = geminiAudioCache.get(cacheKey);
-  if (cached) return cached;
-
-  const res = await aiTutorService.requestSpeechAudio(cleanText, voiceName, language, voiceTier);
-  const binary = window.atob(res.audioBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], { type: res.mimeType || 'audio/wav' });
-  const objectUrl = URL.createObjectURL(blob);
-  geminiAudioCache.set(cacheKey, objectUrl);
-  return objectUrl;
-}
-
-export function prefetchGeminiTtsObjectUrl(
-  text: string,
-  language: LearningLanguage = 'en',
-  voiceName: GeminiVoiceName = 'Kore',
-  voiceTier: 'lite' | 'studio' = 'lite'
-): void {
-  if (!text.trim()) return;
-  void fetchGeminiTtsObjectUrl(text, language, voiceName, voiceTier).catch(() => undefined);
 }
 
 export function resolveSentenceIndexByProgress(
@@ -377,10 +209,6 @@ export interface SpokenSentenceSpan {
   words: SpokenWordOffset[];
 }
 
-/**
- * Splits speakable prose into ordered sentences while keeping exact global word
- * indices aligned with extractSpokenWordPlan and MentorRichContent.
- */
 export function extractSpokenSentencePlan(markdown: string): SpokenSentenceSpan[] {
   const segments = splitMarkdownSegments(markdown);
   const speakableLines: string[] = [];
@@ -566,7 +394,6 @@ export function computeProgressiveRevealState(params: {
   }
 
   if (playbackStatus === 'idle' && playbackProgressRatio <= 0 && activeSentenceIndex < 0) {
-    // Before narration begins, preview first node so the whiteboard isn't blank
     return { revealedCount: 1, activeIndex: 0 };
   }
 
@@ -583,4 +410,3 @@ export function computeProgressiveRevealState(params: {
 
   return { revealedCount, activeIndex };
 }
-

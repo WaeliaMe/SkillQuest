@@ -36,10 +36,10 @@ export function StreakRewardsCard({
   };
 
   return (
-    <div className="sq-kit-card rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+    <div className="sq-card-gold rounded-2xl p-5 sm:p-6 relative overflow-hidden">
       <div
-        className="pointer-events-none absolute -top-14 -right-10 w-40 h-40 rounded-full blur-3xl opacity-25"
-        style={{ background: streakDays > 0 ? '#B6F36A' : '#8B5CF6' }}
+        className="pointer-events-none absolute -top-14 -right-10 w-40 h-40 rounded-full blur-3xl opacity-22"
+        style={{ background: streakDays > 0 ? '#F59E0B' : '#8B5CF6' }}
         aria-hidden="true"
       />
 
@@ -58,7 +58,7 @@ export function StreakRewardsCard({
               <span className="font-display font-extrabold text-2xl text-[#F3F4F6] tabular-nums">
                 {streakDays}
               </span>
-              <span className="text-sm font-semibold text-[#DDD6FE]">
+              <span className="text-sm font-semibold text-[#FDE68A]">
                 Day Streak
               </span>
             </div>

@@ -60,7 +60,7 @@ export function ProfilePage() {
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-8">
       {/* Top Profile Header */}
-      <div className="sq-kit-card rounded-2xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="sq-card-cyan rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
           <div className="relative shrink-0 self-start sm:self-auto">
             {profile.avatarUrl ? (
@@ -68,10 +68,10 @@ export function ProfilePage() {
                 src={profile.avatarUrl}
                 alt={profile.displayName}
                 fallbackTitle={profile.displayName}
-                className="w-20 h-20 rounded-2xl object-cover border border-[#8B5CF6]/40"
+                className="w-20 h-20 rounded-2xl object-cover border border-[#38BDF8]/40"
               />
             ) : (
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#8B5CF6]/30 to-[#5B21B6]/35 border border-[#8B5CF6]/45 flex items-center justify-center font-display text-2xl font-bold text-[#F3F4F6]">
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#38BDF8]/25 to-[#8B5CF6]/35 border border-[#38BDF8]/40 flex items-center justify-center font-display text-2xl font-bold text-[#F3F4F6]">
                 {profile.displayName
                   .split(' ')
                   .map((n) => n[0])
@@ -87,17 +87,17 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CA3AF] mb-1">
               <span className="font-mono-num text-[#B6F36A]">@{profile.handle}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold text-[#DDD6FE]">{levelInfo.rank.label} Rank</span>
+              <span className="font-semibold text-[#FDE68A]">{levelInfo.rank.label} Rank</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num tabular-nums">Level {levelInfo.level}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num tabular-nums">{profile.xp.toLocaleString()} XP</span>
             </div>
-            <h1 className="font-display text-2xl md:text-3xl font-bold text-[#F3F4F6]">
+            <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#F3F4F6] text-balance">
               {profile.displayName}
             </h1>
-            <p className="text-sm font-medium text-[#D1D5DB] mt-0.5">{profile.headline}</p>
-            <p className="text-xs text-[#9CA3AF] mt-2 max-w-2xl leading-relaxed">{profile.bio}</p>
+            <p className="text-sm font-medium text-[#BAE6FD] mt-0.5">{profile.headline}</p>
+            <p className="text-xs text-[#D1D5DB] mt-2 max-w-2xl leading-relaxed">{profile.bio}</p>
           </div>
         </div>
 
@@ -106,12 +106,12 @@ export function ProfilePage() {
           <div
             role="group"
             aria-label="Demo persona switcher"
-            className="inline-flex items-center p-1 rounded-xl border border-[#8B5CF6]/20 bg-[#0D1322]"
+            className="sq-tab-group"
           >
             <button
               type="button"
               onClick={() => switchPersona('experienced')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 profile.personaId === 'experienced'
                   ? 'sq-btn-primary text-white'
                   : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
@@ -122,7 +122,7 @@ export function ProfilePage() {
             <button
               type="button"
               onClick={() => switchPersona('fresh')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 profile.personaId === 'fresh'
                   ? 'sq-btn-primary text-white'
                   : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
@@ -164,7 +164,7 @@ export function ProfilePage() {
 
       {/* Rank Tier Progression + Shareable Professional Portfolio */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-6 space-y-5">
+        <div className="lg:col-span-6 sq-card-gold rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold text-[#F3F4F6] inline-flex items-center gap-2">
@@ -179,12 +179,12 @@ export function ProfilePage() {
               <KitStatChip
                 icon="streak-flame"
                 label={`${profile.streakDays}d streak`}
-                tone={profile.streakDays > 0 ? 'lime' : 'default'}
+                tone={profile.streakDays > 0 ? 'gold' : 'default'}
               />
               <button
                 type="button"
                 onClick={() => navigate('levels')}
-                className="min-h-[34px] px-3 py-1 rounded-full border border-[#8B5CF6]/35 bg-[#0D1322] hover:border-[#8B5CF6]/70 text-xs font-semibold text-[#C4B5FD] hover:text-[#F3F4F6] transition-colors whitespace-nowrap"
+                className="min-h-[34px] px-3 py-1 rounded-full border border-[#F59E0B]/35 bg-[#080C1B] hover:border-[#F59E0B]/70 text-xs font-semibold text-[#FDE68A] hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0"
               >
                 Rank Roadmap
               </button>
@@ -205,8 +205,8 @@ export function ProfilePage() {
                     isCurrent
                       ? 'border-[#B6F36A]/65 bg-[#8B5CF6]/15 shadow-[0_0_20px_-6px_rgba(182,243,106,0.4)]'
                       : isUnlocked
-                      ? 'border-[#8B5CF6]/35 bg-[#0D1322]/90 hover:border-[#8B5CF6]/65'
-                      : 'border-white/10 bg-[#0B0F1E]/75 opacity-60 hover:opacity-85'
+                      ? 'border-[#F59E0B]/30 bg-[#080C1B]/90 hover:border-[#F59E0B]/65'
+                      : 'border-white/10 bg-[#080C1B]/75 opacity-60 hover:opacity-85'
                   }`}
                 >
                   <RankTierEmblem tierId={info.id} size="sm" />
@@ -219,17 +219,17 @@ export function ProfilePage() {
         </div>
 
         {/* Shareable Professional Portfolio Card */}
-        <div className="lg:col-span-6 sq-kit-card rounded-2xl p-6 flex flex-col justify-between space-y-5">
+        <div className="lg:col-span-6 sq-card-cyan rounded-2xl p-6 flex flex-col justify-between space-y-5">
           <div>
             <div className="flex items-center justify-between gap-4 mb-2">
               <h2 className="font-display text-lg font-bold text-[#F3F4F6] inline-flex items-center gap-2">
-                <AssetIcon name="certificate" size="sm" glow="purple" />
+                <AssetIcon name="certificate" size="sm" glow="cyan" />
                 <span>Shareable Professional Portfolio</span>
               </h2>
               <button
                 type="button"
                 onClick={() => navigate('portfolio')}
-                className="text-xs font-semibold text-[#A78BFA] hover:text-[#B6F36A] transition-colors"
+                className="text-xs font-semibold text-[#38BDF8] hover:text-[#B6F36A] transition-colors whitespace-nowrap shrink-0"
               >
                 Manage Projects
               </button>

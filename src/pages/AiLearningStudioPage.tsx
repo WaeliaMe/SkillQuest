@@ -24,6 +24,7 @@ import { MentorRichContent } from '../components/ai/MentorRichContent';
 import { VoiceTeacherPlayer } from '../components/ai/VoiceTeacherPlayer';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
 import { AssetIcon, getCategoryAssetName } from '../components/ui/AssetKitPrimitives';
+import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { SKILL_CATEGORIES } from '../data/catalog';
 import {
@@ -282,86 +283,76 @@ export function AiLearningStudioPage() {
   return (
     <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-5 md:py-7 space-y-5">
       {/* Top Studio Header */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
-              AI Learning Studio
-            </h1>
-            <span className="font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[#8B5CF6]/45 bg-[#8B5CF6]/20 text-[#DDD6FE]">
-              Mentor + Coach
-            </span>
-            {statusInfo && (
-              <span
-                className={`font-mono-num text-[11px] px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1.5 ${
-                  statusInfo.available
-                    ? 'border-[#B6F36A]/45 bg-[#B6F36A]/10 text-[#B6F36A]'
-                    : 'border-amber-400/45 bg-amber-500/10 text-amber-200'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    statusInfo.available ? 'bg-[#B6F36A]' : 'bg-amber-400'
-                  }`}
-                />
-                <span>
-                  {statusInfo.available ? 'Gemini AI Active' : 'GEMINI_API_KEY Required'}
-                </span>
+      <header className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/25 bg-[#080D1F] p-5 sm:p-6 shadow-[0_20px_50px_-24px_rgba(56,189,248,0.28)]">
+        <SectionBackdrop section="ai-studio" variant="banner" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance">
+                AI Learning Studio
+              </h1>
+              <span className="font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-md border border-[#38BDF8]/40 bg-[#0A1D36]/85 text-[#BAE6FD]">
+                Mentor + Coach
               </span>
-            )}
+              {statusInfo && !statusInfo.available && (
+                <span className="font-mono-num text-[11px] px-2.5 py-0.5 rounded-md border border-amber-400/45 bg-amber-500/15 text-amber-200">
+                  GEMINI_API_KEY Required
+                </span>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-[#D1D5DB]">
+              Interactive text-and-visual learning with your hybrid AI Mentor and Coach — tailored
+              directly to your current SkillQuest path.
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-[#9CA3AF]">
-            Interactive text-and-visual learning with your hybrid AI Mentor and Coach — tailored
-            directly to your current SkillQuest path.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div
-            role="group"
-            aria-label="Studio language"
-            className="inline-flex items-center rounded-xl border border-[#8B5CF6]/30 bg-[#080C1B] p-1 gap-1"
-          >
-            <Languages className="w-3.5 h-3.5 text-[#C4B5FD] mx-1" aria-hidden="true" />
-            {(['en', 'ar', 'fr'] as const).map((langOpt) => (
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div
+              role="group"
+              aria-label="Studio language"
+              className="sq-tab-group"
+            >
+              <Languages className="w-3.5 h-3.5 text-[#38BDF8] mx-1.5" aria-hidden="true" />
+              {(['en', 'ar', 'fr'] as const).map((langOpt) => (
+                <button
+                  key={langOpt}
+                  type="button"
+                  onClick={() => setPreferredLanguage(langOpt)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    preferredLanguage === langOpt
+                      ? 'bg-[#B6F36A] text-[#080C1B]'
+                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  }`}
+                >
+                  {langOpt === 'ar' ? 'العربية' : langOpt === 'fr' ? 'Français' : 'English'}
+                </button>
+              ))}
+            </div>
+
+            {messages.length > 0 && (
               <button
-                key={langOpt}
                 type="button"
-                onClick={() => setPreferredLanguage(langOpt)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                  preferredLanguage === langOpt
-                    ? 'bg-[#B6F36A] text-[#0B0F1E]'
-                    : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                }`}
+                onClick={() => {
+                  setMessages([]);
+                  setLiveBoard(null);
+                  setErrorBanner(null);
+                  setCycleStage('understand');
+                }}
+                className="sq-glass-btn min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-[#D1D5DB] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                {langOpt === 'ar' ? 'العربية' : langOpt === 'fr' ? 'Français' : 'English'}
+                <RotateCcw className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <span>New Session</span>
               </button>
-            ))}
-          </div>
-
-          {messages.length > 0 && (
+            )}
             <button
               type="button"
-              onClick={() => {
-                setMessages([]);
-                setLiveBoard(null);
-                setErrorBanner(null);
-                setCycleStage('understand');
-              }}
-              className="sq-glass-btn min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-[#D1D5DB] inline-flex items-center gap-1.5"
+              onClick={() => openSubSkillLesson(subSkill.id, activeLesson.id)}
+              className="sq-btn-primary min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-2 whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
-              <span>New Session</span>
+              <span>Continue Current Lesson</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => openSubSkillLesson(subSkill.id, activeLesson.id)}
-            className="sq-btn-primary min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-2 whitespace-nowrap"
-          >
-            <span>Continue Current Lesson</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          </div>
         </div>
       </header>
 

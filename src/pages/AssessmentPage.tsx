@@ -16,6 +16,7 @@ import {
   KitDifficultyBadge,
   KitStatChip,
 } from '../components/ui/AssetKitPrimitives';
+import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { LEARNING_PATHS, normalizeCategoryId, QUESTS, SKILL_CATEGORIES } from '../data/catalog';
 import {
@@ -144,37 +145,40 @@ export function AssessmentPage() {
     const starterQuests = QUESTS.filter((q) => result.starterQuestIds.includes(q.id));
 
     return (
-      <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-12 space-y-8">
-        <div className="sq-kit-card rounded-2xl border-[#B6F36A]/45 p-6 md:p-8">
-          <div className="flex items-center gap-3 mb-4">
-            <GamificationIconContainer size="md" tone="lime">
-              <AssetIcon name="verified-shield" size="md" glow="lime" />
-            </GamificationIconContainer>
-            <span className="text-xs font-semibold text-[#B6F36A]">
-              Assessment Complete · Path Activated
-            </span>
-          </div>
-          <h1 className="font-display text-2xl md:text-3xl font-bold text-[#F3F4F6] mb-3">
-            Your Recommended Track: {primaryPath?.title}
-          </h1>
-          <p className="text-sm md:text-base text-[#D1D5DB] leading-relaxed mb-6">
-            {result.readinessSummary}
-          </p>
+      <div className="max-w-5xl mx-auto px-4 md:px-6 py-8 md:py-10 space-y-8">
+        <div className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/35 bg-[#080F22] p-6 md:p-8 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
+          <SectionBackdrop section="recommended-track" variant="banner" />
+          <div className="relative z-10">
+            <div className="flex items-center gap-3 mb-4">
+              <GamificationIconContainer size="md" tone="lime">
+                <AssetIcon name="verified-shield" size="md" glow="lime" />
+              </GamificationIconContainer>
+              <span className="text-xs font-semibold text-[#B6F36A]">
+                Assessment Complete · Recommended Track Activated
+              </span>
+            </div>
+            <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#F3F4F6] mb-3 max-w-2xl">
+              Your Recommended Track: {primaryPath?.title}
+            </h1>
+            <p className="text-sm md:text-base text-[#E5E7EB] leading-relaxed mb-6 max-w-2xl">
+              {result.readinessSummary}
+            </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-white/10">
-            <div>
-              <p className="text-xs text-[#9CA3AF] mb-1.5">Weekly Target</p>
-              <KitStatChip icon="growth-chart" label={`${result.weeklyTargetXp} XP / wk`} tone="lime" />
-            </div>
-            <div>
-              <p className="text-xs text-[#9CA3AF] mb-1.5">Pacing Level</p>
-              <KitDifficultyBadge difficulty={result.answers.experienceLevel} />
-            </div>
-            <div>
-              <p className="text-xs text-[#9CA3AF]">Complementary Track</p>
-              <p className="font-display text-sm font-semibold text-[#F3F4F6] mt-1">
-                {secondaryPath?.title}
-              </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-white/12">
+              <div className="rounded-xl bg-[#070B18]/75 border border-white/10 p-3.5">
+                <p className="text-xs text-[#9CA3AF] mb-1.5">Weekly Target</p>
+                <KitStatChip icon="growth-chart" label={`${result.weeklyTargetXp} XP / wk`} tone="lime" />
+              </div>
+              <div className="rounded-xl bg-[#070B18]/75 border border-white/10 p-3.5">
+                <p className="text-xs text-[#9CA3AF] mb-1.5">Difficulty Pacing</p>
+                <KitDifficultyBadge difficulty={result.answers.experienceLevel} />
+              </div>
+              <div className="rounded-xl bg-[#070B18]/75 border border-white/10 p-3.5">
+                <p className="text-xs text-[#9CA3AF]">Complementary Skill</p>
+                <p className="font-display text-sm font-semibold text-[#BAE6FD] mt-1">
+                  {secondaryPath?.title}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -221,21 +225,24 @@ export function AssessmentPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 md:px-6 py-8 md:py-12 space-y-8">
-      <div>
-        <div className="flex items-center justify-between gap-4 mb-2">
-          <span className="text-xs font-semibold text-[#B6F36A] inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Skill Calibration Assessment</span>
-          </span>
-          <span className="font-mono-num text-xs text-[#9CA3AF] tabular-nums">
-            Step {step} of 4
-          </span>
+    <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-10 space-y-6">
+      <div className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/25 bg-[#080D1F] p-5 sm:p-6">
+        <SectionBackdrop section="assessment" variant="banner" />
+        <div className="relative z-10 space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs font-semibold text-[#38BDF8] inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#B6F36A]" aria-hidden="true" />
+              <span>Skill Calibration Assessment</span>
+            </span>
+            <span className="font-mono-num text-xs text-[#D1D5DB] tabular-nums">
+              Step {step} of 4 · {progressPct}%
+            </span>
+          </div>
+          <XpProgressTrack variant="compact" percent={progressPct} />
         </div>
-        <XpProgressTrack variant="compact" percent={progressPct} />
       </div>
 
-      <div className="sq-kit-card rounded-2xl p-6 md:p-8 space-y-6">
+      <div className="sq-card-cyan rounded-2xl p-6 md:p-8 space-y-6">
         {step === 1 && (
           <>
             <div>

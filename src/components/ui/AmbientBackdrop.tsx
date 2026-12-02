@@ -28,12 +28,12 @@ export function AmbientBackdrop() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
-      {/* Purple Ambient Radial Glows */}
-      <div className="absolute -top-24 right-[-10%] w-[300px] sm:w-[480px] lg:w-[640px] h-[300px] sm:h-[480px] lg:h-[640px] rounded-full bg-[#8B5CF6]/18 blur-[110px] lg:blur-[130px]" />
-      <div className="absolute top-[25%] -left-32 w-[260px] sm:w-[400px] lg:w-[520px] h-[260px] sm:h-[400px] lg:h-[520px] rounded-full bg-[#6D28D9]/15 blur-[110px] lg:blur-[130px]" />
-      <div className="absolute bottom-[-12%] right-[12%] w-[280px] sm:w-[420px] lg:w-[560px] h-[220px] sm:h-[320px] lg:h-[420px] rounded-full bg-[#8B5CF6]/12 blur-[120px] lg:blur-[140px]" />
+      {/* Balanced Midnight-Navy, Cyan, Violet & Subtle Magenta Glows */}
+      <div className="absolute -top-24 right-[-10%] w-[300px] sm:w-[480px] lg:w-[640px] h-[300px] sm:h-[480px] lg:h-[640px] rounded-full bg-[#38BDF8]/10 blur-[120px] lg:blur-[140px]" />
+      <div className="absolute top-[18%] -left-32 w-[260px] sm:w-[400px] lg:w-[520px] h-[260px] sm:h-[400px] lg:h-[520px] rounded-full bg-[#8B5CF6]/14 blur-[120px] lg:blur-[140px]" />
+      <div className="absolute bottom-[-12%] right-[14%] w-[280px] sm:w-[420px] lg:w-[560px] h-[220px] sm:h-[320px] lg:h-[420px] rounded-full bg-[#E879F9]/8 blur-[130px] lg:blur-[150px]" />
 
-      {/* Abstract Flowing Purple Ribbon Shapes & Subtle Glowing Particles */}
+      {/* Abstract Flowing Ribbon Shapes & Subtle Glowing Particles */}
       <div className="sq-ambient-svg-layer">
         <svg
           viewBox="0 0 1440 900"
@@ -43,9 +43,9 @@ export function AmbientBackdrop() {
         >
         <defs>
           <linearGradient id="sq-wave-1" x1="0" y1="0" x2="1440" y2="500" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0" />
-            <stop offset="45%" stopColor="#8B5CF6" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#C4B5FD" stopOpacity="0.03" />
+            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0" />
+            <stop offset="48%" stopColor="#8B5CF6" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.06" />
           </linearGradient>
           <linearGradient id="sq-wave-2" x1="1440" y1="120" x2="200" y2="800" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.14" />

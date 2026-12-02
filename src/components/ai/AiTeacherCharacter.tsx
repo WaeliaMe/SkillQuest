@@ -14,7 +14,7 @@ export type TeacherCharacterState =
   | 'correcting'
   | 'celebrating';
 
-export type TeacherScaleMode = 'hero' | 'inline-medium' | 'inline-small' | 'compact';
+export type TeacherScaleMode = 'hero' | 'inline-medium' | 'inline-small' | 'compact' | 'hud';
 
 interface AiTeacherCharacterProps {
   state: TeacherCharacterState;
@@ -130,6 +130,7 @@ export function AiTeacherCharacter({
   const isFr = language === 'fr';
   const resolvedScale: TeacherScaleMode = compact ? 'compact' : scaleMode ?? 'hero';
   const isCompactMode = resolvedScale === 'compact';
+  const isHudMode = resolvedScale === 'hud';
   const isInlineMode =
     resolvedScale === 'inline-small' || resolvedScale === 'inline-medium';
   const meta = STATE_META[state] ?? STATE_META.idle;
@@ -151,14 +152,14 @@ export function AiTeacherCharacter({
   const bodyMotion = prefersReducedMotion
     ? undefined
     : isCelebrating
-      ? { y: [0, -8, 0], scale: [1, 1.03, 1] }
+      ? { y: [0, -6, 0], scale: [1, 1.03, 1] }
       : isSpeaking || isPointing
-        ? { y: [0, -4, 0], rotate: [0, 1.1, -0.5, 0] }
+        ? { y: [0, -3, 0], rotate: [0, 1.0, -0.5, 0] }
         : isThinking
-          ? { y: [0, -3, 0], rotate: [0, -1.8, 0] }
+          ? { y: [0, -2, 0], rotate: [0, -1.5, 0] }
           : isCorrecting
-            ? { y: [0, -4, 0], scale: [1, 1.02, 1] }
-            : { y: [0, -3, 0] };
+            ? { y: [0, -3, 0], scale: [1, 1.02, 1] }
+            : { y: [0, -2, 0] };
 
   const bodyTransition = prefersReducedMotion
     ? undefined
@@ -169,6 +170,80 @@ export function AiTeacherCharacter({
       };
 
   const imgBroken = Boolean(failedSrcs[spriteSrc]);
+
+  if (isHudMode) {
+    return (
+      <div
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="w-full rounded-2xl border border-[#8B5CF6]/35 bg-[#0A0F24]/95 px-2.5 sm:px-3.5 py-1.5 flex items-center gap-2.5 sm:gap-3 shadow-[0_10px_28px_-12px_rgba(139,92,246,0.55)] select-none"
+      >
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={stateLabel}
+          title={
+            isAr
+              ? 'اسأل المدرس الذكي'
+              : isFr
+                ? 'Demander au Professeur IA'
+                : 'Ask AI Teacher'
+          }
+          className={`relative shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-xl border border-[#A78BFA]/45 bg-[#101735] flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B6F36A] transition-colors ${
+            onClick ? 'cursor-pointer hover:border-[#B6F36A]/75' : 'cursor-default'
+          }`}
+        >
+          <div
+            aria-hidden="true"
+            className={`absolute inset-1 rounded-full blur-md transition-opacity ${meta.haloClass} ${
+              isSpeaking || isPointing ? 'opacity-90' : 'opacity-45'
+            }`}
+          />
+          <motion.div
+            animate={bodyMotion}
+            transition={bodyTransition}
+            className="relative z-10 w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center"
+          >
+            {!imgBroken ? (
+              <img
+                src={spriteSrc}
+                alt={stateLabel}
+                referrerPolicy="no-referrer"
+                onError={() => setFailedSrcs((prev) => ({ ...prev, [spriteSrc]: true }))}
+                className="w-full h-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.75)]"
+              />
+            ) : (
+              <Bot className="w-5 h-5 text-[#B6F36A]" aria-hidden="true" />
+            )}
+          </motion.div>
+        </button>
+
+        {!hideCalloutBubble && (
+          <div
+            className={`flex-1 min-w-0 flex items-center justify-between gap-2.5 ${
+              isAr ? 'text-right' : 'text-left'
+            }`}
+          >
+            <p className="text-xs sm:text-[13px] text-[#F3F4F6] leading-snug line-clamp-2">
+              {calloutText || stateLabel}
+            </p>
+            {(isSpeaking || isPointing || isListening) && !prefersReducedMotion && (
+              <div className="shrink-0 flex items-center gap-[2.5px] h-4" aria-hidden="true">
+                {[6, 12, 9, 14, 7].map((h, i) => (
+                  <motion.span
+                    key={i}
+                    style={{ height: `${h}px` }}
+                    animate={{ scaleY: [0.45, 1.15, 0.55] }}
+                    transition={{ duration: 0.65, repeat: Infinity, delay: i * 0.08 }}
+                    className="w-[2.5px] rounded-full bg-[#B6F36A]"
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const wrapperSizeClass =
     resolvedScale === 'compact'

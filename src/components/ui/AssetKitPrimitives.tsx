@@ -38,7 +38,7 @@ export type AssetIconName =
 interface AssetIconProps {
   name: AssetIconName;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-  glow?: 'purple' | 'lime' | 'gold' | 'none';
+  glow?: 'purple' | 'cyan' | 'lime' | 'gold' | 'none';
   dimmed?: boolean;
   className?: string;
 }
@@ -52,7 +52,8 @@ const SIZE_MAP: Record<NonNullable<AssetIconProps['size']>, string> = {
 };
 
 const GLOW_MAP: Record<NonNullable<AssetIconProps['glow']>, string> = {
-  purple: 'drop-shadow-[0_4px_12px_rgba(139,92,246,0.48)]',
+  purple: 'drop-shadow-[0_4px_12px_rgba(139,92,246,0.45)]',
+  cyan: 'drop-shadow-[0_4px_12px_rgba(56,189,248,0.45)]',
   lime: 'drop-shadow-[0_4px_12px_rgba(182,243,106,0.42)]',
   gold: 'drop-shadow-[0_4px_12px_rgba(251,191,36,0.45)]',
   none: '',
@@ -73,6 +74,7 @@ export function AssetIcon({
       loading="lazy"
       decoding="async"
       draggable={false}
+      referrerPolicy="no-referrer"
       className={`object-contain select-none shrink-0 transition-transform duration-200 ${SIZE_MAP[size]} ${
         dimmed ? 'grayscale opacity-50' : GLOW_MAP[glow]
       } ${className}`}
@@ -503,6 +505,16 @@ const CATEGORY_SHORT_LABELS: Record<SkillCategoryId, string> = {
   'sports-fitness': 'Fitness',
 };
 
+const TECH_CYAN_CATEGORIES = new Set<SkillCategoryId>([
+  'programming-software',
+  'artificial-intelligence',
+  'data-analytics',
+  'cybersecurity',
+  'cloud-infrastructure',
+  'engineering-robotics',
+  'blockchain-web3',
+]);
+
 export function KitCategoryBadge({
   categoryId,
   label,
@@ -513,9 +525,14 @@ export function KitCategoryBadge({
   className?: string;
 }) {
   const normalized = normalizeCategoryId(categoryId);
+  const isTech = TECH_CYAN_CATEGORIES.has(normalized);
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide bg-gradient-to-b from-[#3B2178]/85 to-[#22144B]/95 text-[#EDE9FE] border border-[#8B5CF6]/55 shadow-[0_0_12px_-4px_rgba(139,92,246,0.65)] whitespace-nowrap ${className}`}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide border whitespace-nowrap ${
+        isTech
+          ? 'bg-gradient-to-b from-[#0E2B48]/90 to-[#09182D]/95 text-[#BAE6FD] border-[#38BDF8]/45'
+          : 'bg-gradient-to-b from-[#2E1B62]/85 to-[#1B113C]/95 text-[#EDE9FE] border-[#8B5CF6]/45'
+      } ${className}`}
     >
       {label ?? CATEGORY_SHORT_LABELS[normalized]}
     </span>
@@ -531,10 +548,10 @@ export function KitDifficultyBadge({
 }) {
   const styles =
     difficulty === 'Beginner'
-      ? 'from-[#28421B]/85 to-[#162614]/95 text-[#D9F99D] border-[#B6F36A]/55 shadow-[0_0_12px_-4px_rgba(182,243,106,0.5)]'
+      ? 'from-[#1E351A]/90 to-[#122012]/95 text-[#D9F99D] border-[#B6F36A]/45'
       : difficulty === 'Intermediate'
-      ? 'from-[#3B2178]/85 to-[#22144B]/95 text-[#DDD6FE] border-[#A78BFA]/55 shadow-[0_0_12px_-4px_rgba(139,92,246,0.55)]'
-      : 'from-[#5B184B]/85 to-[#2E0F2A]/95 text-[#FBCFE8] border-[#E879F9]/55 shadow-[0_0_12px_-4px_rgba(232,121,249,0.5)]';
+      ? 'from-[#102A46]/90 to-[#0B192E]/95 text-[#BAE6FD] border-[#38BDF8]/45'
+      : 'from-[#4E1642]/90 to-[#290D26]/95 text-[#FBCFE8] border-[#E879F9]/45';
 
   return (
     <span
@@ -553,15 +570,19 @@ export function KitStatChip({
 }: {
   icon: AssetIconName;
   label: string;
-  tone?: 'default' | 'lime' | 'purple';
+  tone?: 'default' | 'lime' | 'purple' | 'cyan' | 'gold';
   className?: string;
 }) {
   const toneClasses =
     tone === 'lime'
-      ? 'border-[#B6F36A]/40 bg-[#121A26]/90 text-[#D9F99D] shadow-[0_0_14px_-6px_rgba(182,243,106,0.45)]'
+      ? 'border-[#B6F36A]/40 bg-[#0D1A18]/90 text-[#D9F99D]'
+      : tone === 'cyan'
+      ? 'border-[#38BDF8]/45 bg-[#091A2E]/90 text-[#BAE6FD]'
+      : tone === 'gold'
+      ? 'border-[#FBBF24]/45 bg-[#1F180D]/90 text-[#FDE68A]'
       : tone === 'purple'
-      ? 'border-[#8B5CF6]/45 bg-[#161534]/90 text-[#EDE9FE] shadow-[0_0_14px_-6px_rgba(139,92,246,0.5)]'
-      : 'border-[#8B5CF6]/30 bg-[#11152A]/90 text-[#E5E7EB]';
+      ? 'border-[#8B5CF6]/45 bg-[#161534]/90 text-[#EDE9FE]'
+      : 'border-white/14 bg-[#0D1324]/90 text-[#D1D5DB]';
 
   return (
     <span

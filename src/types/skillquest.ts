@@ -428,7 +428,9 @@ export type ImageQualityMode = 'lite' | 'hd';
 
 export type ImageProviderChoice = 'auto' | 'gemini' | 'openai';
 
-export type VoiceTierMode = 'gemini_lite' | 'gemini_studio' | 'browser';
+export type PresentationAspectRatio = '16:9' | '4:3' | '1:1' | '9:16';
+
+export type VoiceTierMode = 'gemini_lite';
 
 export interface VideoLessonScene {
   id: string;

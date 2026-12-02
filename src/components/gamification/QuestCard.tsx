@@ -49,13 +49,13 @@ export function QuestCard({
           onOpen(quest.id);
         }
       }}
-      className={`sq-kit-card-interactive rounded-2xl p-4 sm:p-5 flex flex-col justify-between cursor-pointer group relative overflow-hidden ${
+      className={`sq-card-interactive rounded-2xl p-4 sm:p-5 flex flex-col justify-between cursor-pointer group relative overflow-hidden ${
         completed ? 'border-[#B6F36A]/45' : ''
       }`}
     >
       <div
-        className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl opacity-20 group-hover:opacity-35 transition-opacity"
-        style={{ background: completed ? '#B6F36A' : '#8B5CF6' }}
+        className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl opacity-16 group-hover:opacity-28 transition-opacity"
+        style={{ background: completed ? '#B6F36A' : '#38BDF8' }}
         aria-hidden="true"
       />
 
@@ -98,7 +98,8 @@ export function QuestCard({
               loading="lazy"
               decoding="async"
               draggable={false}
-              className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_22px_rgba(139,92,246,0.5)] transition-transform duration-300 group-hover:scale-105"
+              referrerPolicy="no-referrer"
+              className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_22px_rgba(56,189,248,0.35)] transition-transform duration-300 group-hover:scale-105"
             />
           </div>
 
@@ -178,9 +179,9 @@ export function DailyQuestSpotlightCard({
     : 0;
 
   return (
-    <div className="sq-kit-card rounded-2xl p-6 relative overflow-hidden">
+    <div className="sq-card-cyan rounded-2xl p-6 relative overflow-hidden">
       <div
-        className="pointer-events-none absolute -top-20 -right-12 w-56 h-56 rounded-full bg-[#8B5CF6]/20 blur-3xl"
+        className="pointer-events-none absolute -top-20 -right-12 w-56 h-56 rounded-full bg-[#38BDF8]/15 blur-3xl"
         aria-hidden="true"
       />
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">

@@ -9,6 +9,10 @@ import {
 import { WorkspaceSectionNav } from './components/layout/WorkspaceSectionNav';
 import { AmbientBackdrop } from './components/ui/AmbientBackdrop';
 import { AuthModal } from './components/ui/AuthModal';
+import {
+  mapViewToSectionBackdrop,
+  SectionBackdrop,
+} from './components/ui/SectionBackdrop';
 import { ToastBanner } from './components/ui/ToastBanner';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SkillQuestProvider, useSkillQuest } from './context/SkillQuestContext';
@@ -34,6 +38,7 @@ function SkillQuestShell() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const isLanding = currentView === 'landing';
   const hideOuterWorkspaceChrome = currentView === 'sub-skill' && isLessonTheaterActive;
+  const ambientSection = mapViewToSectionBackdrop(currentView);
 
   const renderView = () => {
     switch (currentView) {
@@ -108,11 +113,12 @@ function SkillQuestShell() {
 
   return (
     <div className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex">
+      {ambientSection && <SectionBackdrop section={ambientSection} variant="ambient" />}
       <AmbientBackdrop />
       {!hideOuterWorkspaceChrome && <WorkspaceSidebar />}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         {!hideOuterWorkspaceChrome && <WorkspaceTopBar />}
-        <main className={`flex-1 ${hideOuterWorkspaceChrome ? 'pb-4' : 'pb-24 md:pb-12'}`}>
+        <main className={`flex-1 ${hideOuterWorkspaceChrome ? 'pb-0' : 'pb-24 md:pb-12'}`}>
           {sectionGroup && (
             <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pt-5 -mb-2">
               <WorkspaceSectionNav group={sectionGroup} />

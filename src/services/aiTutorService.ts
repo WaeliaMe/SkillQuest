@@ -152,8 +152,12 @@ export interface AiTutorServiceAdapter {
     prompt: string;
     quality?: ImageQualityMode;
     providerPreference?: ImageProviderChoice;
-    aspectRatio?: '16:9' | '4:3' | '1:1';
+    aspectRatio?: '16:9' | '4:3' | '1:1' | '9:16';
     useSearchGrounding?: boolean;
+    sceneNumber?: number;
+    totalScenes?: number;
+    lessonTitle?: string;
+    language?: LearningLanguage;
   }) => Promise<{
     dataUrl: string;
     model: string;
@@ -801,6 +805,10 @@ export const aiTutorService: AiTutorServiceAdapter = {
     providerPreference = 'auto',
     aspectRatio = '16:9',
     useSearchGrounding = false,
+    sceneNumber,
+    totalScenes,
+    lessonTitle,
+    language,
   }) {
     const res = await fetch('/api/tutor/generate-image', {
       method: 'POST',
@@ -815,6 +823,10 @@ export const aiTutorService: AiTutorServiceAdapter = {
         providerPreference,
         aspectRatio,
         useSearchGrounding,
+        sceneNumber,
+        totalScenes,
+        lessonTitle,
+        language,
       }),
     });
 

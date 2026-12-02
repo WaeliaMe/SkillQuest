@@ -301,7 +301,7 @@ export function GamificationIconContainer({
 }: {
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg';
-  tone?: 'purple' | 'lime' | 'gold';
+  tone?: 'purple' | 'lime' | 'gold' | 'cyan';
   className?: string;
 }) {
   const sizeClass =
@@ -312,6 +312,8 @@ export function GamificationIconContainer({
       ? 'border-[#B6F36A]/40 bg-gradient-to-br from-[#233223]/90 via-[#151E32] to-[#0E1526] shadow-[0_0_20px_-6px_rgba(182,243,106,0.45)]'
       : tone === 'gold'
       ? 'border-amber-300/40 bg-gradient-to-br from-[#2F2418]/90 via-[#181D32] to-[#0E1424] shadow-[0_0_20px_-6px_rgba(251,191,36,0.45)]'
+      : tone === 'cyan'
+      ? 'border-[#38BDF8]/40 bg-gradient-to-br from-[#0F2744]/90 via-[#0E1832] to-[#080F22] shadow-[0_0_20px_-6px_rgba(56,189,248,0.45)]'
       : 'border-[#8B5CF6]/40 bg-gradient-to-br from-[#251E4A]/90 via-[#151C32] to-[#0E1424] shadow-[0_0_22px_-6px_rgba(139,92,246,0.5)]';
 
   return (

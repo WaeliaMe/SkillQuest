@@ -14,6 +14,7 @@ import {
   KitStatChip,
 } from '../components/ui/AssetKitPrimitives';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { PortfolioProject, ProjectStatus } from '../types/skillquest';
 
@@ -30,65 +31,69 @@ export function PortfolioPage() {
   const verifiedCount = profile.portfolioProjects.filter((p) => p.status === 'Verified').length;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-[#B6F36A] mb-1">Proof of Value</p>
-          <h1 className="font-display text-2xl md:text-3xl font-bold tracking-tight text-[#F3F4F6]">
-            Project Portfolio
-          </h1>
-          <p className="text-sm text-[#9CA3AF] mt-1">
-            Completed quest deliverables, evaluation notes, and demonstrated workplace skills.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div
-            role="group"
-            aria-label="Filter projects by status"
-            className="inline-flex items-center p-1 rounded-xl border border-[#8B5CF6]/20 bg-[#0D1322]"
-          >
-            {(['All', 'Verified', 'Under Review'] as const).map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                  statusFilter === status
-                    ? 'sq-btn-primary text-white'
-                    : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                }`}
-              >
-                {status}
-              </button>
-            ))}
+    <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-7">
+      {/* Portfolio Workspace Hero Banner */}
+      <section className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/25 bg-[#080D1F] p-5 sm:p-7 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
+        <SectionBackdrop section="portfolio" variant="banner" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-xl">
+            <p className="text-xs font-semibold text-[#38BDF8] mb-1">Proof of Value</p>
+            <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
+              Project Portfolio
+            </h1>
+            <p className="text-sm text-[#D1D5DB] mt-1">
+              Completed quest deliverables, evaluation notes, and demonstrated workplace skills.
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('quests')}
-            className="sq-btn-primary min-h-[44px] px-4 py-2 rounded-xl text-xs md:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap"
-          >
-            <Target className="w-4 h-4" aria-hidden="true" />
-            <span>New Quest</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div
+              role="group"
+              aria-label="Filter projects by status"
+              className="inline-flex items-center p-1 rounded-xl sq-tab-group"
+            >
+              {(['All', 'Verified', 'Under Review'] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    statusFilter === status
+                      ? 'sq-btn-primary text-white'
+                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('quests')}
+              className="sq-btn-lime min-h-[42px] px-4 py-2 rounded-xl text-xs md:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <Target className="w-4 h-4" aria-hidden="true" />
+              <span>New Quest</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        <div className="sq-kit-card rounded-2xl p-5 flex items-center justify-between gap-3">
+        <div className="sq-card-cyan rounded-2xl p-5 flex items-center justify-between gap-3">
           <div>
             <p className="text-xs text-[#9CA3AF]">Published Projects</p>
-            <p className="font-mono-num text-2xl font-bold text-[#F3F4F6] tabular-nums mt-1">
+            <p className="font-mono-num text-2xl font-bold text-[#BAE6FD] tabular-nums mt-1">
               {profile.portfolioProjects.length}
             </p>
           </div>
           <GamificationIconContainer size="md" tone="purple">
-            <AssetIcon name="briefcase" size="md" glow="purple" />
+            <AssetIcon name="briefcase" size="md" glow="cyan" />
           </GamificationIconContainer>
         </div>
-        <div className="sq-kit-card rounded-2xl p-5 flex items-center justify-between gap-3">
+        <div className="sq-card-lime rounded-2xl p-5 flex items-center justify-between gap-3">
           <div>
             <p className="text-xs text-[#9CA3AF]">Verified Deliverables</p>
             <p className="font-mono-num text-2xl font-bold text-[#B6F36A] tabular-nums mt-1">
@@ -99,15 +104,15 @@ export function PortfolioPage() {
             <AssetIcon name="verified-shield" size="md" glow="lime" />
           </GamificationIconContainer>
         </div>
-        <div className="col-span-2 sm:col-span-1 sq-kit-card rounded-2xl p-5 flex items-center justify-between gap-3">
+        <div className="col-span-2 sm:col-span-1 sq-card-gold rounded-2xl p-5 flex items-center justify-between gap-3">
           <div>
             <p className="text-xs text-[#9CA3AF]">Skills Evidenced</p>
-            <p className="font-mono-num text-2xl font-bold text-[#F3F4F6] tabular-nums mt-1">
+            <p className="font-mono-num text-2xl font-bold text-[#FDE68A] tabular-nums mt-1">
               {profile.skillsProgress.length}
             </p>
           </div>
-          <GamificationIconContainer size="md" tone="purple">
-            <AssetIcon name="certificate" size="md" glow="purple" />
+          <GamificationIconContainer size="md" tone="gold">
+            <AssetIcon name="certificate" size="md" glow="gold" />
           </GamificationIconContainer>
         </div>
       </div>

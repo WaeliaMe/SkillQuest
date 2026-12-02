@@ -32,17 +32,17 @@ export function QuestsPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-7">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <section className="sq-card-cyan rounded-3xl p-5 sm:p-7 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <GamificationIconContainer size="md" tone="purple">
-            <AssetIcon name="target-growth" size="md" glow="purple" />
+          <GamificationIconContainer size="md" tone="cyan">
+            <AssetIcon name="target-growth" size="md" glow="cyan" />
           </GamificationIconContainer>
           <div>
             <p className="text-xs font-semibold text-[#B6F36A] mb-1">Practical Challenges</p>
-            <h1 className="font-display text-2xl md:text-3xl font-bold tracking-tight text-[#F3F4F6]">
+            <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance">
               Skill Quests
             </h1>
-            <p className="text-sm text-[#9CA3AF] mt-1">
+            <p className="text-sm text-[#D1D5DB] mt-1 max-w-2xl">
               Complete structured tasks, submit tangible deliverables, and earn XP toward your next
               rank tier.
             </p>
@@ -53,9 +53,9 @@ export function QuestsPage() {
           icon="quest-checklist"
           label={`${profile.completedQuestIds.length} / ${QUESTS.length} quests completed`}
           tone="lime"
-          className="px-3 py-1.5 text-xs self-start md:self-auto"
+          className="px-3 py-1.5 text-xs self-start md:self-auto shrink-0"
         />
-      </div>
+      </section>
 
       {/* Filters */}
       <div className="space-y-3">
@@ -71,14 +71,14 @@ export function QuestsPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search quests by title or topic..."
               aria-label="Search quests"
-              className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#8B5CF6]/25 bg-[#161E31] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#8B5CF6]"
+              className="sq-input w-full min-h-[44px] pl-10 pr-4 rounded-xl text-sm"
             />
           </div>
 
           <div
             role="group"
             aria-label="Filter quests by status"
-            className="inline-flex items-center p-1 rounded-xl border border-[#8B5CF6]/20 bg-[#0D1322] self-start overflow-x-auto max-w-full"
+            className="sq-tab-group self-start overflow-x-auto max-w-full"
           >
             {(
               [
@@ -92,7 +92,7 @@ export function QuestsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   statusFilter === tab.id
                     ? 'sq-btn-primary text-white'
                     : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
@@ -108,10 +108,10 @@ export function QuestsPage() {
           <button
             type="button"
             onClick={() => setCategoryFilter('all')}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap ${
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               categoryFilter === 'all'
-                ? 'border-[#8B5CF6] bg-[#8B5CF6]/20 text-[#F3F4F6]'
-                : 'border-white/10 bg-[#161E31] text-[#9CA3AF] hover:text-[#F3F4F6]'
+                ? 'border-[#38BDF8]/65 bg-[#38BDF8]/15 text-[#BAE6FD]'
+                : 'border-white/10 bg-[#0A1024] text-[#9CA3AF] hover:text-[#F3F4F6] hover:border-white/20'
             }`}
           >
             All Domains
@@ -121,10 +121,10 @@ export function QuestsPage() {
               key={cat.id}
               type="button"
               onClick={() => setCategoryFilter(cat.id)}
-              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 categoryFilter === cat.id
-                  ? 'border-[#8B5CF6] bg-[#8B5CF6]/20 text-[#F3F4F6]'
-                  : 'border-white/10 bg-[#161E31] text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  ? 'border-[#38BDF8]/65 bg-[#38BDF8]/15 text-[#BAE6FD]'
+                  : 'border-white/10 bg-[#0A1024] text-[#9CA3AF] hover:text-[#F3F4F6] hover:border-white/20'
               }`}
             >
               {cat.shortName}

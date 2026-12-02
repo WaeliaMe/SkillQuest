@@ -1226,6 +1226,52 @@ async function startServer() {
     }
   });
 
+  function stripTextForSpeech(raw: string): string {
+    return raw
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/[\r\n]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function ensureWavBase64(base64Audio: string): string {
+    const rawBuf = Buffer.from(base64Audio, 'base64');
+    if (
+      rawBuf.length >= 12 &&
+      rawBuf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      rawBuf.subarray(8, 12).toString('ascii') === 'WAVE'
+    ) {
+      return base64Audio;
+    }
+    // Wrap raw 24kHz 16-bit mono PCM in a standard 44-byte RIFF/WAVE header
+    const sampleRate = 24000;
+    const numChannels = 1;
+    const bitsPerSample = 16;
+    const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+    const blockAlign = (numChannels * bitsPerSample) / 8;
+    const dataSize = rawBuf.length;
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0);
+    header.writeUInt32LE(36 + dataSize, 4);
+    header.write('WAVE', 8);
+    header.write('fmt ', 12);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(numChannels, 22);
+    header.writeUInt32LE(sampleRate, 24);
+    header.writeUInt32LE(byteRate, 28);
+    header.writeUInt16LE(blockAlign, 32);
+    header.writeUInt16LE(bitsPerSample, 34);
+    header.write('data', 36);
+    header.writeUInt32LE(dataSize, 40);
+    return Buffer.concat([header, rawBuf]).toString('base64');
+  }
+
   app.post('/api/tutor/tts', async (req: Request, res: Response) => {
     if (!isSameOriginOrClientHeader(req)) {
       res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
@@ -1235,65 +1281,55 @@ async function startServer() {
     const apiKey = getConfiguredGeminiApiKey();
     if (!apiKey) {
       res.status(503).json({
-        error: 'Gemini Voice TTS is unconfigured. Falling back to browser speech.',
+        error: 'Gemini Voice TTS is unconfigured.',
         code: 'TTS_UNAVAILABLE',
       });
       return;
     }
 
-    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
+    const text = stripTextForSpeech(rawText).slice(0, 1750);
     const language =
       req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
-    const requestedVoice = typeof req.body?.voiceName === 'string' ? req.body.voiceName : 'Kore';
-    const voiceTier = req.body?.voiceTier === 'studio' ? 'studio' : 'lite';
-    const ttsModel =
-      voiceTier === 'studio' ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-lite-tts';
-    const ALLOWED_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
-    const voiceName = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : 'Kore';
+    // Lock to ONE single consistent clear voice across the entire app
+    const voiceName = 'Kore';
 
-    if (!text || text.length > 1800) {
+    if (!text) {
       res.status(400).json({
-        error: 'TTS text must be between 1 and 1800 characters.',
+        error: 'TTS text must be non-empty.',
         code: 'INVALID_INPUT',
       });
       return;
     }
 
     try {
-      const ai = new GoogleGenAI({
+      // Speech generation calls require apiVersion: 'v1beta'
+      const ttsAi = new GoogleGenAI({
         apiKey,
         httpOptions: {
+          apiVersion: 'v1beta',
           timeout: 25_000,
           headers: { 'User-Agent': 'aistudio-build' },
         },
       });
 
       const stylePrompt =
-        voiceTier === 'studio'
-          ? language === 'ar'
-            ? 'Warm, expressive, human-like conversational AI tutor speaking naturally like an interactive voice assistant'
-            : language === 'fr'
-              ? 'Warm, expressive, natural conversational French tutor speaking with lively clarity'
-              : 'Warm, expressive, natural conversational AI mentor speaking with engaging pacing and clarity'
-          : language === 'ar'
-            ? 'Warm, encouraging, articulate Arabic teacher explaining concepts clearly'
-            : language === 'fr'
-              ? 'Warm, encouraging, articulate French teacher explaining concepts clearly'
-              : 'Warm, encouraging, articulate English skill mentor teaching clearly';
+        language === 'ar'
+          ? 'Warm, encouraging, crystal-clear Arabic educator speaking naturally at a steady teaching pace'
+          : language === 'fr'
+            ? 'Warm, encouraging, crystal-clear French educator speaking naturally at a steady teaching pace'
+            : 'Warm, encouraging, crystal-clear skill mentor speaking naturally at a steady teaching pace';
 
-      const modelsToTry =
-        ttsModel === 'gemini-3.8-flash-tts'
-          ? ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']
-          : ['gemini-3.8-flash-lite-tts'];
+      const modelsToTry = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
 
       let base64Audio: string | undefined;
-      let usedTtsModel = ttsModel;
+      let usedTtsModel = 'gemini-3.8-flash-lite-tts';
       let lastTtsErr: unknown;
 
       for (const candidateModel of modelsToTry) {
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
-            const response = await ai.models.generateContent({
+            const response = await ttsAi.models.generateContent({
               model: candidateModel,
               contents: [
                 {
@@ -1322,18 +1358,18 @@ async function startServer() {
             const candidateAudio =
               response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
             if (candidateAudio) {
-              base64Audio = candidateAudio;
+              base64Audio = ensureWavBase64(candidateAudio);
               usedTtsModel = candidateModel;
               break;
             }
           } catch (attemptErr: unknown) {
             lastTtsErr = attemptErr;
             if (isTransientHighDemandError(attemptErr) && attempt === 0) {
-              await new Promise((resolve) => setTimeout(resolve, 650));
+              await new Promise((resolve) => setTimeout(resolve, 500));
               continue;
             }
             if (!isTransientHighDemandError(attemptErr)) {
-              throw attemptErr;
+              break;
             }
           }
         }
@@ -1371,82 +1407,296 @@ async function startServer() {
     { dataUrl: string; model: string; provider: 'gemini' | 'openai'; caption?: string }
   >();
 
-  async function generateWithGeminiImage(
+  function isPaidKeyOrQuotaLockError(errMsg: string): boolean {
+    const lower = errMsg.toLowerCase();
+    if (
+      lower.includes('limit: 0') ||
+      lower.includes('free tier') ||
+      lower.includes('free_tier') ||
+      lower.includes('freetier') ||
+      lower.includes('billing_hard_limit') ||
+      lower.includes('insufficient_quota') ||
+      lower.includes('api_key_invalid') ||
+      lower.includes('api key not valid') ||
+      lower.includes('paid') ||
+      lower.includes('403') ||
+      lower.includes('permission_denied') ||
+      lower.includes('permission') ||
+      lower.includes('not enabled') ||
+      lower.includes('failed_precondition')
+    ) {
+      return true;
+    }
+    if (lower.includes('billing') && !lower.includes('retry in')) {
+      return true;
+    }
+    return false;
+  }
+
+  const geminiPaidRasterBlockedUntil = new Map<string, number>();
+
+  function sanitizeSvgMarkup(raw: string): string | null {
+    let cleaned = raw
+      .replace(/^```(?:svg|xml|html)?\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim();
+
+    const startIdx = cleaned.search(/<svg\b/i);
+    const endIdx = cleaned.lastIndexOf('</svg>');
+    if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+      return null;
+    }
+
+    cleaned = cleaned.slice(startIdx, endIdx + 6);
+
+    // Strip dangerous/external tags and attributes while keeping rich SVG vector geometry
+    cleaned = cleaned
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+      .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+      .replace(/<object[\s\S]*?<\/object>/gi, '')
+      .replace(/<embed[^>]*\/?>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript\s*:/gi, '')
+      .replace(/\s(?:xlink:)?href\s*=\s*(?:"https?:[^"]*"|'https?:[^']*')/gi, '')
+      .replace(/\ssrc\s*=\s*(?:"https?:[^"]*"|'https?:[^']*')/gi, '')
+      // Escape bare ampersands so SVG XML always parses cleanly in <img> tags
+      .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+
+    if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(cleaned)) {
+      cleaned = cleaned.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+
+    return cleaned;
+  }
+
+  async function generateWithGeminiFreeVector(
     apiKey: string,
-    styledPrompt: string,
-    quality: 'lite' | 'hd',
-    aspectRatio: '16:9' | '4:3' | '1:1',
-    useSearchGrounding: boolean
+    sceneConcept: string,
+    _quality: 'lite' | 'hd',
+    aspectRatio: '16:9' | '4:3' | '1:1' | '9:16',
+    slideMeta?: {
+      sceneNumber?: number;
+      totalScenes?: number;
+      lessonTitle?: string;
+      language?: 'en' | 'ar' | 'fr';
+    }
   ): Promise<{ dataUrl: string; model: string; provider: 'gemini'; caption?: string }> {
-    const modelName =
-      quality === 'hd' ? 'gemini-nano-banana-2.1' : 'gemini-3.1-flash-lite-image';
+    const dims =
+      aspectRatio === '9:16'
+        ? { w: 720, h: 1120 }
+        : aspectRatio === '1:1'
+          ? { w: 960, h: 960 }
+          : aspectRatio === '4:3'
+            ? { w: 1120, h: 840 }
+            : { w: 1440, h: 810 };
+
     const ai = new GoogleGenAI({
       apiKey,
       httpOptions: {
-        timeout: 40_000,
+        timeout: 24_000,
         headers: { 'User-Agent': 'aistudio-build' },
       },
     });
 
-    const config: Record<string, unknown> = {
-      imageConfig:
-        quality === 'hd' ? { aspectRatio, imageSize: '1K' } : { aspectRatio },
-      abortSignal: AbortSignal.timeout(40_000),
-    };
+    const isPortrait = aspectRatio === '9:16';
+    const hasArabicChars =
+      slideMeta?.language === 'ar' || /[\u0600-\u06FF]/.test(sceneConcept);
+    const sceneBadge =
+      slideMeta?.sceneNumber && slideMeta?.totalScenes
+        ? hasArabicChars
+          ? `المشهد ${slideMeta.sceneNumber} من ${slideMeta.totalScenes}`
+          : slideMeta?.language === 'fr'
+            ? `Scène ${slideMeta.sceneNumber} / ${slideMeta.totalScenes}`
+            : `Scene ${slideMeta.sceneNumber} / ${slideMeta.totalScenes}`
+        : hasArabicChars
+          ? 'شريحة تعليمية'
+          : 'Slide 01';
 
-    if (quality === 'hd' && useSearchGrounding) {
-      config.tools = [
-        {
-          googleSearch: {
-            searchTypes: {
-              webSearch: {},
-              imageSearch: {},
-            },
-          },
-        },
-      ];
-    }
+    const vectorPrompt = [
+      `Design a museum-grade, Keynote/presentation-caliber educational SVG slide (output ONLY valid raw <svg>...</svg> markup, NO markdown fences, NO extra prose).`,
+      `Root tag MUST be: <svg viewBox="0 0 ${dims.w} ${dims.h}" xmlns="http://www.w3.org/2000/svg">`,
+      `Presentation Context:`,
+      slideMeta?.lessonTitle ? `- Lesson: ${slideMeta.lessonTitle}` : '',
+      `- Slide Indicator Badge MUST appear cleanly inside the top header of this SVG slide: "${sceneBadge}"`,
+      `- Slide Content & Visual Concept: ${sceneConcept}`,
+      `Layout & Responsive Composition (${isPortrait ? 'MOBILE PORTRAIT 9:16 — TALL & AIRY' : 'DESKTOP WIDESCREEN 16:9 — CINEMATIC PRESENTATION'}):`,
+      isPortrait
+        ? `- Use a spacious vertical 3-band presentation layout across 720x1120 so there is zero empty dead space AND zero overcrowding:
+  1) Top Header Band (y: 44..175): integrated pill badge "${sceneBadge}", crisp main title (26-30px bold), subtle glowing divider line.
+  2) Hero Diagram & Explanatory Illustration Band (y: 200..660): central educational diagram, illustrated workflow, concept nodes, or visual metaphor with custom vector icons and glowing arrows connecting clear steps.
+  3) Key Takeaways & Supporting Mini-Visual Band (y: 690..1050): 2-3 clean spacious explanation cards with generous breathing room (gap >= 24px) and a concise highlighted bottom takeaway bar.`
+        : `- Use an executive 2-column widescreen presentation deck layout across 1440x810:
+  1) Top Header Band (y: 40..145): integrated slide pill "${sceneBadge}" on one side, crisp main slide headline (28-34px bold) + subtle subtitle/accent line.
+  2) Left/Primary Zone (~58% width): rich illustrated educational diagram, process flowchart, architecture stack, data chart, or visual comparison with custom geometric vector icons, glowing arrows, and crisp labels.
+  3) Right/Supporting Zone (~36% width): 2-3 clean structured teaching cards or an extra explanatory mini-illustration showing "How it works" / practical example so the student grasps it at a glance.
+  4) Bottom Takeaway Strip (y: 710..770): clean single-line highlighted takeaway banner inside safe margin.`,
+      `Visual Style & Legibility Rules:`,
+      `- Background: Deep midnight-navy gradient (#070B19 to #0E1530) with subtle atmospheric radial light orbs and faint dot-matrix/blueprint lines (opacity 0.07).`,
+      `- Color Palette: Electric cyan (#38BDF8), royal violet (#8B5CF6), neon lime (#B6F36A), and warm gold (#FBBF24); crisp off-white (#F8FAFC) headings and high-contrast slate (#CBD5E1) sublabels.`,
+      `- Generous Margins & Zero Text Overflow: Maintain >= 44px outer safe margin, >= 24px card spacing, concise labels (2-6 words per box) centered cleanly inside generously sized rounded cards so NO text ever clips or touches borders. Use font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif".`,
+      hasArabicChars
+        ? `- Arabic Presentation Mode: Render headings, badge ("${sceneBadge}"), diagram labels, and explanation points in crystal-clear natural Arabic (or concise bilingual technical keywords where helpful), keeping plenty of horizontal width inside boxes so Arabic text fits cleanly without clipping.`
+        : `- Keep copy scannable, concise, and presentation-grade (never walls of tiny text).`,
+      `- Strictly valid XML (<defs> gradients, proper closing tags, escape & as &amp;, total size ~5KB–16KB).`,
+    ]
+      .filter(Boolean)
+      .join('\n');
 
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: {
-        parts: [{ text: styledPrompt }],
-      },
-      config,
-    });
+    const candidateModels: Array<{ model: string; useLowThinking?: boolean }> = [
+      { model: 'gemini-3.1-flash-lite' },
+      { model: 'gemini-4-hydrogen', useLowThinking: true },
+    ];
 
-    let dataUrl = '';
-    let caption = '';
+    let lastErr: unknown = null;
+    for (const candidate of candidateModels) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const response = await ai.models.generateContent({
+            model: candidate.model,
+            contents: vectorPrompt,
+            config: candidate.useLowThinking
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : undefined,
+          });
 
-    for (const part of response.candidates?.[0]?.content?.parts ?? []) {
-      if (part.inlineData?.data && !dataUrl) {
-        const mime = part.inlineData.mimeType ?? 'image/png';
-        dataUrl = `data:${mime};base64,${part.inlineData.data}`;
-      } else if (part.text) {
-        caption = `${caption} ${part.text}`.trim();
+          const svg = sanitizeSvgMarkup(response.text ?? '');
+          if (svg && svg.length > 260) {
+            const base64 = Buffer.from(svg, 'utf8').toString('base64');
+            return {
+              dataUrl: `data:image/svg+xml;base64,${base64}`,
+              model: `${candidate.model} (Presentation Slide)`,
+              provider: 'gemini',
+              caption: 'Educational presentation slide generated by Gemini',
+            };
+          }
+        } catch (err: unknown) {
+          lastErr = err;
+          if (!isTransientHighDemandError(err)) break;
+        }
       }
     }
 
-    if (!dataUrl) {
-      throw new Error('Gemini image model returned no image bytes.');
-    }
+    throw lastErr instanceof Error ? lastErr : new Error('Gemini free vector generation failed.');
+  }
 
-    return {
-      dataUrl,
-      model: modelName,
-      provider: 'gemini',
-      caption: caption || undefined,
+  async function generateWithGeminiImage(
+    apiKey: string,
+    styledPrompt: string,
+    quality: 'lite' | 'hd',
+    aspectRatio: '16:9' | '4:3' | '1:1' | '9:16',
+    useSearchGrounding: boolean
+  ): Promise<{ dataUrl: string; model: string; provider: 'gemini'; caption?: string }> {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: 45_000,
+        headers: { 'User-Agent': 'aistudio-build' },
+      },
+    });
+
+    const invokeModel = async (
+      modelName: 'gemini-3.1-flash-lite-image' | 'gemini-nano-banana-2.1',
+      withSearch: boolean
+    ) => {
+      const config: Record<string, unknown> = {
+        imageConfig:
+          modelName === 'gemini-nano-banana-2.1'
+            ? { aspectRatio, imageSize: '1K' }
+            : { aspectRatio },
+      };
+
+      if (modelName === 'gemini-nano-banana-2.1' && withSearch) {
+        config.tools = [
+          {
+            googleSearch: {
+              searchTypes: {
+                webSearch: {},
+                imageSearch: {},
+              },
+            },
+          },
+        ];
+      }
+
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents: {
+          parts: [{ text: styledPrompt }],
+        },
+        config,
+      });
+
+      let dataUrl = '';
+      let caption = '';
+
+      for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+        if (part.inlineData?.data && !dataUrl) {
+          const mime = part.inlineData.mimeType ?? 'image/png';
+          dataUrl = `data:${mime};base64,${part.inlineData.data}`;
+        } else if (part.text) {
+          caption = `${caption} ${part.text}`.trim();
+        }
+      }
+
+      if (!dataUrl) {
+        const finishReason = response.candidates?.[0]?.finishReason;
+        throw new Error(
+          finishReason
+            ? `Gemini image model returned no image (${finishReason}).`
+            : 'Gemini image model returned no image bytes.'
+        );
+      }
+
+      return {
+        dataUrl,
+        model: modelName,
+        provider: 'gemini' as const,
+        caption: caption || undefined,
+      };
     };
+
+    const primaryModel: 'gemini-3.1-flash-lite-image' | 'gemini-nano-banana-2.1' =
+      quality === 'hd' ? 'gemini-nano-banana-2.1' : 'gemini-3.1-flash-lite-image';
+
+    try {
+      return await invokeModel(primaryModel, quality === 'hd' && useSearchGrounding);
+    } catch (firstErr: unknown) {
+      const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      if (isPaidKeyOrQuotaLockError(msg)) {
+        throw firstErr;
+      }
+
+      if (primaryModel === 'gemini-nano-banana-2.1') {
+        if (useSearchGrounding) {
+          try {
+            return await invokeModel('gemini-nano-banana-2.1', false);
+          } catch (noToolErr: unknown) {
+            const noToolMsg = noToolErr instanceof Error ? noToolErr.message : String(noToolErr);
+            if (isPaidKeyOrQuotaLockError(noToolMsg)) {
+              throw noToolErr;
+            }
+          }
+        }
+        return await invokeModel('gemini-3.1-flash-lite-image', false);
+      }
+
+      throw firstErr;
+    }
   }
 
   async function generateWithOpenAiImage(
     apiKey: string,
     styledPrompt: string,
     quality: 'lite' | 'hd',
-    aspectRatio: '16:9' | '4:3' | '1:1'
+    aspectRatio: '16:9' | '4:3' | '1:1' | '9:16'
   ): Promise<{ dataUrl: string; model: string; provider: 'openai'; caption?: string }> {
     const gptImageSize =
-      aspectRatio === '1:1' ? '1024x1024' : '1536x1024';
+      aspectRatio === '1:1'
+        ? '1024x1024'
+        : aspectRatio === '9:16'
+          ? '1024x1536'
+          : '1536x1024';
 
     const callOpenAi = async (model: 'gpt-image-1' | 'dall-e-3') => {
       const payload: Record<string, unknown> =
@@ -1460,7 +1710,12 @@ async function startServer() {
           : {
               model: 'dall-e-3',
               prompt: styledPrompt,
-              size: aspectRatio === '1:1' ? '1024x1024' : '1792x1024',
+              size:
+                aspectRatio === '1:1'
+                  ? '1024x1024'
+                  : aspectRatio === '9:16'
+                    ? '1024x1792'
+                    : '1792x1024',
               quality: quality === 'hd' ? 'hd' : 'standard',
               response_format: 'b64_json',
             };
@@ -1521,7 +1776,7 @@ async function startServer() {
     const openAiKey = getConfiguredOpenAiApiKey();
     if (!geminiKey && !openAiKey) {
       res.status(503).json({
-        error: 'Configure GEMINI_API_KEY or OPENAI_API_KEY in Secrets to enable AI illustrations.',
+        error: 'Configure GEMINI_API_KEY in Secrets to enable AI illustrations.',
         code: 'AI_UNAVAILABLE',
       });
       return;
@@ -1530,26 +1785,41 @@ async function startServer() {
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
     const quality = req.body?.quality === 'hd' ? 'hd' : 'lite';
     const providerPreference =
-      req.body?.providerPreference === 'gemini' || req.body?.providerPreference === 'openai'
+      req.body?.providerPreference === 'gemini' ||
+      req.body?.providerPreference === 'openai' ||
+      req.body?.providerPreference === 'auto'
         ? req.body.providerPreference
-        : 'auto';
+        : 'gemini';
     const useSearchGrounding = Boolean(req.body?.useSearchGrounding) && quality === 'hd';
-    const aspectRatio: '16:9' | '4:3' | '1:1' =
+    const aspectRatio: '16:9' | '4:3' | '1:1' | '9:16' =
       req.body?.aspectRatio === '1:1' ||
       req.body?.aspectRatio === '4:3' ||
+      req.body?.aspectRatio === '9:16' ||
       req.body?.aspectRatio === '16:9'
         ? req.body.aspectRatio
         : '16:9';
+    const sceneNumber =
+      typeof req.body?.sceneNumber === 'number' && req.body.sceneNumber > 0
+        ? Math.floor(req.body.sceneNumber)
+        : undefined;
+    const totalScenes =
+      typeof req.body?.totalScenes === 'number' && req.body.totalScenes > 0
+        ? Math.floor(req.body.totalScenes)
+        : undefined;
+    const lessonTitle =
+      typeof req.body?.lessonTitle === 'string' ? req.body.lessonTitle.trim().slice(0, 120) : undefined;
+    const slideLanguage: 'en' | 'ar' | 'fr' =
+      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
 
-    if (!prompt || prompt.length < 4 || prompt.length > 1500) {
+    if (!prompt || prompt.length < 4 || prompt.length > 2000) {
       res.status(400).json({
-        error: 'Image prompt must be between 4 and 1500 characters.',
+        error: 'Image prompt must be between 4 and 2000 characters.',
         code: 'INVALID_INPUT',
       });
       return;
     }
 
-    const cacheKey = `${providerPreference}::${quality}::${aspectRatio}::${useSearchGrounding ? 'g' : 'n'}::${prompt.toLowerCase()}`;
+    const cacheKey = `${providerPreference}::${quality}::${aspectRatio}::${slideLanguage}::${sceneNumber ?? 0}/${totalScenes ?? 0}::${useSearchGrounding ? 'g' : 'n'}::${prompt.toLowerCase()}`;
     const cached = sceneImageCache.get(cacheKey);
     if (cached) {
       res.json({ ...cached, cached: true });
@@ -1557,77 +1827,136 @@ async function startServer() {
     }
 
     const styledPrompt = [
-      'Clean modern educational visual illustration for an interactive digital classroom whiteboard.',
+      'Clean modern educational presentation slide visual for an interactive digital classroom.',
       'Deep midnight navy backdrop (#0A0D1E) with crisp violet (#8B5CF6), sky cyan (#38BDF8), and neon lime (#B6F36A) highlights.',
-      'Clear visual focal diagram/illustration with high contrast, sleek 3D vector aesthetic, zero cluttered paragraphs of tiny text.',
+      'Clear visual focal diagram/illustration with high contrast, sleek 3D vector aesthetic, structured layout, zero cluttered paragraphs.',
+      sceneNumber && totalScenes ? `Include subtle header tag "Scene ${sceneNumber}/${totalScenes}".` : '',
       `Scene concept: ${prompt}`,
-    ].join(' ');
+    ]
+      .filter(Boolean)
+      .join(' ');
 
-    const order: Array<'gemini' | 'openai'> =
-      providerPreference === 'openai'
-        ? ['openai', 'gemini']
-        : providerPreference === 'gemini'
-          ? ['gemini', 'openai']
-          : geminiKey && openAiKey
-            ? ['gemini', 'openai']
-            : openAiKey
-              ? ['openai']
-              : ['gemini'];
+    const storeAndRespond = (result: {
+      dataUrl: string;
+      model: string;
+      provider: 'gemini' | 'openai';
+      caption?: string;
+    }) => {
+      if (sceneImageCache.size >= 64) {
+        const oldestKey = sceneImageCache.keys().next().value;
+        if (oldestKey) sceneImageCache.delete(oldestKey);
+      }
+      sceneImageCache.set(cacheKey, result);
+      res.json({ ...result, cached: false });
+    };
 
+    const geminiKeyHash = geminiKey
+      ? crypto.createHash('sha256').update(geminiKey).digest('hex').slice(0, 16)
+      : '';
+
+    const tryGeminiFreeOrPaid = async (): Promise<
+      | { dataUrl: string; model: string; provider: 'gemini'; caption?: string }
+      | null
+    > => {
+      if (!geminiKey) return null;
+      const blockedUntil = geminiPaidRasterBlockedUntil.get(geminiKeyHash) ?? 0;
+      if (Date.now() > blockedUntil) {
+        try {
+          return await generateWithGeminiImage(
+            geminiKey,
+            styledPrompt,
+            quality,
+            aspectRatio,
+            useSearchGrounding
+          );
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (!isPaidKeyOrQuotaLockError(msg)) {
+            throw err;
+          }
+          geminiPaidRasterBlockedUntil.set(geminiKeyHash, Date.now() + 120_000);
+        }
+      }
+      return await generateWithGeminiFreeVector(geminiKey, prompt, quality, aspectRatio, {
+        sceneNumber,
+        totalScenes,
+        lessonTitle,
+        language: slideLanguage,
+      });
+    };
+
+    let primaryError: unknown = null;
     let lastError: unknown = null;
 
-    for (const engine of order) {
-      if (engine === 'gemini' && !geminiKey) continue;
-      if (engine === 'openai' && !openAiKey) continue;
-
-      try {
-        const result =
-          engine === 'openai'
-            ? await generateWithOpenAiImage(openAiKey!, styledPrompt, quality, aspectRatio)
-            : await generateWithGeminiImage(
-                geminiKey!,
-                styledPrompt,
-                quality,
-                aspectRatio,
-                useSearchGrounding
-              );
-
-        if (sceneImageCache.size >= 64) {
-          const oldestKey = sceneImageCache.keys().next().value;
-          if (oldestKey) sceneImageCache.delete(oldestKey);
+    if (providerPreference === 'openai') {
+      if (openAiKey) {
+        try {
+          const result = await generateWithOpenAiImage(openAiKey, styledPrompt, quality, aspectRatio);
+          storeAndRespond(result);
+          return;
+        } catch (err: unknown) {
+          primaryError = err;
+          lastError = err;
         }
-        sceneImageCache.set(cacheKey, result);
-        res.json({ ...result, cached: false });
-        return;
-      } catch (err: unknown) {
-        lastError = err;
-        // In auto mode, continue seamlessly to the next available provider
-        if (providerPreference !== 'auto') {
-          break;
+      } else {
+        primaryError = new Error('OpenAI API key is not configured.');
+      }
+    } else if (providerPreference === 'gemini') {
+      if (geminiKey) {
+        try {
+          const result = await tryGeminiFreeOrPaid();
+          if (result) {
+            storeAndRespond(result);
+            return;
+          }
+        } catch (err: unknown) {
+          primaryError = err;
+          lastError = err;
+        }
+      }
+    } else {
+      // Auto: try Gemini (paid raster or free vector) first, then OpenAI if configured
+      if (geminiKey) {
+        try {
+          const result = await tryGeminiFreeOrPaid();
+          if (result) {
+            storeAndRespond(result);
+            return;
+          }
+        } catch (err: unknown) {
+          if (!primaryError) primaryError = err;
+          lastError = err;
+        }
+      }
+      if (openAiKey) {
+        try {
+          const result = await generateWithOpenAiImage(openAiKey, styledPrompt, quality, aspectRatio);
+          storeAndRespond(result);
+          return;
+        } catch (err: unknown) {
+          if (!primaryError) primaryError = err;
+          lastError = err;
         }
       }
     }
 
-    const errMsg = lastError instanceof Error ? lastError.message : 'AI image generation failed.';
+    const chosenError = primaryError ?? lastError;
+    const errMsg = chosenError instanceof Error ? chosenError.message : 'AI image generation failed.';
     const lower = errMsg.toLowerCase();
-    if (
-      lower.includes('billing') ||
-      lower.includes('paid') ||
-      lower.includes('403') ||
-      lower.includes('permission') ||
-      lower.includes('not enabled') ||
-      lower.includes('failed_precondition')
-    ) {
+
+    if (isPaidKeyOrQuotaLockError(errMsg)) {
       res.status(402).json({
         error:
-          'AI illustration generation requires a paid Gemini or OpenAI API key. Using interactive visual fallback.',
+          providerPreference === 'openai'
+            ? 'OpenAI image generation requires an active billing balance on your OpenAI API key.'
+            : 'Gemini image generation requires a valid API key in Settings > Secrets.',
         code: 'PAID_KEY_REQUIRED',
       });
       return;
     }
     if (lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')) {
       res.status(429).json({
-        error: 'Image generation rate limit reached temporarily.',
+        error: 'Image generation rate limit reached temporarily. Please retry in a moment.',
         code: 'RATE_LIMITED',
       });
       return;

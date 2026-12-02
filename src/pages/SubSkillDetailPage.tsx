@@ -19,6 +19,7 @@ import {
   KitDifficultyBadge,
   KitStatChip,
 } from '../components/ui/AssetKitPrimitives';
+import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { QUESTS, SKILL_CATEGORIES } from '../data/catalog';
 import {
@@ -29,6 +30,7 @@ import {
   SUB_SKILLS,
 } from '../data/taxonomy';
 import { aiTutorService, TutorStatusInfo } from '../services/aiTutorService';
+import { unlockAudioEngine } from '../services/voiceAudioEngine';
 
 export function SubSkillDetailPage() {
   const {
@@ -124,6 +126,7 @@ export function SubSkillDetailPage() {
   }, []);
 
   const handleLaunchTheater = (lessonId: string) => {
+    unlockAudioEngine();
     openSubSkillLesson(subSkill.id, lessonId);
     setTheaterOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -193,9 +196,10 @@ export function SubSkillDetailPage() {
         </div>
       </div>
 
-      {/* Sub-Skill & Learning Path Header Card */}
-      <section className="sq-kit-card rounded-2xl p-5 md:p-7 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      {/* Sub-Skill & Learning Path Header Card with Lesson Backdrop */}
+      <section className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/25 bg-[#080D1F] p-5 md:p-7 space-y-5 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
+        <SectionBackdrop section="lesson" variant="banner" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start gap-4 min-w-0">
             <GamificationIconContainer
               size="lg"
@@ -204,7 +208,7 @@ export function SubSkillDetailPage() {
               <AssetIcon
                 name={assetName}
                 size="lg"
-                glow={continueInfo.progressPercent >= 100 ? 'lime' : 'purple'}
+                glow={continueInfo.progressPercent >= 100 ? 'lime' : 'cyan'}
               />
             </GamificationIconContainer>
 
@@ -216,26 +220,11 @@ export function SubSkillDetailPage() {
                 <KitStatChip
                   icon="learn-books"
                   label={`${continueInfo.completedCount}/${continueInfo.totalCount} lessons`}
-                  tone="purple"
+                  tone="cyan"
                 />
-                {tutorStatus && (
-                  <span
-                    className={`font-mono-num text-[11px] px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1.5 ${
-                      tutorStatus.available
-                        ? 'border-[#B6F36A]/45 bg-[#B6F36A]/10 text-[#B6F36A]'
-                        : 'border-amber-400/45 bg-amber-500/10 text-amber-200'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        tutorStatus.available ? 'bg-[#B6F36A]' : 'bg-amber-400'
-                      }`}
-                    />
-                    <span>
-                      {tutorStatus.available
-                        ? tr('Interactive AI Teacher Ready', 'المعلّم الذكي جاهز', 'Professeur IA prêt')
-                        : tr('AI Key Needed', 'مفتاح الذكاء مطلوب', 'Clé IA requise')}
-                    </span>
+                {tutorStatus && !tutorStatus.available && (
+                  <span className="font-mono-num text-[11px] text-amber-300">
+                    · {tr('AI Key Needed', 'مفتاح الذكاء مطلوب', 'Clé IA requise')}
                   </span>
                 )}
               </div>
@@ -287,16 +276,18 @@ export function SubSkillDetailPage() {
           </div>
         </div>
 
-        <XpProgressTrack
-          variant="xp"
-          percent={continueInfo.progressPercent}
-          currentValueLabel={tr(
-            `${continueInfo.completedCount} of ${continueInfo.totalCount} lessons complete`,
-            `${continueInfo.completedCount} من ${continueInfo.totalCount} دروس مكتملة`,
-            `${continueInfo.completedCount} sur ${continueInfo.totalCount} leçons`
-          )}
-          targetValueLabel={tr('Path Mastery', 'إتقان المسار', 'Maîtrise du parcours')}
-        />
+        <div className="relative z-10">
+          <XpProgressTrack
+            variant="xp"
+            percent={continueInfo.progressPercent}
+            currentValueLabel={tr(
+              `${continueInfo.completedCount} of ${continueInfo.totalCount} lessons complete`,
+              `${continueInfo.completedCount} من ${continueInfo.totalCount} دروس مكتملة`,
+              `${continueInfo.completedCount} sur ${continueInfo.totalCount} leçons`
+            )}
+            targetValueLabel={tr('Path Mastery', 'إتقان المسار', 'Maîtrise du parcours')}
+          />
+        </div>
       </section>
 
       {/* Curriculum Modules & Lessons Syllabus Grid */}

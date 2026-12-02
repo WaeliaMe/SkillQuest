@@ -177,7 +177,7 @@ export function WorkspaceSidebar() {
   return (
     <aside
       aria-label="Workspace navigation"
-      className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-[#8B5CF6]/20 bg-[#0B0F1E]/90 backdrop-blur-xl min-h-screen sticky top-0 h-screen justify-between p-5 z-20"
+      className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-white/10 bg-[#070B18]/92 backdrop-blur-xl min-h-screen sticky top-0 h-screen justify-between p-5 z-20"
     >
       <div className="space-y-6 overflow-y-auto pr-1">
         <div className="px-2 pt-1">
@@ -277,8 +277,8 @@ export function WorkspaceSidebar() {
           onClick={() => navigate('profile')}
           className={`w-full rounded-xl border p-2.5 flex items-center gap-3 text-left transition-colors ${
             currentView === 'profile'
-              ? 'border-[#8B5CF6] bg-[#8B5CF6]/20'
-              : 'border-[#8B5CF6]/25 bg-[#151C32] hover:border-[#8B5CF6]/60'
+              ? 'border-[#38BDF8]/55 bg-[#38BDF8]/12'
+              : 'border-white/10 bg-[#0D1326] hover:border-[#38BDF8]/40'
           }`}
         >
           <LevelEmblem level={levelInfo.level} size="sm" />
@@ -377,7 +377,7 @@ export function WorkspaceTopBar() {
   );
 
   return (
-    <header className="sticky top-0 z-30 h-[52px] lg:h-16 border-b border-[#8B5CF6]/20 bg-[#0D1222]/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 h-[52px] lg:h-16 border-b border-white/10 bg-[#070B18]/88 backdrop-blur-xl">
       <div className="h-full px-4 md:px-6 lg:px-8 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -387,7 +387,7 @@ export function WorkspaceTopBar() {
           >
             <SkillQuestLogo variant="horizontal" size="sm" />
           </button>
-          <span className="hidden lg:inline-block font-display text-sm font-semibold text-[#D1D5DB]">
+          <span className="hidden lg:inline-block font-display text-sm font-semibold text-[#D1D5DB] whitespace-nowrap">
             {VIEW_LABELS[currentView]}
           </span>
         </div>
@@ -403,7 +403,7 @@ export function WorkspaceTopBar() {
                 onClick={() => navigate(item.id)}
                 className={`text-xs font-semibold py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'border-[#8B5CF6] text-[#F3F4F6]'
+                    ? 'border-[#38BDF8] text-[#F3F4F6]'
                     : 'border-transparent text-[#9CA3AF] hover:text-[#F3F4F6]'
                 }`}
               >
@@ -423,14 +423,14 @@ export function WorkspaceTopBar() {
             }}
             aria-expanded={toolsOpen}
             aria-label="Open learning tools and progress menu"
-            className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+            className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               isSecondaryActive
-                ? 'border-[#8B5CF6] bg-[#8B5CF6]/20 text-[#F3F4F6]'
-                : 'border-[#8B5CF6]/25 bg-[#151C32] hover:border-[#8B5CF6]/60 text-[#D1D5DB]'
+                ? 'border-[#38BDF8]/55 bg-[#38BDF8]/15 text-[#F3F4F6]'
+                : 'border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-[#D1D5DB]'
             }`}
           >
             <span>Tools</span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#C4B5FD]" />
+            <ChevronDown className="w-3.5 h-3.5 text-[#38BDF8]" />
           </button>
 
           <button
@@ -441,18 +441,20 @@ export function WorkspaceTopBar() {
             }}
             aria-label="Open notifications"
             aria-expanded={notifOpen}
-            className="relative w-10 h-10 rounded-xl border border-[#8B5CF6]/25 bg-[#151C32] hover:border-[#8B5CF6]/60 flex items-center justify-center text-[#C4B5FD] transition-colors"
+            className="relative w-10 h-10 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 flex items-center justify-center text-[#D1D5DB] transition-colors shrink-0"
           >
-            <Bell className="w-4 h-4" strokeWidth={1.85} />
+            <Bell className={`w-4 h-4 ${!unreadRead ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}`} strokeWidth={1.85} />
             {!unreadRead && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#B6F36A]" />
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B6F36A] text-[#070B18] font-mono-num text-[10px] font-bold flex items-center justify-center tabular-nums">
+                {notifications.length}
+              </span>
             )}
           </button>
 
           <button
             type="button"
             onClick={() => navigate('profile')}
-            className="min-h-[40px] pl-1.5 pr-3 py-1 rounded-xl border border-[#8B5CF6]/25 bg-[#151C32] hover:border-[#8B5CF6]/60 text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[40px] pl-1.5 pr-3 py-1 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
           >
             {profile.avatarUrl ? (
               <SafeImage
@@ -578,7 +580,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[#8B5CF6]/25 bg-[#0B0F1E]/95 backdrop-blur-xl pb-safe"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-white/12 bg-[#070B18]/96 backdrop-blur-xl pb-safe"
     >
       <div className="grid grid-cols-5 h-16 items-center">
         {tabs.map((tab) => {
@@ -594,7 +596,7 @@ export function MobileBottomNav() {
               }`}
             >
               <Icon
-                className={`w-5 h-5 ${active ? 'text-[#8B5CF6]' : 'text-[#C4B5FD]/80'}`}
+                className={`w-5 h-5 ${active ? 'text-[#38BDF8]' : 'text-[#9CA3AF]'}`}
                 strokeWidth={1.85}
               />
               <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">

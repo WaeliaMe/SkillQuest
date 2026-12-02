@@ -13,9 +13,9 @@ import { SkillCategoryId } from '../../types/skillquest';
 import {
   AssetIcon,
   AssetIconName,
-  MountainBackdrop,
   PlatformStage,
 } from '../ui/AssetKitPrimitives';
+import { SectionBackdrop } from '../ui/SectionBackdrop';
 import { LevelEmblem } from './LevelEmblem';
 import { XpProgressTrack } from './XpProgressTrack';
 
@@ -448,14 +448,9 @@ export function SkillMapSection() {
   return (
     <section
       aria-labelledby="skill-map-heading"
-      className="relative rounded-3xl border border-[#8B5CF6]/30 bg-gradient-to-b from-[#131932]/95 via-[#0E1326]/95 to-[#090D1B]/98 p-5 sm:p-7 lg:p-8 overflow-hidden shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85),0_0_40px_-15px_rgba(139,92,246,0.28)]"
+      className="relative rounded-3xl border border-[#38BDF8]/25 bg-[#080D1E] p-5 sm:p-7 lg:p-8 overflow-hidden shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85),0_0_40px_-15px_rgba(56,189,248,0.2)]"
     >
-      {/* Atmospheric Extracted 3D Mountain Range & Ambient Purple Horizon */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[280px] rounded-full bg-[#8B5CF6]/20 blur-3xl" />
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[420px] h-[200px] rounded-full bg-[#7C3AED]/20 blur-3xl" />
-        <MountainBackdrop className="h-32 sm:h-40 md:h-48" opacity={0.48} />
-      </div>
+      <SectionBackdrop section="skill-map" variant="banner" />
 
       {/* Top Header + Demo Badge + Timeframe Filter */}
       <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
@@ -463,18 +458,18 @@ export function SkillMapSection() {
           <div className="flex flex-wrap items-center gap-2.5">
             <h2
               id="skill-map-heading"
-              className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F3F4F6]"
+              className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance"
             >
               My Skill Map
             </h2>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border border-[#8B5CF6]/35 bg-[#19203E]/90 text-[#DDD6FE]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border border-[#38BDF8]/35 bg-[#0B142C]/90 text-[#BAE6FD]">
               <Info className="w-3 h-3 text-[#B6F36A]" aria-hidden="true" />
               {usingSampleDemo
                 ? 'Demo Preview Data'
                 : `Synced to ${profile.displayName.split(' ')[0]}'s Demo Profile`}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1">
+          <p className="text-xs sm:text-sm text-[#D1D5DB] mt-1">
             A visual overview of your skills, progress, and growth areas.
           </p>
         </div>
@@ -484,7 +479,7 @@ export function SkillMapSection() {
             <button
               type="button"
               onClick={() => setPreviewSampleOnFresh((prev) => !prev)}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#B6F36A]/40 bg-[#B6F36A]/10 hover:bg-[#B6F36A]/20 text-xs font-semibold text-[#B6F36A] transition-colors"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#B6F36A]/40 bg-[#B6F36A]/10 hover:bg-[#B6F36A]/20 text-xs font-semibold text-[#B6F36A] transition-colors whitespace-nowrap shrink-0"
             >
               {previewSampleOnFresh ? 'Show Actual (0%)' : 'Preview Sample Radar'}
             </button>
@@ -493,14 +488,14 @@ export function SkillMapSection() {
           <div
             role="group"
             aria-label="Growth trend timeframe"
-            className="inline-flex items-center p-1 rounded-xl border border-[#8B5CF6]/30 bg-[#0B0F1E]/90"
+            className="sq-tab-group"
           >
             {(['7D', '30D', '90D', 'All'] as const).map((range) => (
               <button
                 key={range}
                 type="button"
                 onClick={() => setTimeRange(range)}
-                className={`min-h-[34px] px-3 sm:px-3.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                className={`min-h-[34px] px-3 sm:px-3.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
                   timeRange === range
                     ? 'sq-btn-primary text-white'
                     : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
@@ -513,12 +508,12 @@ export function SkillMapSection() {
         </div>
       </div>
 
-      {/* Main 3-Column Bento Layout matching Reference */}
+      {/* Main 3-Column Bento Layout */}
       <div className="relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         {/* LEFT COLUMN: Overall Mastery + Next Milestone + Top Strengths */}
         <div className="xl:col-span-3 flex flex-col gap-4 order-2 xl:order-1">
           {/* 1. Overall Mastery Card */}
-          <div className="sq-kit-card rounded-2xl p-5">
+          <div className="sq-card-cyan rounded-2xl p-5">
             <h3 className="font-display text-sm font-bold text-[#F3F4F6] mb-4">
               Overall Mastery
             </h3>
@@ -568,10 +563,10 @@ export function SkillMapSection() {
           </div>
 
           {/* 2. Next Milestone Card */}
-          <div className="sq-kit-card rounded-2xl p-5 space-y-3">
+          <div className="sq-card rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <AssetIcon name="target" size="sm" glow="purple" />
+                <AssetIcon name="target" size="sm" glow="cyan" />
                 <div className="min-w-0">
                   <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Next Milestone</h3>
                   <p className="text-xs text-[#9CA3AF] truncate">
@@ -593,7 +588,7 @@ export function SkillMapSection() {
           </div>
 
           {/* 3. Top Strengths Card */}
-          <div className="sq-kit-card rounded-2xl p-5 flex-1 flex flex-col justify-between">
+          <div className="sq-card-gold rounded-2xl p-5 flex-1 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2.5 mb-4">
                 <AssetIcon name="trophy-laurel" size="sm" glow="gold" />
@@ -649,9 +644,9 @@ export function SkillMapSection() {
               >
                 <defs>
                   <linearGradient id={`radar-fill-${uid}`} x1="60" y1="60" x2="300" y2="300" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#C4B5FD" stopOpacity="0.62" />
+                    <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.52" />
                     <stop offset="50%" stopColor="#8B5CF6" stopOpacity="0.45" />
-                    <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.6" />
+                    <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.58" />
                   </linearGradient>
                   <filter id={`radar-glow-${uid}`} x="-30%" y="-30%" width="160%" height="160%">
                     <feGaussianBlur stdDeviation="5" result="blur" />
@@ -668,8 +663,8 @@ export function SkillMapSection() {
                   cy={cy}
                   r={maxR + 26}
                   fill="none"
-                  stroke="#8B5CF6"
-                  strokeOpacity="0.22"
+                  stroke="#38BDF8"
+                  strokeOpacity="0.24"
                   strokeWidth="1.2"
                 />
 
@@ -679,8 +674,8 @@ export function SkillMapSection() {
                     key={ring}
                     points={getHexRingPoints(ring)}
                     fill="none"
-                    stroke={ring === 100 ? '#A78BFA' : '#8B5CF6'}
-                    strokeOpacity={ring === 100 ? 0.55 : 0.22}
+                    stroke={ring === 100 ? '#38BDF8' : '#8B5CF6'}
+                    strokeOpacity={ring === 100 ? 0.45 : 0.24}
                     strokeWidth={ring === 100 ? 1.5 : 1}
                   />
                 ))}
@@ -807,9 +802,9 @@ export function SkillMapSection() {
           </div>
 
           {/* Interactive Selected Skill Node Detail Bar */}
-          <div className="w-full mt-4 rounded-2xl border border-[#8B5CF6]/35 bg-[#0C1122]/90 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="w-full mt-4 rounded-2xl border border-[#38BDF8]/30 bg-[#091023]/92 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <AssetIcon name={selectedAxis.asset} size="md" glow="purple" />
+              <AssetIcon name={selectedAxis.asset} size="md" glow="cyan" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-[#F3F4F6] truncate">
@@ -832,7 +827,7 @@ export function SkillMapSection() {
             <button
               type="button"
               onClick={() => navigate('quest-detail', { questId: selectedAxis.recommendedQuestId })}
-              className="sq-btn-primary text-xs font-semibold px-4 py-2 rounded-full inline-flex items-center justify-center gap-1.5 shrink-0"
+              className="sq-btn-primary text-xs font-semibold px-4 py-2 rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <span>Train Skill</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -843,7 +838,7 @@ export function SkillMapSection() {
         {/* RIGHT COLUMN: Growth Trend + Skill Focus + Mastery Levels */}
         <div className="xl:col-span-3 flex flex-col gap-4 order-3">
           {/* 6. Growth Trend Card */}
-          <div className="sq-kit-card rounded-2xl p-5">
+          <div className="sq-card-cyan rounded-2xl p-5">
             <div className="flex items-start justify-between gap-2 mb-3">
               <div>
                 <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Growth Trend</h3>
@@ -918,7 +913,7 @@ export function SkillMapSection() {
           </div>
 
           {/* 7. Skill Focus Card */}
-          <div className="sq-kit-card rounded-2xl p-5 space-y-3">
+          <div className="sq-card rounded-2xl p-5 space-y-3">
             <div className="flex items-center gap-2.5">
               <AssetIcon name="target-growth" size="sm" glow="lime" />
               <div>
@@ -937,10 +932,10 @@ export function SkillMapSection() {
                       ? navigate('quest-detail', { questId: focus.recommendedQuestId })
                       : navigate('explore', { categoryFilter: focus.categoryId })
                   }
-                  className="w-full text-left rounded-xl border border-white/10 bg-[#0C1122]/85 hover:border-[#8B5CF6]/55 p-3 flex items-center justify-between gap-2.5 transition-colors group"
+                  className="w-full text-left rounded-xl border border-white/10 bg-[#091023]/85 hover:border-[#38BDF8]/55 p-3 flex items-center justify-between gap-2.5 transition-colors group"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <AssetIcon name={focus.asset} size="sm" glow="purple" />
+                    <AssetIcon name={focus.asset} size="sm" glow="cyan" />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[#F3F4F6] group-hover:text-[#B6F36A] truncate transition-colors">
                         {focus.shortLabel}
@@ -957,9 +952,9 @@ export function SkillMapSection() {
           </div>
 
           {/* 8. Mastery Levels Card */}
-          <div className="sq-kit-card rounded-2xl p-5 flex-1">
+          <div className="sq-card-gold rounded-2xl p-5 flex-1">
             <div className="flex items-center gap-2.5 mb-3.5">
-              <AssetIcon name="project-layers" size="sm" glow="purple" />
+              <AssetIcon name="project-layers" size="sm" glow="gold" />
               <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Mastery Levels</h3>
             </div>
 
