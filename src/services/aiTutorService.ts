@@ -1,5 +1,11 @@
 import { SKILL_CATEGORIES } from '../data/catalog';
-import { getAllLessonsForSubSkill, getModulesForSubSkill } from '../data/taxonomy';
+import {
+  getAllLessonsForSubSkill,
+  getLocalizedCategory,
+  getLocalizedSubSkill,
+  getModulesForSubSkill,
+} from '../data/taxonomy';
+import { translateTriOrMulti } from '../lib/languages';
 import type {
   DifficultyLevel,
   ImageProviderChoice,
@@ -136,6 +142,7 @@ export interface AiTutorServiceAdapter {
     lesson: Lesson;
     moduleTitle?: string;
     learnerNotes?: string;
+    language?: LearningLanguage;
   }) => TutorContextSnapshot;
   checkStatus: () => Promise<TutorStatusInfo>;
   requestStudioGuidance: (request: TutorStudioRequest) => Promise<TutorStudioResponse>;
@@ -288,6 +295,7 @@ export function buildTutorContextSnapshot({
   lesson,
   moduleTitle,
   learnerNotes,
+  language,
 }: {
   profile: LearnerProfile;
   learnerLevel: number;
@@ -295,24 +303,35 @@ export function buildTutorContextSnapshot({
   lesson: Lesson;
   moduleTitle?: string;
   learnerNotes?: string;
+  language?: LearningLanguage;
 }): TutorContextSnapshot {
+  const lang = language ?? profile.preferredLanguage ?? 'en';
+  const localizedSub = getLocalizedSubSkill(subSkill, lang);
   const preferredDifficulty: DifficultyLevel =
-    profile.assessmentResult?.answers.experienceLevel ?? subSkill.difficulty;
-  const category = SKILL_CATEGORIES.find((c) => c.id === subSkill.categoryId);
+    profile.assessmentResult?.answers.experienceLevel ?? localizedSub.difficulty;
+  const rawCategory = SKILL_CATEGORIES.find((c) => c.id === localizedSub.categoryId);
+  const category = rawCategory ? getLocalizedCategory(rawCategory, lang) : undefined;
   const resolvedModuleTitle =
     moduleTitle ??
-    getModulesForSubSkill(subSkill.id).find((m) => m.id === lesson.moduleId)?.title ??
-    'Active Module';
+    getModulesForSubSkill(localizedSub.id, lang).find((m) => m.id === lesson.moduleId)?.title ??
+    translateTriOrMulti(lang, {
+      en: 'Active Module',
+      ar: 'الوحدة الحالية',
+      fr: 'Module Actif',
+      es: 'Módulo Activo',
+      de: 'Aktives Modul',
+      tr: 'Aktif Modül',
+    });
 
   return {
     learnerName: profile.displayName,
     learnerLevel,
     preferredDifficulty,
-    categoryId: subSkill.categoryId,
-    categoryName: category?.name ?? subSkill.categoryId,
-    subSkillId: subSkill.id,
-    subSkillName: subSkill.name,
-    learningPathTitle: subSkill.learningPathTitle,
+    categoryId: localizedSub.categoryId,
+    categoryName: category?.name ?? localizedSub.categoryId,
+    subSkillId: localizedSub.id,
+    subSkillName: localizedSub.name,
+    learningPathTitle: localizedSub.learningPathTitle,
     moduleTitle: resolvedModuleTitle,
     lessonId: lesson.id,
     lessonTitle: lesson.title,
@@ -330,59 +349,183 @@ export function buildTutorContextSnapshot({
 
 export function buildLessonCurriculumBoard(
   subSkill: SubSkill,
-  lesson: Lesson
+  lesson: Lesson,
+  language: LearningLanguage = 'en'
 ): LearningBoardData {
-  const cat = subSkill.categoryId;
-  const tag0 = subSkill.tags[0] ?? subSkill.name;
-  const tag1 = subSkill.tags[1] ?? 'Practice';
-  const tag2 = subSkill.tags[2] ?? 'Verification';
+  const localizedSub = getLocalizedSubSkill(subSkill, language);
+  const cat = localizedSub.categoryId;
+  const tag0 = localizedSub.tags[0] ?? localizedSub.name;
+  const tag1 =
+    localizedSub.tags[1] ??
+    translateTriOrMulti(language, {
+      en: 'Practice',
+      ar: 'التطبيق',
+      fr: 'Pratique',
+      es: 'Práctica',
+      de: 'Praxis',
+      tr: 'Uygulama',
+    });
+  const tag2 =
+    localizedSub.tags[2] ??
+    translateTriOrMulti(language, {
+      en: 'Verification',
+      ar: 'التحقق',
+      fr: 'Vérification',
+      es: 'Verificación',
+      de: 'Prüfung',
+      tr: 'Doğrulama',
+    });
+
+  const lblInput = translateTriOrMulti(language, {
+    en: 'Input / Label',
+    ar: 'المدخلات / التعريف',
+    fr: 'Entrée / Libellé',
+    es: 'Entrada / Etiqueta',
+    de: 'Eingabe / Label',
+    tr: 'Girdi / Etiket',
+  });
+  const lblData = translateTriOrMulti(language, {
+    en: 'Structured Data',
+    ar: 'بيانات منظمة',
+    fr: 'Données structurées',
+    es: 'Datos estructurados',
+    de: 'Strukturierte Daten',
+    tr: 'Yapısal Veri',
+  });
+  const lblLogic = translateTriOrMulti(language, {
+    en: 'Logic / State',
+    ar: 'المنطق / الحالة',
+    fr: 'Logique / État',
+    es: 'Lógica / Estado',
+    de: 'Logik / Zustand',
+    tr: 'Mantık / Durum',
+  });
+  const lblCore = translateTriOrMulti(language, {
+    en: 'Core Principle',
+    ar: 'المبدأ الأساسي',
+    fr: 'Principe clé',
+    es: 'Principio clave',
+    de: 'Kernprinzip',
+    tr: 'Temel İlke',
+  });
+  const lblMech = translateTriOrMulti(language, {
+    en: 'Live Mechanism',
+    ar: 'آلية التطبيق',
+    fr: 'Mécanisme concret',
+    es: 'Mecanismo real',
+    de: 'Praxis-Mechanismus',
+    tr: 'Uygulama Mekanizması',
+  });
+  const lblVerified = translateTriOrMulti(language, {
+    en: 'Verified Output',
+    ar: 'المخرج المعتمد',
+    fr: 'Résultat vérifié',
+    es: 'Resultado verificado',
+    de: 'Geprüftes Ergebnis',
+    tr: 'Doğrulanmış Çıktı',
+  });
+  const lblExamplePrefix = translateTriOrMulti(language, {
+    en: 'Practical Example:',
+    ar: 'مثال عملي:',
+    fr: 'Exemple pratique :',
+    es: 'Ejemplo práctico:',
+    de: 'Praxisbeispiel:',
+    tr: 'Uygulamalı Örnek:',
+  });
 
   const baseAnalogy: LearningBoardAnalogyBlock[] =
     cat === 'programming-software'
       ? [
-          { badge: '"Text"', label: tag0, sublabel: 'Input / Label', accent: 'cyan' },
-          { badge: '42', label: tag1, sublabel: 'Structured Data', accent: 'amber' },
-          { badge: 'true', label: tag2, sublabel: 'Logic / State', accent: 'purple' },
+          { badge: '"Text"', label: tag0, sublabel: lblInput, accent: 'cyan' },
+          { badge: '42', label: tag1, sublabel: lblData, accent: 'amber' },
+          { badge: 'true', label: tag2, sublabel: lblLogic, accent: 'purple' },
         ]
       : [
-          { badge: '01', label: lesson.objectives[0]?.split(' ').slice(0, 3).join(' ') || tag0, sublabel: 'Core Principle', accent: 'cyan' },
-          { badge: '02', label: tag1, sublabel: 'Live Mechanism', accent: 'amber' },
-          { badge: '03', label: lesson.exercise.title.split(' ').slice(0, 3).join(' ') || tag2, sublabel: 'Verified Output', accent: 'purple' },
+          {
+            badge: '01',
+            label: lesson.objectives[0]?.split(' ').slice(0, 3).join(' ') || tag0,
+            sublabel: lblCore,
+            accent: 'cyan',
+          },
+          { badge: '02', label: tag1, sublabel: lblMech, accent: 'amber' },
+          {
+            badge: '03',
+            label: lesson.exercise.title.split(' ').slice(0, 3).join(' ') || tag2,
+            sublabel: lblVerified,
+            accent: 'purple',
+          },
         ];
 
-  if (cat === 'data-analytics' || cat === 'finance-business' || cat === 'sales-negotiation') {
+  if (cat === 'data-analytics' || cat === 'finance-business') {
+    const chartTitleSuffix = translateTriOrMulti(language, {
+      en: 'Progression Impact',
+      ar: 'أثر التدرّج في الإتقان',
+      fr: 'Impact de progression',
+      es: 'Impacto de progreso',
+      de: 'Fortschrittswirkung',
+      tr: 'İlerleme Etkisi',
+    });
+    const pieTitleSuffix = translateTriOrMulti(language, {
+      en: 'Focus Allocation',
+      ar: 'توزيع محاور التركيز',
+      fr: 'Répartition du focus',
+      es: 'Distribución del enfoque',
+      de: 'Fokusverteilung',
+      tr: 'Odak Dağılımı',
+    });
     return {
       title: lesson.title,
       type: 'chart',
       summary: lesson.conceptSummary,
       inShort: lesson.objectives[0] ?? lesson.conceptSummary,
-      keywords: subSkill.tags.slice(0, 4),
+      keywords: localizedSub.tags.slice(0, 4),
       shouldShowVisual: true,
       analogyBlocks: baseAnalogy,
       chartData: {
-        title: `${lesson.title} · Progression Impact`,
+        title: `${lesson.title} · ${chartTitleSuffix}`,
         unit: '%',
         showTrendLine: true,
         items: [
-          { label: 'Baseline', value: 32 },
+          {
+            label: translateTriOrMulti(language, {
+              en: 'Baseline',
+              ar: 'البداية',
+              fr: 'Base',
+              es: 'Base',
+              de: 'Basis',
+              tr: 'Başlangıç',
+            }),
+            value: 32,
+          },
           { label: tag0, value: 58 },
           { label: tag1, value: 79 },
-          { label: 'Mastery', value: 94, highlight: true },
+          {
+            label: translateTriOrMulti(language, {
+              en: 'Mastery',
+              ar: 'الإتقان',
+              fr: 'Maîtrise',
+              es: 'Dominio',
+              de: 'Meisterschaft',
+              tr: 'Ustalık',
+            }),
+            value: 94,
+            highlight: true,
+          },
         ],
       },
       pieData: {
-        title: `${subSkill.name} Focus Allocation`,
+        title: `${localizedSub.name} · ${pieTitleSuffix}`,
         slices: [
           { label: tag0, value: 40, detail: lesson.objectives[0] },
           { label: tag1, value: 35, detail: lesson.practicalExample },
           { label: tag2, value: 25, detail: lesson.exercise.title },
         ],
       },
-      keyTakeaways: [...lesson.objectives, `Practical Example: ${lesson.practicalExample}`],
+      keyTakeaways: [...lesson.objectives, `${lblExamplePrefix} ${lesson.practicalExample}`],
     };
   }
 
-  if (cat === 'programming-software' || cat === 'cybersecurity' || cat === 'cloud-infrastructure') {
+  if (cat === 'programming-software' || cat === 'cybersecurity') {
     const starterCode =
       cat === 'cybersecurity'
         ? [
@@ -393,43 +536,34 @@ export function buildLessonCurriculumBoard(
             `  enforceLeastPrivilege: true,`,
             `};`,
           ].join('\n')
-        : cat === 'cloud-infrastructure'
-          ? [
-              `# ${lesson.title}`,
-              `service:`,
-              `  name: "${subSkill.id}"`,
-              `  stage: "${tag0}"`,
-              `  replicas: 3`,
-              `  healthCheck: "/ready"`,
-            ].join('\n')
-          : [
-              `// ${lesson.title}`,
-              `let topic: string = "${tag0}";`,
-              `let step: number = ${lesson.order};`,
-              `let isReady: boolean = true;`,
-            ].join('\n');
+        : [
+            `// ${lesson.title}`,
+            `let topic: string = "${tag0}";`,
+            `let step: number = ${lesson.order};`,
+            `let isReady: boolean = true;`,
+          ].join('\n');
 
     return {
       title: lesson.title,
       type: 'analogy',
       summary: lesson.conceptSummary,
       inShort: lesson.objectives[0] ?? lesson.conceptSummary,
-      keywords: subSkill.tags.slice(0, 4),
+      keywords: localizedSub.tags.slice(0, 4),
       shouldShowVisual: true,
       analogyBlocks: baseAnalogy,
       codeExample: {
-        language: cat === 'cloud-infrastructure' ? 'yaml' : 'typescript',
-        title: cat === 'cloud-infrastructure' ? 'deploy.yaml' : 'index.ts',
+        language: 'typescript',
+        title: 'index.ts',
         code: starterCode,
         caption: lesson.objectives[0],
       },
       diagramNodes: [
-        { label: 'Input / Setup', role: lesson.objectives[0] ?? 'Core Principle' },
-        { label: 'Process Logic', role: lesson.practicalExample },
-        { label: 'Applied Build', role: lesson.exercise.title },
-        { label: 'Verify Output', role: 'Check & Evaluate' },
+        { label: lblInput, role: lesson.objectives[0] ?? lblCore },
+        { label: lblLogic, role: lesson.practicalExample },
+        { label: lblMech, role: lesson.exercise.title },
+        { label: lblVerified, role: tag2 },
       ],
-      keyTakeaways: [...lesson.objectives, `Practical Example: ${lesson.practicalExample}`],
+      keyTakeaways: [...lesson.objectives, `${lblExamplePrefix} ${lesson.practicalExample}`],
     };
   }
 
@@ -438,7 +572,7 @@ export function buildLessonCurriculumBoard(
     type: 'concept_map',
     summary: lesson.conceptSummary,
     inShort: lesson.objectives[0] ?? lesson.conceptSummary,
-    keywords: subSkill.tags.slice(0, 4),
+    keywords: localizedSub.tags.slice(0, 4),
     shouldShowVisual: true,
     analogyBlocks: baseAnalogy,
     conceptMap: {
@@ -447,16 +581,59 @@ export function buildLessonCurriculumBoard(
         { label: tag0, detail: lesson.objectives[0] ?? lesson.conceptSummary },
         { label: tag1, detail: lesson.practicalExample },
         { label: tag2, detail: lesson.exercise.deliverableSteps[0] ?? lesson.exercise.title },
-        { label: 'Outcome', detail: lesson.objectives[lesson.objectives.length - 1] ?? lesson.exercise.prompt },
+        {
+          label: lblVerified,
+          detail: lesson.objectives[lesson.objectives.length - 1] ?? lesson.exercise.prompt,
+        },
       ],
     },
     diagramNodes: [
-      { label: 'Understand', role: lesson.objectives[0] ?? 'Core Principle' },
-      { label: 'Explore', role: lesson.practicalExample },
-      { label: 'Practice', role: lesson.exercise.title },
-      { label: 'Evaluate', role: 'Submit Draft for AI Feedback' },
+      {
+        label: translateTriOrMulti(language, {
+          en: 'Understand',
+          ar: 'الفهم',
+          fr: 'Comprendre',
+          es: 'Comprender',
+          de: 'Verstehen',
+          tr: 'Anla',
+        }),
+        role: lesson.objectives[0] ?? lblCore,
+      },
+      {
+        label: translateTriOrMulti(language, {
+          en: 'Explore',
+          ar: 'الاستكشاف',
+          fr: 'Explorer',
+          es: 'Explorar',
+          de: 'Erkunden',
+          tr: 'Keşfet',
+        }),
+        role: lesson.practicalExample,
+      },
+      {
+        label: translateTriOrMulti(language, {
+          en: 'Practice',
+          ar: 'التطبيق',
+          fr: 'Pratiquer',
+          es: 'Practicar',
+          de: 'Üben',
+          tr: 'Uygula',
+        }),
+        role: lesson.exercise.title,
+      },
+      {
+        label: translateTriOrMulti(language, {
+          en: 'Evaluate',
+          ar: 'التقييم',
+          fr: 'Évaluer',
+          es: 'Evaluar',
+          de: 'Bewerten',
+          tr: 'Değerlendir',
+        }),
+        role: lblVerified,
+      },
     ],
-    keyTakeaways: [...lesson.objectives, `Practical Example: ${lesson.practicalExample}`],
+    keyTakeaways: [...lesson.objectives, `${lblExamplePrefix} ${lesson.practicalExample}`],
   };
 }
 
@@ -465,40 +642,99 @@ export function buildLessonDefaultScenes(
   lesson: Lesson,
   language: LearningLanguage = 'en'
 ): VideoLessonScene[] {
-  const tr = (en: string, ar: string, fr: string) =>
-    language === 'ar' ? ar : language === 'fr' ? fr : en;
-  const cat = subSkill.categoryId;
-  const tag0 = subSkill.tags[0] ?? subSkill.name;
-  const tag1 = subSkill.tags[1] ?? tr('Structure', 'البنية', 'Structure');
-  const tag2 = subSkill.tags[2] ?? tr('Practice', 'تطبيق', 'Pratique');
+  const localizedSub = getLocalizedSubSkill(subSkill, language);
+  const cat = localizedSub.categoryId;
+  const tag0 = localizedSub.tags[0] ?? localizedSub.name;
+  const tag1 =
+    localizedSub.tags[1] ??
+    translateTriOrMulti(language, {
+      en: 'Structure',
+      ar: 'البنية',
+      fr: 'Structure',
+      es: 'Estructura',
+      de: 'Struktur',
+      tr: 'Yapı',
+    });
+  const tag2 =
+    localizedSub.tags[2] ??
+    translateTriOrMulti(language, {
+      en: 'Practice',
+      ar: 'التطبيق',
+      fr: 'Pratique',
+      es: 'Práctica',
+      de: 'Praxis',
+      tr: 'Uygulama',
+    });
 
-  const scene2Kind =
-    cat === 'data-analytics' || cat === 'finance-business' || cat === 'sales-negotiation'
+  const scene3Kind =
+    cat === 'data-analytics' || cat === 'finance-business'
       ? ('chart' as const)
-      : ('diagram' as const);
+      : ('comparison' as const);
+
+  const badgeInput = translateTriOrMulti(language, {
+    en: 'Input',
+    ar: 'المدخل',
+    fr: 'Entrée',
+    es: 'Entrada',
+    de: 'Eingabe',
+    tr: 'Girdi',
+  });
+  const badgeCore = translateTriOrMulti(language, {
+    en: 'Core',
+    ar: 'الأساس',
+    fr: 'Cœur',
+    es: 'Núcleo',
+    de: 'Kern',
+    tr: 'Öz',
+  });
+  const badgeResult = translateTriOrMulti(language, {
+    en: 'Result',
+    ar: 'النتيجة',
+    fr: 'Résultat',
+    es: 'Resultado',
+    de: 'Ergebnis',
+    tr: 'Sonuç',
+  });
 
   return [
     {
       id: `${lesson.id}-scene-1`,
-      title: lesson.title,
+      title: translateTriOrMulti(language, {
+        en: `1. Foundations: ${lesson.title}`,
+        ar: `١. الأساس الذهني: ${lesson.title}`,
+        fr: `1. Fondations : ${lesson.title}`,
+        es: `1. Fundamentos: ${lesson.title}`,
+        de: `1. Grundlagen: ${lesson.title}`,
+        tr: `1. Temeller: ${lesson.title}`,
+      }),
       narration: lesson.conceptSummary,
       visualKind: 'nano_image',
-      imagePrompt: `Clean modern educational illustration explaining "${lesson.title}" in ${subSkill.name}. Show clear visual blocks and flow arrows connecting the core concept.`,
+      imagePrompt: `Clean educational presentation slide explaining "${lesson.title}" (${localizedSub.name}) in ${language === 'ar' ? 'Arabic RTL layout' : 'clear structured layout'} showing core mental model blocks and relationships.`,
       keyword: tag0,
       takeaway: lesson.objectives[0] ?? lesson.conceptSummary,
       accentColor: 'purple',
       highlights: lesson.objectives.slice(0, 3),
       analogyBlocks: [
-        { badge: '"Input"', label: tag0, sublabel: lesson.objectives[0]?.slice(0, 26), accent: 'cyan' },
-        { badge: 'Core', label: tag1, sublabel: lesson.objectives[1]?.slice(0, 26), accent: 'amber' },
-        { badge: 'Result', label: tag2, sublabel: lesson.exercise.title.slice(0, 26), accent: 'purple' },
+        { badge: badgeInput, label: tag0, sublabel: lesson.objectives[0]?.slice(0, 26), accent: 'cyan' },
+        { badge: badgeCore, label: tag1, sublabel: lesson.objectives[1]?.slice(0, 26), accent: 'amber' },
+        { badge: badgeResult, label: tag2, sublabel: lesson.exercise.title.slice(0, 26), accent: 'purple' },
       ],
     },
     {
       id: `${lesson.id}-scene-2`,
-      title: tr('2. Visual Breakdown & Flow', '٢. المخطط والتفصيل البصري', '2. Schéma & Structure'),
-      narration: lesson.objectives.slice(0, 2).join('. ') || lesson.conceptSummary,
-      visualKind: scene2Kind,
+      title: translateTriOrMulti(language, {
+        en: `2. Step-by-Step Mechanics: ${tag0}`,
+        ar: `٢. آلية العمل خطوة بخطوة: ${tag0}`,
+        fr: `2. Mécanisme pas à pas : ${tag0}`,
+        es: `2. Mecánica paso a paso: ${tag0}`,
+        de: `2. Schritt-für-Schritt-Ablauf: ${tag0}`,
+        tr: `2. Adım Adım Mekanik: ${tag0}`,
+      }),
+      narration:
+        lesson.objectives.slice(0, 2).join('. ') ||
+        `${lesson.conceptSummary} ${lesson.exercise.deliverableSteps.join('. ')}`,
+      visualKind: 'diagram',
+      imagePrompt: `Structured educational flow diagram breaking ${tag0} and ${tag1} into three sequential steps with labeled stages.`,
       keyword: tag1,
       takeaway: lesson.objectives[1] ?? lesson.objectives[0] ?? lesson.title,
       accentColor: 'cyan',
@@ -506,13 +742,70 @@ export function buildLessonDefaultScenes(
     },
     {
       id: `${lesson.id}-scene-3`,
-      title: tr('3. Practical Application', '٣. المثال العملي', '3. Exemple pratique'),
+      title: translateTriOrMulti(language, {
+        en: `3. Visual Architecture & Comparison`,
+        ar: `٣. المقارنة والبنية التطبيقية`,
+        fr: `3. Architecture & Comparaison`,
+        es: `3. Arquitectura y Comparación`,
+        de: `3. Architektur & Vergleich`,
+        tr: `3. Görsel Yapı ve Karşılaştırma`,
+      }),
+      narration: translateTriOrMulti(language, {
+        en: `Let us compare effective ${tag1} practice against common beginner mistakes. Focus on keeping every step explicit, measurable, and easy to verify before moving to ${tag2}.`,
+        ar: `لنُقارن الآن بين التطبيق الصحيح لمهارة ${tag1} وبين الأخطاء الشائعة للمبتدئين. ركّز على وضوح الخطوات وسهولة التحقق قبل الانتقال إلى مرحلة ${tag2}.`,
+        fr: `Comparons la bonne pratique de ${tag1} aux erreurs courantes. Gardez chaque étape claire et vérifiable avant ${tag2}.`,
+        es: `Comparemos la práctica efectiva de ${tag1} frente a errores comunes. Mantén cada paso claro antes de avanzar a ${tag2}.`,
+        de: `Vergleichen wir saubere Praxis bei ${tag1} mit typischen Anfängerfehlern. Halte jeden Schritt vor ${tag2} klar prüfbar.`,
+        tr: `${tag1} için doğru yaklaşımı yaygın hatalarla karşılaştıralım. ${tag2} aşamasına geçmeden her adımı net tutun.`,
+      }),
+      visualKind: scene3Kind,
+      imagePrompt: `Clear visual comparison slide contrasting structured best-practice workflow vs ad-hoc mistakes for "${lesson.title}".`,
+      keyword: tag1,
+      takeaway: lesson.objectives[2] ?? lesson.objectives[0] ?? lesson.title,
+      accentColor: 'amber',
+      highlights: lesson.objectives.slice(0, 3),
+    },
+    {
+      id: `${lesson.id}-scene-4`,
+      title: translateTriOrMulti(language, {
+        en: '4. Real-World Applied Walkthrough',
+        ar: '٤. التطبيق العملي والمثال التوضيحي',
+        fr: '4. Mise en Pratique Réelle',
+        es: '4. Caso Práctico Aplicado',
+        de: '4. Praxisbeispiel Schritt für Schritt',
+        tr: '4. Gerçek Dünya Uygulama Örneği',
+      }),
       narration: lesson.practicalExample,
       visualKind: cat === 'finance-business' || cat === 'data-analytics' ? 'pie' : 'example',
-      imagePrompt: `Practical real-world visual scenario showing "${lesson.practicalExample.slice(0, 180)}" with step-by-step highlights.`,
+      imagePrompt: `Practical real-world visual scenario illustrating "${lesson.practicalExample.slice(0, 180)}" with highlighted outcomes.`,
       keyword: tag2,
       takeaway: lesson.exercise.title,
       accentColor: 'lime',
+      highlights: lesson.exercise.deliverableSteps.slice(0, 3),
+    },
+    {
+      id: `${lesson.id}-scene-5`,
+      title: translateTriOrMulti(language, {
+        en: '5. Mastery Check & Ready to Practice',
+        ar: '٥. خلاصة الإتقان والاستعداد للتطبيق',
+        fr: '5. Synthèse & Prêt pour la Pratique',
+        es: '5. Resumen y Listo para Practicar',
+        de: '5. Zusammenfassung & Praxis-Start',
+        tr: '5. Ustalık Özeti ve Pratiğe Geçiş',
+      }),
+      narration: translateTriOrMulti(language, {
+        en: `To lock in ${lesson.title}, review the three key rules you just learned, double-check edge cases in ${tag2}, and launch your guided practice exercise: ${lesson.exercise.title}.`,
+        ar: `لتثبيت فهمك في ${lesson.title}، راجع القواعد الأساسية التي تعلمتها، وتحقق من نقاط ${tag2}، ثم انتقل الآن لحل التمرين التطبيقي: ${lesson.exercise.title}.`,
+        fr: `Pour ancrer ${lesson.title}, révisez les points clés de ${tag2} puis lancez votre exercice guidé : ${lesson.exercise.title}.`,
+        es: `Para consolidar ${lesson.title}, repasa las claves de ${tag2} y pasa al ejercicio práctico: ${lesson.exercise.title}.`,
+        de: `Um ${lesson.title} zu festigen, prüfe die Kernpunkte von ${tag2} und starte jetzt die Übung: ${lesson.exercise.title}.`,
+        tr: `${lesson.title} dersini pekiştirmek için ${tag2} kurallarını gözden geçirin ve uygulamalı alıştırmaya başlayın: ${lesson.exercise.title}.`,
+      }),
+      visualKind: 'nano_image',
+      imagePrompt: `Clean mastery summary infographic recapping ${tag0}, ${tag1}, and ${tag2} leading into practical exercise execution.`,
+      keyword: lesson.exercise.title,
+      takeaway: lesson.exercise.prompt,
+      accentColor: 'purple',
       highlights: lesson.exercise.deliverableSteps.slice(0, 3),
     },
   ];
@@ -520,10 +813,13 @@ export function buildLessonDefaultScenes(
 
 export function deriveLearningMemorySummary(
   profile: LearnerProfile,
-  subSkill: SubSkill
+  subSkill: SubSkill,
+  language?: LearningLanguage
 ): LearningMemoryState {
+  const lang = language ?? profile.preferredLanguage ?? 'en';
+  const localizedSub = getLocalizedSubSkill(subSkill, lang);
   const stored = profile.learningMemory;
-  const lessons = getAllLessonsForSubSkill(subSkill.id);
+  const lessons = getAllLessonsForSubSkill(localizedSub.id, lang);
   const completedSet = new Set(profile.completedLessonIds ?? []);
   const quizScores = profile.lessonQuizScores ?? {};
 
@@ -538,10 +834,31 @@ export function deriveLearningMemorySummary(
   const nextIncomplete = lessons.find((l) => !completedSet.has(l.id));
   const defaultGoal =
     profile.assessmentResult?.answers.careerGoal === 'freelance'
-      ? `Ship verifiable ${subSkill.name} client deliverables`
+      ? translateTriOrMulti(lang, {
+          en: `Ship verifiable ${localizedSub.name} client deliverables`,
+          ar: `إنجاز مشاريع عملية قابلة للتوثيق في ${localizedSub.name}`,
+          fr: `Livrer des projets concrets en ${localizedSub.name}`,
+          es: `Entregar proyectos verificables en ${localizedSub.name}`,
+          de: `Nachweisbare Praxisprojekte in ${localizedSub.name} umsetzen`,
+          tr: `${localizedSub.name} alanında doğrulanabilir çıktılar üret`,
+        })
       : profile.assessmentResult?.answers.careerGoal === 'startup'
-        ? `Apply ${subSkill.name} in an MVP sprint`
-        : `Master ${subSkill.learningPathTitle}`;
+        ? translateTriOrMulti(lang, {
+            en: `Apply ${localizedSub.name} in an MVP sprint`,
+            ar: `تطبيق ${localizedSub.name} في بناء منتج عملي سريع`,
+            fr: `Appliquer ${localizedSub.name} dans un sprint MVP`,
+            es: `Aplicar ${localizedSub.name} en un proyecto MVP`,
+            de: `${localizedSub.name} in einem MVP-Sprint anwenden`,
+            tr: `${localizedSub.name} becerisini bir MVP projesinde uygula`,
+          })
+        : translateTriOrMulti(lang, {
+            en: `Master ${localizedSub.learningPathTitle}`,
+            ar: `إتقان مسار ${localizedSub.learningPathTitle}`,
+            fr: `Maîtriser ${localizedSub.learningPathTitle}`,
+            es: `Dominar ${localizedSub.learningPathTitle}`,
+            de: `${localizedSub.learningPathTitle} meistern`,
+            tr: `${localizedSub.learningPathTitle} yolunda ustalaş`,
+          });
 
   const understoodTopics = Array.from(
     new Set([...(stored?.understoodTopics ?? []), ...inferredUnderstood])
@@ -563,8 +880,22 @@ export function deriveLearningMemorySummary(
   const recommendedNextStep =
     stored?.recommendedNextStep ??
     (nextIncomplete
-      ? `Complete Lesson ${nextIncomplete.order}: ${nextIncomplete.title}`
-      : `Launch a real-world ${subSkill.name} quest in Portfolio`);
+      ? translateTriOrMulti(lang, {
+          en: `Complete Lesson ${nextIncomplete.order}: ${nextIncomplete.title}`,
+          ar: `أكمل الدرس ${nextIncomplete.order}: ${nextIncomplete.title}`,
+          fr: `Terminer la leçon ${nextIncomplete.order} : ${nextIncomplete.title}`,
+          es: `Completar lección ${nextIncomplete.order}: ${nextIncomplete.title}`,
+          de: `Lektion ${nextIncomplete.order} abschließen: ${nextIncomplete.title}`,
+          tr: `Ders ${nextIncomplete.order}'i tamamla: ${nextIncomplete.title}`,
+        })
+      : translateTriOrMulti(lang, {
+          en: `Launch a real-world ${localizedSub.name} quest in Portfolio`,
+          ar: `ابدأ مهمة تطبيقية في ${localizedSub.name} وأضفها لمعرض أعمالك`,
+          fr: `Lancer une quête pratique en ${localizedSub.name}`,
+          es: `Inicia una misión práctica de ${localizedSub.name}`,
+          de: `Starte eine Praxis-Quest für ${localizedSub.name}`,
+          tr: `${localizedSub.name} için uygulamalı bir görev başlat`,
+        }));
 
   return {
     understoodTopics,

@@ -7,9 +7,11 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
-import { QUESTS, XP_PER_LEVEL } from '../../data/catalog';
+import { getLocalizedRankTier, QUESTS, XP_PER_LEVEL } from '../../data/catalog';
 import { normalizeCategoryId } from '../../data/taxonomy';
-import { SkillCategoryId } from '../../types/skillquest';
+import { getUiCopy, translateDifficulty, translateDay } from '../../lib/i18n';
+import { translateTriOrMulti } from '../../lib/languages';
+import { LearningLanguage, SkillCategoryId } from '../../types/skillquest';
 import {
   AssetIcon,
   AssetIconName,
@@ -33,8 +35,8 @@ interface SkillAxisItem {
 }
 
 const MASTERY_TIERS: {
-  id: string;
-  label: string;
+  id: 'expert' | 'advanced' | 'intermediate' | 'beginner';
+  labels: Record<LearningLanguage, string>;
   range: string;
   min: number;
   max: number;
@@ -43,7 +45,7 @@ const MASTERY_TIERS: {
 }[] = [
   {
     id: 'expert',
-    label: 'Expert',
+    labels: { en: 'Expert', ar: 'خبير', fr: 'Expert', es: 'Experto', de: 'Experte', tr: 'Uzman' },
     range: '85 – 100%',
     min: 85,
     max: 100,
@@ -52,7 +54,7 @@ const MASTERY_TIERS: {
   },
   {
     id: 'advanced',
-    label: 'Advanced',
+    labels: { en: 'Advanced', ar: 'متقدم', fr: 'Avancé', es: 'Avanzado', de: 'Fortgeschritten', tr: 'İleri' },
     range: '70 – 84%',
     min: 70,
     max: 84,
@@ -61,7 +63,7 @@ const MASTERY_TIERS: {
   },
   {
     id: 'intermediate',
-    label: 'Intermediate',
+    labels: { en: 'Intermediate', ar: 'متوسط', fr: 'Intermédiaire', es: 'Intermedio', de: 'Mittelstufe', tr: 'Orta' },
     range: '50 – 69%',
     min: 50,
     max: 69,
@@ -70,7 +72,7 @@ const MASTERY_TIERS: {
   },
   {
     id: 'beginner',
-    label: 'Beginner',
+    labels: { en: 'Beginner', ar: 'مبتدئ', fr: 'Débutant', es: 'Principiante', de: 'Anfänger', tr: 'Başlangıç' },
     range: '0 – 49%',
     min: 0,
     max: 49,
@@ -169,7 +171,13 @@ function HexSkillNode({
 }
 
 export function SkillMapSection() {
-  const { profile, levelInfo, navigate } = useSkillQuest();
+  const { profile, levelInfo, navigate, preferredLanguage } = useSkillQuest();
+  const ui = getUiCopy(preferredLanguage);
+  const isAr = preferredLanguage === 'ar';
+  const t = <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }): T =>
+    translateTriOrMulti(preferredLanguage, map);
+  const localizedRank = getLocalizedRankTier(levelInfo.rank, preferredLanguage);
+
   const [timeRange, setTimeRange] = useState<TimeRange>('30D');
   const [selectedAxisId, setSelectedAxisId] = useState<string>('artificial-intelligence');
   const [previewSampleOnFresh, setPreviewSampleOnFresh] = useState(false);
@@ -239,8 +247,8 @@ export function SkillMapSection() {
     return [
       {
         id: 'artificial-intelligence',
-        label: 'Artificial Intelligence',
-        shortLabel: 'AI & Prompts',
+        label: t({ en: 'Artificial Intelligence', ar: 'الذكاء الاصطناعي', fr: 'Intelligence Artificielle', es: 'Inteligencia Artificial', de: 'Künstliche Intelligenz', tr: 'Yapay Zeka' }),
+        shortLabel: t({ en: 'AI & Prompts', ar: 'الذكاء والأوامر', fr: 'IA & Prompts', es: 'IA y Prompts', de: 'KI & Prompts', tr: 'YZ & İstemler' }),
         categoryId: 'artificial-intelligence',
         score: getCategoryScore('artificial-intelligence', 18),
         questsCompleted: findSkillEntry('artificial-intelligence')?.questsCompleted ?? 0,
@@ -249,8 +257,8 @@ export function SkillMapSection() {
       },
       {
         id: 'digital-marketing',
-        label: 'Digital Marketing',
-        shortLabel: 'Digital Marketing',
+        label: t({ en: 'Digital Marketing', ar: 'التسويق الرقمي', fr: 'Marketing Digital', es: 'Marketing Digital', de: 'Digitales Marketing', tr: 'Dijital Pazarlama' }),
+        shortLabel: t({ en: 'Marketing', ar: 'التسويق', fr: 'Marketing', es: 'Marketing', de: 'Marketing', tr: 'Pazarlama' }),
         categoryId: 'digital-marketing',
         score: getCategoryScore('digital-marketing', 14),
         questsCompleted: findSkillEntry('digital-marketing')?.questsCompleted ?? 0,
@@ -259,8 +267,8 @@ export function SkillMapSection() {
       },
       {
         id: 'entrepreneurship-pm',
-        label: 'Entrepreneurship & PM',
-        shortLabel: 'Entrepreneurship',
+        label: t({ en: 'Business Management', ar: 'إدارة الأعمال', fr: 'Gestion d’entreprise', es: 'Gestión Empresarial', de: 'Unternehmensführung', tr: 'İş Yönetimi' }),
+        shortLabel: t({ en: 'Business Mgmt', ar: 'إدارة الأعمال', fr: 'Gestion', es: 'Gestión', de: 'Management', tr: 'İş Yönetimi' }),
         categoryId: 'entrepreneurship-pm',
         score: getCategoryScore('entrepreneurship-pm', 12),
         questsCompleted: findSkillEntry('entrepreneurship-pm')?.questsCompleted ?? 0,
@@ -269,8 +277,8 @@ export function SkillMapSection() {
       },
       {
         id: 'programming-software',
-        label: 'Programming & Software',
-        shortLabel: 'Software & Data',
+        label: t({ en: 'Programming & Software', ar: 'البرمجة والبرمجيات', fr: 'Programmation', es: 'Programación', de: 'Programmierung', tr: 'Programlama' }),
+        shortLabel: t({ en: 'Programming', ar: 'البرمجة', fr: 'Code & API', es: 'Código', de: 'Software', tr: 'Yazılım' }),
         categoryId: 'programming-software',
         score: getCategoryScore('programming-software', 16),
         questsCompleted: findSkillEntry('programming-software')?.questsCompleted ?? 0,
@@ -279,8 +287,8 @@ export function SkillMapSection() {
       },
       {
         id: 'problem-solving',
-        label: 'Problem Solving',
-        shortLabel: 'Problem Solving',
+        label: t({ en: 'Problem Solving', ar: 'حل المشكلات', fr: 'Résolution de problèmes', es: 'Resolución', de: 'Problemlösung', tr: 'Problem Çözme' }),
+        shortLabel: t({ en: 'Problem Solving', ar: 'حل المشكلات', fr: 'Résolution', es: 'Resolución', de: 'Problemlösung', tr: 'Problem Çözme' }),
         categoryId: 'problem-solving',
         score: problemSolvingScore,
         questsCompleted: profile.completedQuestIds.length,
@@ -290,8 +298,8 @@ export function SkillMapSection() {
       },
       {
         id: 'languages-communication',
-        label: 'Languages & Communication',
-        shortLabel: 'Communication',
+        label: t({ en: 'Languages & Communication', ar: 'اللغات والتواصل', fr: 'Langues & Comm.', es: 'Idiomas', de: 'Sprachen', tr: 'Diller' }),
+        shortLabel: t({ en: 'Languages', ar: 'اللغات', fr: 'Langues', es: 'Idiomas', de: 'Sprachen', tr: 'Diller' }),
         categoryId: 'languages-communication',
         score: getCategoryScore('languages-communication', 15),
         questsCompleted: findSkillEntry('languages-communication')?.questsCompleted ?? 0,
@@ -300,6 +308,7 @@ export function SkillMapSection() {
       },
     ];
   }, [
+    preferredLanguage,
     profile.assessmentResult,
     profile.completedQuestIds,
     profile.portfolioProjects.length,
@@ -350,19 +359,19 @@ export function SkillMapSection() {
       { label: string; delta: number; bars: { label: string; pct: number; xp: number }[] }
     > = {
       '7D': {
-        label: 'vs. last 7 days',
+        label: t({ en: 'vs. last 7 days', ar: 'مقارنة بآخر 7 أيام', fr: 'sur 7 jours', es: 'últimos 7 días', de: 'letzte 7 Tage', tr: 'son 7 gün' }),
         delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(18 * activityScale),
         bars: [
-          { label: 'Mon', pct: 24, xp: Math.round(60 * activityScale) },
-          { label: 'Tue', pct: 34, xp: Math.round(85 * activityScale) },
-          { label: 'Wed', pct: 46, xp: Math.round(120 * activityScale) },
-          { label: 'Thu', pct: 54, xp: Math.round(145 * activityScale) },
-          { label: 'Fri', pct: 70, xp: Math.round(190 * activityScale) },
-          { label: 'Sat', pct: 86, xp: Math.round(240 * activityScale) },
+          { label: translateDay('Mon', preferredLanguage), pct: 24, xp: Math.round(60 * activityScale) },
+          { label: translateDay('Tue', preferredLanguage), pct: 34, xp: Math.round(85 * activityScale) },
+          { label: translateDay('Wed', preferredLanguage), pct: 46, xp: Math.round(120 * activityScale) },
+          { label: translateDay('Thu', preferredLanguage), pct: 54, xp: Math.round(145 * activityScale) },
+          { label: translateDay('Fri', preferredLanguage), pct: 70, xp: Math.round(190 * activityScale) },
+          { label: translateDay('Sat', preferredLanguage), pct: 86, xp: Math.round(240 * activityScale) },
         ],
       },
       '30D': {
-        label: 'vs. last 30 days',
+        label: t({ en: 'vs. last 30 days', ar: 'مقارنة بآخر 30 يوماً', fr: 'sur 30 jours', es: 'últimos 30 días', de: 'letzte 30 Tage', tr: 'son 30 gün' }),
         delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(36 * activityScale),
         bars: [
           { label: 'W1', pct: 20, xp: Math.round(180 * activityScale) },
@@ -370,11 +379,11 @@ export function SkillMapSection() {
           { label: 'W3', pct: 48, xp: Math.round(440 * activityScale) },
           { label: 'W4', pct: 64, xp: Math.round(590 * activityScale) },
           { label: 'W5', pct: 78, xp: Math.round(720 * activityScale) },
-          { label: 'Now', pct: 92, xp: Math.round(860 * activityScale) },
+          { label: t({ en: 'Now', ar: 'الآن', fr: 'Act.', es: 'Hoy', de: 'Jetzt', tr: 'Şimdi' }), pct: 92, xp: Math.round(860 * activityScale) },
         ],
       },
       '90D': {
-        label: 'vs. last 90 days',
+        label: t({ en: 'vs. last 90 days', ar: 'مقارنة بآخر 90 يوماً', fr: 'sur 90 jours', es: 'últimos 90 días', de: 'letzte 90 Tage', tr: 'son 90 gün' }),
         delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(62 * activityScale),
         bars: [
           { label: 'M1', pct: 18, xp: Math.round(410 * activityScale) },
@@ -382,19 +391,19 @@ export function SkillMapSection() {
           { label: 'M2', pct: 46, xp: Math.round(920 * activityScale) },
           { label: 'M2+', pct: 62, xp: Math.round(1240 * activityScale) },
           { label: 'M3', pct: 76, xp: Math.round(1560 * activityScale) },
-          { label: 'Now', pct: 94, xp: Math.round(1920 * activityScale) },
+          { label: t({ en: 'Now', ar: 'الآن', fr: 'Act.', es: 'Hoy', de: 'Jetzt', tr: 'Şimdi' }), pct: 94, xp: Math.round(1920 * activityScale) },
         ],
       },
       All: {
-        label: 'all-time progression',
+        label: t({ en: 'all-time progression', ar: 'التقدم الإجمالي', fr: 'progression totale', es: 'progreso total', de: 'Gesamtverlauf', tr: 'tüm zamanlar' }),
         delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(94 * activityScale),
         bars: [
-          { label: 'Start', pct: 14, xp: 150 },
-          { label: 'Lv.2', pct: 30, xp: 500 },
-          { label: 'Lv.3', pct: 48, xp: 1000 },
-          { label: 'Lv.4', pct: 66, xp: 1500 },
-          { label: 'Active', pct: 82, xp: Math.max(250, profile.xp) },
-          { label: 'Goal', pct: 96, xp: levelInfo.nextLevelThreshold },
+          { label: '1', pct: 14, xp: 150 },
+          { label: '2', pct: 30, xp: 500 },
+          { label: '3', pct: 48, xp: 1000 },
+          { label: '4', pct: 66, xp: 1500 },
+          { label: t({ en: 'Active', ar: 'نشط', fr: 'Actif', es: 'Activo', de: 'Aktiv', tr: 'Aktif' }), pct: 82, xp: Math.max(250, profile.xp) },
+          { label: t({ en: 'Goal', ar: 'الهدف', fr: 'But', es: 'Meta', de: 'Ziel', tr: 'Hedef' }), pct: 96, xp: levelInfo.nextLevelThreshold },
         ],
       },
     };
@@ -407,7 +416,7 @@ export function SkillMapSection() {
       };
     }
     return current;
-  }, [isFreshEmpty, levelInfo.nextLevelThreshold, profile.xp, timeRange, usingSampleDemo]);
+  }, [isFreshEmpty, levelInfo.nextLevelThreshold, preferredLanguage, profile.xp, timeRange, usingSampleDemo]);
 
   // SVG Radar geometry helpers (center 180,180; radius 128)
   const cx = 180;
@@ -460,17 +469,24 @@ export function SkillMapSection() {
               id="skill-map-heading"
               className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance"
             >
-              My Skill Map
+              {ui.views['skill-map']}
             </h2>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border border-[#38BDF8]/35 bg-[#0B142C]/90 text-[#BAE6FD]">
               <Info className="w-3 h-3 text-[#B6F36A]" aria-hidden="true" />
               {usingSampleDemo
-                ? 'Demo Preview Data'
-                : `Synced to ${profile.displayName.split(' ')[0]}'s Demo Profile`}
+                ? t({ en: 'Sample Radar', ar: 'معاينة نموذجية', fr: 'Aperçu démo', es: 'Vista previa', de: 'Beispiel-Radar', tr: 'Örnek Görünüm' })
+                : `${profile.displayName.split(' ')[0]}`}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[#D1D5DB] mt-1">
-            A visual overview of your skills, progress, and growth areas.
+            {t({
+              en: 'A visual overview of your skills, progress, and growth areas.',
+              ar: 'نظرة بصرية شاملة على مهاراتك وتقدمك ومجالات التطوير.',
+              fr: 'Une vue visuelle de vos compétences et axes de progrès.',
+              es: 'Resumen visual de tus habilidades, progreso y áreas de mejora.',
+              de: 'Visuelle Übersicht deiner Kompetenzen und Wachstumsfelder.',
+              tr: 'Becerilerinin, ilerlemenin ve gelişim alanlarının görsel özeti.',
+            })}
           </p>
         </div>
 
@@ -481,7 +497,9 @@ export function SkillMapSection() {
               onClick={() => setPreviewSampleOnFresh((prev) => !prev)}
               className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#B6F36A]/40 bg-[#B6F36A]/10 hover:bg-[#B6F36A]/20 text-xs font-semibold text-[#B6F36A] transition-colors whitespace-nowrap shrink-0"
             >
-              {previewSampleOnFresh ? 'Show Actual (0%)' : 'Preview Sample Radar'}
+              {previewSampleOnFresh
+                ? t({ en: 'Show Actual (0%)', ar: 'إظهار الفعلي (0%)', fr: 'Afficher réel (0%)', es: 'Ver real (0%)', de: 'Echtwerte (0%)', tr: 'Gerçek (0%)' })
+                : t({ en: 'Preview Sample Radar', ar: 'معاينة رادار تجريبي', fr: 'Aperçu radar démo', es: 'Previsualizar radar', de: 'Radar-Vorschau', tr: 'Örnek Radar' })}
             </button>
           )}
 
@@ -501,7 +519,7 @@ export function SkillMapSection() {
                     : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
                 }`}
               >
-                {range}
+                {range === 'All' ? ui.common.all : range}
               </button>
             ))}
           </div>
@@ -515,7 +533,7 @@ export function SkillMapSection() {
           {/* 1. Overall Mastery Card */}
           <div className="sq-card-cyan rounded-2xl p-5">
             <h3 className="font-display text-sm font-bold text-[#F3F4F6] mb-4">
-              Overall Mastery
+              {t({ en: 'Overall Mastery', ar: 'الإتقان العام', fr: 'Maîtrise globale', es: 'Dominio general', de: 'Gesamtbeherrschung', tr: 'Genel Hakimiyet' })}
             </h3>
             <div className="flex items-center gap-3.5">
               <div className="relative w-20 h-20 2xl:w-24 2xl:h-24 shrink-0 flex items-center justify-center">
@@ -550,14 +568,16 @@ export function SkillMapSection() {
               </div>
 
               <div className="min-w-0">
-                <p className="text-xs text-[#9CA3AF] mb-1.5">Skill Mastery</p>
+                <p className="text-xs text-[#9CA3AF] mb-1.5">
+                  {t({ en: 'Skill Mastery', ar: 'إتقان المهارات', fr: 'Niveau global', es: 'Nivel global', de: 'Skill-Level', tr: 'Beceri Seviyesi' })}
+                </p>
                 <div className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0C1122]/90 border border-[#8B5CF6]/35">
                   <LevelEmblem level={levelInfo.level} size="sm" className="!w-7 !h-7" />
                   <span className="font-display text-sm font-bold text-[#F3F4F6] whitespace-nowrap">
-                    Level {levelInfo.level}
+                    {ui.common.level} {levelInfo.level}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#C4B5FD] mt-1.5">{levelInfo.rank.label} Rank</p>
+                <p className="text-[11px] text-[#C4B5FD] mt-1.5">{localizedRank.label}</p>
               </div>
             </div>
           </div>
@@ -568,9 +588,18 @@ export function SkillMapSection() {
               <div className="flex items-center gap-2.5 min-w-0">
                 <AssetIcon name="target" size="sm" glow="cyan" />
                 <div className="min-w-0">
-                  <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Next Milestone</h3>
+                  <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                    {t({ en: 'Next Milestone', ar: 'المعلم القادم', fr: 'Prochain palier', es: 'Próximo hito', de: 'Nächster Meilenstein', tr: 'Sonraki Hedef' })}
+                  </h3>
                   <p className="text-xs text-[#9CA3AF] truncate">
-                    Reach {nextMasteryMilestone}% Mastery
+                    {t({
+                      en: `Reach ${nextMasteryMilestone}% Mastery`,
+                      ar: `الوصول إلى ${nextMasteryMilestone}% إتقان`,
+                      fr: `Atteindre ${nextMasteryMilestone}%`,
+                      es: `Alcanzar ${nextMasteryMilestone}%`,
+                      de: `${nextMasteryMilestone}% erreichen`,
+                      tr: `%${nextMasteryMilestone} hedefi`,
+                    })}
                   </p>
                 </div>
               </div>
@@ -582,7 +611,7 @@ export function SkillMapSection() {
             <XpProgressTrack
               variant="compact"
               percent={levelInfo.progressPercent}
-              currentValueLabel={`Lv.${levelInfo.level} Progress`}
+              currentValueLabel={`${ui.common.level} ${levelInfo.level}`}
               targetValueLabel={`${levelInfo.xpIntoLevel}/${XP_PER_LEVEL} XP`}
             />
           </div>
@@ -592,7 +621,9 @@ export function SkillMapSection() {
             <div>
               <div className="flex items-center gap-2.5 mb-4">
                 <AssetIcon name="trophy-laurel" size="sm" glow="gold" />
-                <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Top Strengths</h3>
+                <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                  {t({ en: 'Top Strengths', ar: 'أبرز نقاط القوة', fr: 'Points forts', es: 'Fortalezas', de: 'Top-Stärken', tr: 'Güçlü Yönler' })}
+                </h3>
               </div>
 
               <div className="space-y-3">
@@ -601,7 +632,7 @@ export function SkillMapSection() {
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedAxisId(item.id)}
-                    className={`w-full text-left rounded-xl p-2.5 border transition-colors ${
+                    className={`w-full text-start rounded-xl p-2.5 border transition-colors ${
                       selectedAxisId === item.id
                         ? 'bg-[#8B5CF6]/15 border-[#8B5CF6]/55'
                         : 'bg-[#0C1122]/75 border-white/10 hover:border-[#8B5CF6]/40'
@@ -816,10 +847,22 @@ export function SkillMapSection() {
                 </div>
                 <p className="text-[11px] text-[#9CA3AF]">
                   {selectedAxis.questsCompleted > 0
-                    ? `${selectedAxis.questsCompleted} quest${
-                        selectedAxis.questsCompleted === 1 ? '' : 's'
-                      } shipped in this domain`
-                    : 'Complete a practical quest to raise this radar axis'}
+                    ? t({
+                        en: `${selectedAxis.questsCompleted} quest(s) shipped in this domain`,
+                        ar: `تم إنجاز ${selectedAxis.questsCompleted} مهمة في هذا المجال`,
+                        fr: `${selectedAxis.questsCompleted} quête(s) complétée(s)`,
+                        es: `${selectedAxis.questsCompleted} misión(es) completadas`,
+                        de: `${selectedAxis.questsCompleted} Quest(s) abgeschlossen`,
+                        tr: `${selectedAxis.questsCompleted} görev tamamlandı`,
+                      })
+                    : t({
+                        en: 'Complete a practical quest to raise this radar axis',
+                        ar: 'أكمل مهمة عملية لرفع مؤشر هذا المحور',
+                        fr: 'Complétez une quête pour augmenter cet axe',
+                        es: 'Completa una misión para subir este eje',
+                        de: 'Schließe eine Quest ab, um diesen Wert zu steigern',
+                        tr: 'Bu ekseni yükseltmek için bir görev tamamla',
+                      })}
                 </p>
               </div>
             </div>
@@ -829,8 +872,17 @@ export function SkillMapSection() {
               onClick={() => navigate('quest-detail', { questId: selectedAxis.recommendedQuestId })}
               className="sq-btn-primary text-xs font-semibold px-4 py-2 rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <span>Train Skill</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {t({
+                  en: 'Train Skill',
+                  ar: 'تدرّب على المهارة',
+                  fr: 'Pratiquer',
+                  es: 'Entrenar',
+                  de: 'Trainieren',
+                  tr: 'Çalış',
+                })}
+              </span>
+              <ArrowRight className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -841,7 +893,9 @@ export function SkillMapSection() {
           <div className="sq-card-cyan rounded-2xl p-5">
             <div className="flex items-start justify-between gap-2 mb-3">
               <div>
-                <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Growth Trend</h3>
+                <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                  {t({ en: 'Growth Trend', ar: 'مؤشر النمو', fr: 'Tendance', es: 'Tendencia', de: 'Wachstumstrend', tr: 'Büyüme Trendi' })}
+                </h3>
                 <p className="text-[11px] text-[#9CA3AF] mt-0.5">{trendData.label}</p>
               </div>
               <span className="font-mono-num text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#B6F36A] text-[#0B0F1E] shadow-[0_0_14px_rgba(182,243,106,0.45)] inline-flex items-center gap-1">
@@ -917,8 +971,12 @@ export function SkillMapSection() {
             <div className="flex items-center gap-2.5">
               <AssetIcon name="target-growth" size="sm" glow="lime" />
               <div>
-                <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Skill Focus</h3>
-                <p className="text-[11px] text-[#9CA3AF]">Recommended to grow faster.</p>
+                <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                  {t({ en: 'Skill Focus', ar: 'أولوية التطوير', fr: 'Priorités', es: 'Enfoque', de: 'Lernfokus', tr: 'Odak Beceriler' })}
+                </h3>
+                <p className="text-[11px] text-[#9CA3AF]">
+                  {t({ en: 'Recommended to grow faster.', ar: 'مقترحة للنمو بشكل أسرع.', fr: 'Recommandé pour progresser vite.', es: 'Recomendado para crecer rápido.', de: 'Empfohlen für schnelleres Wachstum.', tr: 'Hızlı gelişim için önerilir.' })}
+                </p>
               </div>
             </div>
 
@@ -932,7 +990,7 @@ export function SkillMapSection() {
                       ? navigate('quest-detail', { questId: focus.recommendedQuestId })
                       : navigate('explore', { categoryFilter: focus.categoryId })
                   }
-                  className="w-full text-left rounded-xl border border-white/10 bg-[#091023]/85 hover:border-[#38BDF8]/55 p-3 flex items-center justify-between gap-2.5 transition-colors group"
+                  className="w-full text-start rounded-xl border border-white/10 bg-[#091023]/85 hover:border-[#38BDF8]/55 p-3 flex items-center justify-between gap-2.5 transition-colors group"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <AssetIcon name={focus.asset} size="sm" glow="cyan" />
@@ -941,11 +999,12 @@ export function SkillMapSection() {
                         {focus.shortLabel}
                       </p>
                       <p className="font-mono-num text-[11px] text-[#B6F36A]">
-                        +{focus.potentialGain}% potential
+                        +{focus.potentialGain}%{' '}
+                        {t({ en: 'potential', ar: 'نمو متوقع', fr: 'potentiel', es: 'potencial', de: 'Potenzial', tr: 'potansiyel' })}
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#9CA3AF] group-hover:text-[#F3F4F6] shrink-0" />
+                  <ChevronRight className={`w-4 h-4 text-[#9CA3AF] group-hover:text-[#F3F4F6] shrink-0 ${isAr ? 'rotate-180' : ''}`} />
                 </button>
               ))}
             </div>
@@ -955,7 +1014,9 @@ export function SkillMapSection() {
           <div className="sq-card-gold rounded-2xl p-5 flex-1">
             <div className="flex items-center gap-2.5 mb-3.5">
               <AssetIcon name="project-layers" size="sm" glow="gold" />
-              <h3 className="font-display text-sm font-bold text-[#F3F4F6]">Mastery Levels</h3>
+              <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
+                {t({ en: 'Mastery Levels', ar: 'مستويات الإتقان', fr: 'Niveaux de maîtrise', es: 'Niveles de dominio', de: 'Meisterschaftsstufen', tr: 'Hakimiyet Seviyeleri' })}
+              </h3>
             </div>
 
             <div className="space-y-2">
@@ -974,11 +1035,11 @@ export function SkillMapSection() {
                     <div className="flex items-center gap-2.5">
                       <AssetIcon name={tier.asset} size="sm" glow={tier.glow} />
                       <div>
-                        <p className="text-xs font-bold text-[#F3F4F6]">{tier.label}</p>
+                        <p className="text-xs font-bold text-[#F3F4F6]">{t(tier.labels)}</p>
                         {isActive && (
                           <p className="text-[10px] font-semibold text-[#B6F36A] flex items-center gap-1">
                             <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
-                            Current Tier
+                            {t({ en: 'Current Tier', ar: 'المستوى الحالي', fr: 'Niveau actuel', es: 'Nivel actual', de: 'Aktuelle Stufe', tr: 'Mevcut Seviye' })}
                           </p>
                         )}
                       </div>

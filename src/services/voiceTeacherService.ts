@@ -1,5 +1,8 @@
+import { getLanguageMeta } from '../lib/languages';
 import type { LearningBoardData, LearningLanguage } from '../types/skillquest';
-import { unlockAudioEngine } from './voiceAudioEngine';
+import { unlockAudioEngine, type VoiceSpeed } from './voiceAudioEngine';
+
+export type { VoiceSpeed };
 
 export type VoicePlaybackStatus =
   | 'idle'
@@ -8,8 +11,6 @@ export type VoicePlaybackStatus =
   | 'paused'
   | 'blocked'
   | 'error';
-
-export type VoiceSpeed = 0.85 | 1 | 1.15 | 1.3;
 
 export interface ParsedMarkdownSegment {
   kind: 'text' | 'code';
@@ -176,10 +177,8 @@ export function prepareSpeechSentences(markdown: string): string[] {
   return matches.map((s) => s.trim()).filter((s) => s.length > 0);
 }
 
-export function getSpeechLocale(language: LearningLanguage): 'ar-SA' | 'fr-FR' | 'en-US' {
-  if (language === 'ar') return 'ar-SA';
-  if (language === 'fr') return 'fr-FR';
-  return 'en-US';
+export function getSpeechLocale(language: LearningLanguage): string {
+  return getLanguageMeta(language).speechLocale;
 }
 
 export function resolveSentenceIndexByProgress(

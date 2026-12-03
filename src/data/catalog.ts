@@ -4,16 +4,24 @@ import {
   AssessmentResult,
   DemoPersonaId,
   LearnerProfile,
+  LearningLanguage,
   LearningPath,
   NextLevelRewardItem,
   Quest,
   RankTierDefinition,
-  SkillCategory,
 } from '../types/skillquest';
 
-import { normalizeCategoryId, SKILL_CATEGORIES_20 } from './taxonomy';
+import {
+  ACHIEVEMENT_TRANSLATIONS,
+  PATH_TRANSLATIONS,
+  QUEST_TRANSLATIONS,
+  RANK_TIER_TRANSLATIONS,
+} from './catalogTranslations';
+import { getLocalizedCategory, normalizeCategoryId, SKILL_CATEGORIES_10 } from './taxonomy';
+import { translateDifficulty } from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
 
-export { LEGACY_CATEGORY_MAP, normalizeCategoryId, SKILL_CATEGORIES_20 as SKILL_CATEGORIES } from './taxonomy';
+export { LEGACY_CATEGORY_MAP, normalizeCategoryId, SKILL_CATEGORIES_10 as SKILL_CATEGORIES } from './taxonomy';
 
 export const HERO_IMAGE_URL = '/src/assets/images/hero_skillquest_workspace_1795638972022.jpg';
 export const AI_CATEGORY_IMAGE_URL = '/src/assets/images/category_ai_productivity_1795638972373.jpg';
@@ -49,16 +57,21 @@ export const LEARNING_PATHS: LearningPath[] = [
   },
   {
     id: 'path-executive-comms',
-    title: 'Executive Communication & Influence',
+    title: 'Languages Mastery Track (A1 -> C1)',
     categoryId: 'languages-communication',
     difficulty: 'Beginner',
     estimatedHours: 6,
     description:
-      'Write high-impact decision memos, structure async team updates, and present complex trade-offs without fluff.',
-    skillsFocused: ['Decision Memos', 'Stakeholder Alignment', 'Structured Storytelling'],
+      'Progress step-by-step from Level 1 Beginner Foundations (A1) to everyday conversation and executive communication.',
+    skillsFocused: ['Beginner A1', 'Daily Conversation', 'Executive Fluency'],
     questIds: ['quest-decision-memo', 'quest-stakeholder-brief'],
-    careerOutcome: 'Product Manager / Team Lead',
-    subSkillIds: ['sub-lang-memos', 'sub-lang-async'],
+    careerOutcome: 'Bilingual Specialist / Global Team Communicator',
+    subSkillIds: [
+      'sub-lang-beginner-a1',
+      'sub-lang-elementary-a2',
+      'sub-lang-intermediate-b1',
+      'sub-lang-executive-c1',
+    ],
   },
   {
     id: 'path-lean-venture',
@@ -730,7 +743,7 @@ export const RANK_TIER_DEFINITIONS: RankTierDefinition[] = [
     profileFrame: 'Bronze Sprout Frame',
     accentColor: '#B6F36A',
     perks: [
-      'Access beginner quests across all 20 career domains',
+      'Access beginner quests across all 10 curated curricula',
       'Calibrate your personalized AI skill roadmap',
       'Bronze Sprout portfolio profile frame',
     ],
@@ -809,49 +822,164 @@ export function getRankTierInfo(level: number): RankTierDefinition {
   );
 }
 
+export function getLocalizedRankTier(
+  tier: RankTierDefinition,
+  language: LearningLanguage = 'en'
+): RankTierDefinition {
+  if (language === 'en') return tier;
+  const tr = RANK_TIER_TRANSLATIONS[tier.id];
+  if (!tr) return tier;
+  return {
+    ...tier,
+    label: tr.label[language] ?? tier.label,
+    subtitle: tr.subtitle[language] ?? tier.subtitle,
+    description: tr.description[language] ?? tier.description,
+    profileFrame: tr.profileFrame[language] ?? tier.profileFrame,
+    perks: tr.perks[language] ?? tier.perks,
+  };
+}
+
+export function getLocalizedLearningPath(
+  path: LearningPath,
+  language: LearningLanguage = 'en'
+): LearningPath {
+  if (language === 'en') return path;
+  const tr = PATH_TRANSLATIONS[path.id];
+  if (!tr) return path;
+  return {
+    ...path,
+    title: tr.title[language] ?? path.title,
+    description: tr.description[language] ?? path.description,
+    careerOutcome: tr.careerOutcome[language] ?? path.careerOutcome,
+    skillsFocused: tr.skillsFocused[language] ?? path.skillsFocused,
+  };
+}
+
+export function getLocalizedQuest(quest: Quest, language: LearningLanguage = 'en'): Quest {
+  if (language === 'en') return quest;
+  const tr = QUEST_TRANSLATIONS[quest.id];
+  if (!tr) return quest;
+  return {
+    ...quest,
+    title: tr.title[language] ?? quest.title,
+    summary: tr.summary[language] ?? quest.summary,
+  };
+}
+
+export function getLocalizedAchievement(
+  ach: Achievement,
+  language: LearningLanguage = 'en'
+): Achievement {
+  if (language === 'en') return ach;
+  const tr = ACHIEVEMENT_TRANSLATIONS[ach.id];
+  if (!tr) return ach;
+  return {
+    ...ach,
+    title: tr.title[language] ?? ach.title,
+    description: tr.description[language] ?? ach.description,
+    criteriaLabel: tr.criteriaLabel[language] ?? ach.criteriaLabel,
+  };
+}
+
 export function getNextLevelRewards(
   targetLevel: number,
-  profile: LearnerProfile
+  profile: LearnerProfile,
+  language: LearningLanguage = 'en'
 ): NextLevelRewardItem[] {
-  const targetTier = getRankTierInfo(targetLevel);
+  const targetTier = getLocalizedRankTier(getRankTierInfo(targetLevel), language);
   const currentTier = getRankTierInfo(Math.max(1, targetLevel - 1));
   const isRankUp = targetTier.id !== currentTier.id;
 
   const xpBonus = isRankUp ? 500 : 150 + targetLevel * 25;
 
-  const nextLockedBadge =
+  const rawBadge =
     ACHIEVEMENTS.find((a) => !profile.unlockedAchievementIds.includes(a.id)) ??
     ACHIEVEMENTS[ACHIEVEMENTS.length - 1];
+  const nextLockedBadge = getLocalizedAchievement(rawBadge, language);
 
-  const nextUnfinishedQuest =
+  const rawQuest =
     QUESTS.find((q) => !profile.completedQuestIds.includes(q.id)) ?? QUESTS[QUESTS.length - 1];
+  const nextUnfinishedQuest = getLocalizedQuest(rawQuest, language);
+
+  const rarityLabels: Record<Achievement['rarity'], string> = {
+    Common: translateTriOrMulti(language, { en: 'Common', ar: 'شائع', fr: 'Commun', es: 'Común', de: 'Gewöhnlich', tr: 'Yaygın' }),
+    Rare: translateTriOrMulti(language, { en: 'Rare', ar: 'نادر', fr: 'Rare', es: 'Raro', de: 'Selten', tr: 'Nadir' }),
+    Epic: translateTriOrMulti(language, { en: 'Epic', ar: 'ملحمي', fr: 'Épique', es: 'Épico', de: 'Episch', tr: 'Destansı' }),
+    Legendary: translateTriOrMulti(language, { en: 'Legendary', ar: 'أسطوري', fr: 'Légendaire', es: 'Legendario', de: 'Legendär', tr: 'Efsanevi' }),
+  };
 
   return [
     {
       id: 'reward-xp',
       kind: 'xp',
       title: `+${xpBonus} XP`,
-      subtitle: isRankUp ? `${targetTier.label} Tier Bonus` : `Level ${targetLevel} Milestone`,
+      subtitle: isRankUp
+        ? translateTriOrMulti(language, {
+            en: `${targetTier.label} Tier Bonus`,
+            ar: `مكافأة رتبة ${targetTier.label}`,
+            fr: `Bonus rang ${targetTier.label}`,
+            es: `Bono rango ${targetTier.label}`,
+            de: `${targetTier.label}-Rangbonus`,
+            tr: `${targetTier.label} Kademe Bonusu`,
+          })
+        : translateTriOrMulti(language, {
+            en: `Level ${targetLevel} Milestone`,
+            ar: `إنجاز المستوى ${targetLevel}`,
+            fr: `Palier Niveau ${targetLevel}`,
+            es: `Hito Nivel ${targetLevel}`,
+            de: `Level-${targetLevel}-Meilenstein`,
+            tr: `Seviye ${targetLevel} Hedefi`,
+          }),
     },
     {
       id: 'reward-badge',
       kind: 'badge',
       title: nextLockedBadge.title,
-      subtitle: `${nextLockedBadge.rarity} Badge`,
+      subtitle: translateTriOrMulti(language, {
+        en: `${rarityLabels[rawBadge.rarity]} Badge`,
+        ar: `وسام ${rarityLabels[rawBadge.rarity]}`,
+        fr: `Badge ${rarityLabels[rawBadge.rarity]}`,
+        es: `Insignia ${rarityLabels[rawBadge.rarity]}`,
+        de: `${rarityLabels[rawBadge.rarity]}-Abzeichen`,
+        tr: `${rarityLabels[rawBadge.rarity]} Rozeti`,
+      }),
       route: 'achievements',
     },
     {
       id: 'reward-frame',
       kind: 'frame',
       title: targetTier.profileFrame,
-      subtitle: isRankUp ? 'New Tier Frame' : `${targetTier.label} Frame`,
+      subtitle: isRankUp
+        ? translateTriOrMulti(language, {
+            en: 'New Tier Frame',
+            ar: 'إطار رتبة جديد',
+            fr: 'Nouveau cadre',
+            es: 'Nuevo marco',
+            de: 'Neuer Rangrahmen',
+            tr: 'Yeni Kademe Çerçevesi',
+          })
+        : translateTriOrMulti(language, {
+            en: `${targetTier.label} Frame`,
+            ar: `إطار ${targetTier.label}`,
+            fr: `Cadre ${targetTier.label}`,
+            es: `Marco ${targetTier.label}`,
+            de: `${targetTier.label}-Rahmen`,
+            tr: `${targetTier.label} Çerçevesi`,
+          }),
       route: 'profile',
     },
     {
       id: 'reward-quest',
       kind: 'quest',
       title: nextUnfinishedQuest.title,
-      subtitle: `${nextUnfinishedQuest.difficulty} Quest`,
+      subtitle: translateTriOrMulti(language, {
+        en: `${translateDifficulty(rawQuest.difficulty, language)} Quest`,
+        ar: `مهمة (${translateDifficulty(rawQuest.difficulty, language)})`,
+        fr: `Quête ${translateDifficulty(rawQuest.difficulty, language)}`,
+        es: `Misión ${translateDifficulty(rawQuest.difficulty, language)}`,
+        de: `${translateDifficulty(rawQuest.difficulty, language)}-Quest`,
+        tr: `${translateDifficulty(rawQuest.difficulty, language)} Görevi`,
+      }),
       route: 'quest-detail',
       questId: nextUnfinishedQuest.id,
     },
@@ -891,11 +1019,16 @@ export function calculateLevelInfo(xp: number) {
   };
 }
 
-export function computeAssessmentRecommendation(answers: AssessmentAnswers): AssessmentResult {
+export function computeAssessmentRecommendation(
+  answers: AssessmentAnswers,
+  language: LearningLanguage = 'en'
+): AssessmentResult {
   const normalizedCat = normalizeCategoryId(answers.focusCategory);
-  const matchingCat = SKILL_CATEGORIES_20.find((c) => c.id === normalizedCat);
-  const primaryPath =
+  const rawCat = SKILL_CATEGORIES_10.find((c) => c.id === normalizedCat);
+  const matchingCat = rawCat ? getLocalizedCategory(rawCat, language) : undefined;
+  const rawPrimaryPath =
     LEARNING_PATHS.find((p) => p.categoryId === normalizedCat) ?? LEARNING_PATHS[0];
+  const primaryPath = getLocalizedLearningPath(rawPrimaryPath, language);
 
   const complementaryMap: Record<AssessmentAnswers['careerGoal'], string> = {
     pivot: 'path-executive-comms',
@@ -905,13 +1038,13 @@ export function computeAssessmentRecommendation(answers: AssessmentAnswers): Ass
   };
 
   let secondaryPathId = complementaryMap[answers.careerGoal];
-  if (secondaryPathId === primaryPath.id) {
+  if (secondaryPathId === rawPrimaryPath.id) {
     secondaryPathId =
-      primaryPath.id === 'path-executive-comms' ? 'path-ai-operator' : 'path-executive-comms';
+      rawPrimaryPath.id === 'path-executive-comms' ? 'path-ai-operator' : 'path-executive-comms';
   }
 
   const starterQuests = QUESTS.filter(
-    (q) => q.pathId === primaryPath.id || q.pathId === secondaryPathId
+    (q) => q.pathId === rawPrimaryPath.id || q.pathId === secondaryPathId
   )
     .sort((a, b) => {
       if (a.difficulty === answers.experienceLevel && b.difficulty !== answers.experienceLevel) {
@@ -931,12 +1064,53 @@ export function computeAssessmentRecommendation(answers: AssessmentAnswers): Ass
     '9+': 950,
   };
 
-  const goalNarrative: Record<AssessmentAnswers['careerGoal'], string> = {
-    pivot: 'transition into a high-leverage digital role with portfolio proof',
-    freelance: 'package repeatable client deliverables and win higher-value retainers',
-    advancement: 'demonstrate senior operational clarity and systems thinking at work',
-    startup: 'validate demand quickly and ship disciplined product specifications',
+  const goalNarrative: Record<AssessmentAnswers['careerGoal'], Record<LearningLanguage, string>> = {
+    pivot: {
+      en: 'transition into a high-leverage digital role with portfolio proof',
+      ar: 'الانتقال إلى دور رقمي عالي التأثير مع ملف أعمال موثّق',
+      fr: 'évoluer vers un rôle numérique à fort impact avec un portfolio concret',
+      es: 'hacer la transición a un rol digital de alto impacto con portafolio comprobable',
+      de: 'mit einem überzeugenden Portfolio in eine gefragte digitale Rolle wechseln',
+      tr: 'kanıtlanabilir bir portfolyo ile yüksek etkili dijital bir role geçiş yapmak',
+    },
+    freelance: {
+      en: 'package repeatable client deliverables and win higher-value retainers',
+      ar: 'تجهيز مخرجات عملية متكررة للعملاء وكسب عقود أعلى قيمة',
+      fr: 'structurer des livrables clients rentables et décrocher de meilleurs contrats',
+      es: 'empaquetar entregables repetibles y ganar mejores proyectos freelance',
+      de: 'wiederholbare Kundenleistungen schnüren und hochwertigere Aufträge gewinnen',
+      tr: 'tekrarlanabilir müşteri çıktıları sunmak ve daha yüksek gelirli işler almak',
+    },
+    advancement: {
+      en: 'demonstrate senior operational clarity and systems thinking at work',
+      ar: 'إثبات الكفاءة التشغيلية العالية والتفكير المنظومي في عملك',
+      fr: 'démontrer une vision opérationnelle et systémique avancée',
+      es: 'demostrar claridad operativa y pensamiento sistémico en tu trabajo',
+      de: 'strategische Klarheit und Systemdenken im Berufsalltag zeigen',
+      tr: 'iş yerinde üst düzey operasyonel netlik ve sistem düşüncesi göstermek',
+    },
+    startup: {
+      en: 'validate demand quickly and ship disciplined product specifications',
+      ar: 'التحقق من الطلب بسرعة وإطلاق مواصفات منتج متقنة',
+      fr: 'valider la demande rapidement et livrer des spécifications solides',
+      es: 'validar la demanda rápidamente y lanzar especificaciones sólidas',
+      de: 'Nachfrage schnell validieren und präzise Produktspezifikationen liefern',
+      tr: 'talebi hızlıca doğrulamak ve disiplinli ürün planları çıkarmak',
+    },
   };
+
+  const levelText = translateDifficulty(answers.experienceLevel, language);
+  const domainName = matchingCat?.name ?? primaryPath.title;
+  const narrative = goalNarrative[answers.careerGoal][language] ?? goalNarrative[answers.careerGoal].en;
+
+  const readinessSummary = translateTriOrMulti(language, {
+    en: `Calibrated for ${levelText.toLowerCase()}-level pacing (${answers.weeklyHours} hrs/week) in ${domainName} to help you ${narrative}. Start with ${primaryPath.title} and ship your first portfolio proof this week.`,
+    ar: `تمت المعايرة لمستوى ${levelText} (${answers.weeklyHours} ساعات/أسبوع) في مسار ${domainName} لمساعدتك على ${narrative}. ابدأ بمسار ${primaryPath.title} وأنجز أول مشروع موثق هذا الأسبوع.`,
+    fr: `Calibré au rythme ${levelText.toLowerCase()} (${answers.weeklyHours} h/semaine) en ${domainName} pour ${narrative}. Commencez avec ${primaryPath.title} cette semaine.`,
+    es: `Calibrado para nivel ${levelText.toLowerCase()} (${answers.weeklyHours} h/sem) en ${domainName} para ayudarte a ${narrative}. Empieza con ${primaryPath.title} esta semana.`,
+    de: `Kalibriert für ${levelText}-Tempo (${answers.weeklyHours} Std./Woche) in ${domainName}, um ${narrative}. Starte diese Woche mit ${primaryPath.title}.`,
+    tr: `${domainName} alanında ${levelText} temposuna (${answers.weeklyHours} sa/hf) göre ${narrative} için kalibre edildi. Bu hafta ${primaryPath.title} ile başla.`,
+  });
 
   return {
     completedAt: new Date().toISOString().slice(0, 10),
@@ -944,11 +1118,11 @@ export function computeAssessmentRecommendation(answers: AssessmentAnswers): Ass
       ...answers,
       focusCategory: normalizedCat,
     },
-    recommendedPathId: primaryPath.id,
+    recommendedPathId: rawPrimaryPath.id,
     secondaryPathId,
     starterQuestIds: starterQuests,
     weeklyTargetXp: weeklyTargetMap[answers.weeklyHours],
-    readinessSummary: `Calibrated for ${answers.experienceLevel.toLowerCase()}-level pacing (${answers.weeklyHours} hrs/week) in ${matchingCat?.name ?? primaryPath.title} to help you ${goalNarrative[answers.careerGoal]}. Start with ${primaryPath.title} and ship your first portfolio proof this week.`,
+    readinessSummary,
   };
 }
 
@@ -960,6 +1134,25 @@ export const INITIAL_EXPERIENCED_PROFILE: LearnerProfile = {
   bio: 'Transitioning 4 years of project coordination into AI-enabled operations and conversion strategy. Focused on shipping measurable deliverables every week.',
   avatarUrl: EXPERIENCED_AVATAR_URL,
   xp: 1760,
+  skillTokens: 120,
+  miningStreakDays: 4,
+  miningPowerLevel: 2,
+  tokenHistory: [
+    {
+      id: 'tx-init-1',
+      amount: 40,
+      source: 'quest',
+      label: 'Conversion Teardown Quest',
+      createdAt: '2026-11-24T10:00:00.000Z',
+    },
+    {
+      id: 'tx-init-2',
+      amount: 25,
+      source: 'mining',
+      label: 'Daily SQT Mining Vault',
+      createdAt: '2026-11-25T09:15:00.000Z',
+    },
+  ],
   streakDays: 6,
   lastDailyClaimDate: undefined,
   weeklyGoalXp: 600,
@@ -1092,6 +1285,10 @@ export const INITIAL_FRESH_PROFILE: LearnerProfile = {
   headline: 'Aspiring Digital Specialist',
   bio: 'Starting from scratch to build practical, employer-ready proof across AI, software, and modern digital skills.',
   xp: 0,
+  skillTokens: 25,
+  miningStreakDays: 0,
+  miningPowerLevel: 1,
+  tokenHistory: [],
   streakDays: 0,
   weeklyGoalXp: 350,
   weeklyEarnedXp: 0,

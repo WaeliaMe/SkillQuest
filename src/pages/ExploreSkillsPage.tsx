@@ -23,12 +23,21 @@ import {
 import { EmptyState } from '../components/ui/EmptyState';
 import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
-import { LEARNING_PATHS, QUESTS, SKILL_CATEGORIES } from '../data/catalog';
+import {
+  getLocalizedLearningPath,
+  getLocalizedQuest,
+  LEARNING_PATHS,
+  QUESTS,
+} from '../data/catalog';
 import {
   getContinueLessonForSubSkill,
+  getLocalizedCategories,
+  getLocalizedSubSkill,
   getSubSkillsByCategory,
   SUB_SKILLS,
 } from '../data/taxonomy';
+import { getUiCopy, translateDifficulty } from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
 import { DifficultyLevel } from '../types/skillquest';
 
 export function ExploreSkillsPage() {
@@ -36,6 +45,7 @@ export function ExploreSkillsPage() {
     exploreCategoryFilter,
     setExploreCategoryFilter,
     profile,
+    preferredLanguage,
     enrollInPath,
     navigate,
     openSubSkillLesson,
@@ -44,18 +54,32 @@ export function ExploreSkillsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyLevel | 'All'>('All');
 
+  const ui = useMemo(() => getUiCopy(preferredLanguage), [preferredLanguage]);
+  const t = <T,>(map: { en: T; ar?: T; fr?: T; es?: T; de?: T; tr?: T }): T =>
+    translateTriOrMulti(preferredLanguage, map);
+
+  const localizedCategories = useMemo(
+    () => getLocalizedCategories(preferredLanguage),
+    [preferredLanguage]
+  );
+
+  const localizedAllSubSkills = useMemo(
+    () => SUB_SKILLS.map((sub) => getLocalizedSubSkill(sub, preferredLanguage)),
+    [preferredLanguage]
+  );
+
   const selectedCategory = useMemo(
     () =>
       exploreCategoryFilter === 'all'
         ? null
-        : SKILL_CATEGORIES.find((c) => c.id === exploreCategoryFilter) ?? null,
-    [exploreCategoryFilter]
+        : localizedCategories.find((c) => c.id === exploreCategoryFilter) ?? null,
+    [exploreCategoryFilter, localizedCategories]
   );
 
   const visibleCategories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return SKILL_CATEGORIES;
-    return SKILL_CATEGORIES.filter((cat) => {
+    if (!q) return localizedCategories;
+    return localizedCategories.filter((cat) => {
       if (
         cat.name.toLowerCase().includes(q) ||
         cat.shortName.toLowerCase().includes(q) ||
@@ -63,23 +87,23 @@ export function ExploreSkillsPage() {
       ) {
         return true;
       }
-      const catSubs = getSubSkillsByCategory(cat.id);
+      const catSubs = getSubSkillsByCategory(cat.id, preferredLanguage);
       return catSubs.some(
         (sub) =>
           sub.name.toLowerCase().includes(q) ||
-          sub.tags.some((t) => t.toLowerCase().includes(q))
+          sub.tags.some((tag) => tag.toLowerCase().includes(q))
       );
     });
-  }, [searchQuery]);
+  }, [localizedCategories, preferredLanguage, searchQuery]);
 
   const visibleSubSkills = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const base =
       exploreCategoryFilter !== 'all'
-        ? getSubSkillsByCategory(exploreCategoryFilter)
+        ? getSubSkillsByCategory(exploreCategoryFilter, preferredLanguage)
         : q
-        ? SUB_SKILLS
-        : [];
+          ? localizedAllSubSkills
+          : [];
 
     return base.filter((sub) => {
       if (difficultyFilter !== 'All' && sub.difficulty !== difficultyFilter) {
@@ -90,32 +114,40 @@ export function ExploreSkillsPage() {
         sub.name.toLowerCase().includes(q) ||
         sub.shortDescription.toLowerCase().includes(q) ||
         sub.learningPathTitle.toLowerCase().includes(q) ||
-        sub.tags.some((t) => t.toLowerCase().includes(q))
+        sub.tags.some((tag) => tag.toLowerCase().includes(q))
       );
     });
-  }, [difficultyFilter, exploreCategoryFilter, searchQuery]);
+  }, [
+    difficultyFilter,
+    exploreCategoryFilter,
+    localizedAllSubSkills,
+    preferredLanguage,
+    searchQuery,
+  ]);
 
   const filteredPaths = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return LEARNING_PATHS.filter((path) => {
-      if (exploreCategoryFilter !== 'all' && path.categoryId !== exploreCategoryFilter) {
-        return false;
+    return LEARNING_PATHS.map((p) => getLocalizedLearningPath(p, preferredLanguage)).filter(
+      (path) => {
+        if (exploreCategoryFilter !== 'all' && path.categoryId !== exploreCategoryFilter) {
+          return false;
+        }
+        if (difficultyFilter !== 'All' && path.difficulty !== difficultyFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          path.title.toLowerCase().includes(q) ||
+          path.description.toLowerCase().includes(q) ||
+          path.skillsFocused.some((s) => s.toLowerCase().includes(q))
+        );
       }
-      if (difficultyFilter !== 'All' && path.difficulty !== difficultyFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        path.title.toLowerCase().includes(q) ||
-        path.description.toLowerCase().includes(q) ||
-        path.skillsFocused.some((s) => s.toLowerCase().includes(q))
-      );
-    });
-  }, [difficultyFilter, exploreCategoryFilter, searchQuery]);
+    );
+  }, [difficultyFilter, exploreCategoryFilter, preferredLanguage, searchQuery]);
 
   const filteredQuests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return QUESTS.filter((quest) => {
+    return QUESTS.map((quest) => getLocalizedQuest(quest, preferredLanguage)).filter((quest) => {
       if (exploreCategoryFilter !== 'all' && quest.categoryId !== exploreCategoryFilter) {
         return false;
       }
@@ -128,7 +160,9 @@ export function ExploreSkillsPage() {
         quest.summary.toLowerCase().includes(q)
       );
     });
-  }, [difficultyFilter, exploreCategoryFilter, searchQuery]);
+  }, [difficultyFilter, exploreCategoryFilter, preferredLanguage, searchQuery]);
+
+  const hrsShort = t({ en: 'h', ar: 'س', fr: 'h', es: 'h', de: 'Std.', tr: 'sa' });
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-8">
@@ -137,15 +171,38 @@ export function ExploreSkillsPage() {
         <SectionBackdrop section="skill-map" variant="banner" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-[#38BDF8] mb-1">
-              {SKILL_CATEGORIES.length} Skill Categories · {SUB_SKILLS.length} Specialized Sub-Skills
+            <p className="text-xs font-semibold text-[#38BDF8] mb-1 tabular-nums">
+              {localizedCategories.length}{' '}
+              {t({
+                en: 'Curated Curricula',
+                ar: 'مناهج معتمدة',
+                fr: 'Programmes ciblés',
+                es: 'Currículos seleccionados',
+                de: 'Kuratierte Lehrpläne',
+                tr: 'Seçilmiş Müfredat',
+              })}{' '}
+              · {localizedAllSubSkills.length}{' '}
+              {t({
+                en: 'Specialized Tracks',
+                ar: 'مسار تخصصي',
+                fr: 'spécialisations',
+                es: 'especializaciones',
+                de: 'Spezialisierungen',
+                tr: 'uzmanlık dalı',
+              })}
             </p>
             <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance">
-              Explore Skills
+              {ui.nav.exploreSkills}
             </h1>
             <p className="text-sm text-[#D1D5DB] mt-1 max-w-2xl">
-              Choose any career category to browse specialized sub-skills, structured learning paths,
-              and practical quests.
+              {t({
+                en: 'Choose any curriculum—from leveled Languages (A1–C1) to Business Management and Programming—to browse modules, lessons, and quests.',
+                ar: 'اختر أي منهج — بدءاً من اللغات المتدرجة (A1–C1) وإدارة الأعمال والبرمجة — لتصفّح الوحدات والدروس والمهام التطبيقية.',
+                fr: 'Choisissez un programme — langues (A1–C1), gestion ou code — pour explorer modules, leçons et quêtes.',
+                es: 'Elige cualquier currículo — idiomas (A1–C1), gestión o programación — para explorar lecciones y misiones.',
+                de: 'Wähle einen Lehrplan — von Sprachen (A1–C1) bis Management & Programmierung — für Lektionen und Quests.',
+                tr: 'Diller (A1–C1), İşletme veya Programlama müfredatlarından birini seçerek ders ve görevlere ulaş.',
+              })}
             </p>
           </div>
 
@@ -155,7 +212,9 @@ export function ExploreSkillsPage() {
             className="sq-glass-btn min-h-[44px] px-4 py-2 rounded-full text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 self-start md:self-auto whitespace-nowrap shrink-0"
           >
             <AssetIcon name="learn-books" size="xs" glow="cyan" />
-            <span>My Learning ({profile.enrolledPathIds.length})</span>
+            <span>
+              {ui.nav.myLearning} ({profile.enrolledPathIds.length})
+            </span>
           </button>
         </div>
       </section>
@@ -164,22 +223,29 @@ export function ExploreSkillsPage() {
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search
-            className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-4 h-4 text-[#9CA3AF] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
           />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search 20 categories, 80 sub-skills, learning paths, or quests..."
-            aria-label="Search skills and paths"
-            className="sq-input w-full min-h-[44px] pl-10 pr-4 rounded-xl text-sm"
+            placeholder={ui.common.searchPlaceholder}
+            aria-label={ui.common.searchPlaceholder}
+            className="sq-input w-full min-h-[44px] ps-10 pe-4 rounded-xl text-sm"
           />
         </div>
 
         <div
           role="group"
-          aria-label="Filter by difficulty"
+          aria-label={t({
+            en: 'Filter by difficulty',
+            ar: 'التصفية حسب المستوى',
+            fr: 'Filtrer par niveau',
+            es: 'Filtrar por nivel',
+            de: 'Nach Niveau filtern',
+            tr: 'Zorluğa göre filtrele',
+          })}
           className="sq-tab-group self-start overflow-x-auto max-w-full"
         >
           {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((diff) => (
@@ -193,21 +259,21 @@ export function ExploreSkillsPage() {
                   : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
               }`}
             >
-              {diff}
+              {diff === 'All' ? ui.common.all : translateDifficulty(diff, preferredLanguage)}
             </button>
           ))}
         </div>
       </div>
 
-      {/* 20 Main Skill Categories Grid */}
+      {/* Main Skill Categories Grid (<= 10) */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <h2 className="font-display text-xl font-bold text-[#F3F4F6]">
-              Skill Categories
+              {ui.common.curriculaCountBadge}
             </h2>
             <span className="font-mono-num text-xs text-[#B6F36A] tabular-nums">
-              ({visibleCategories.length} of {SKILL_CATEGORIES.length})
+              ({visibleCategories.length} / {localizedCategories.length})
             </span>
           </div>
 
@@ -218,21 +284,30 @@ export function ExploreSkillsPage() {
               className="min-h-[34px] px-3 py-1 rounded-full border border-[#8B5CF6]/35 bg-[#151C32] hover:border-[#B6F36A]/55 text-xs font-medium text-[#DDD6FE] inline-flex items-center gap-1.5 transition-colors"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Show All 20 Categories</span>
+              <span>
+                {t({
+                  en: `Show All (${localizedCategories.length})`,
+                  ar: `عرض الكل (${localizedCategories.length})`,
+                  fr: `Tout afficher (${localizedCategories.length})`,
+                  es: `Ver todos (${localizedCategories.length})`,
+                  de: `Alle zeigen (${localizedCategories.length})`,
+                  tr: `Tümünü Göster (${localizedCategories.length})`,
+                })}
+              </span>
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           {visibleCategories.map((cat) => {
             const active = exploreCategoryFilter === cat.id;
-            const subCount = getSubSkillsByCategory(cat.id).length;
+            const subCount = getSubSkillsByCategory(cat.id, preferredLanguage).length;
             return (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setExploreCategoryFilter(active ? 'all' : cat.id)}
-                className={`sq-kit-card-interactive text-left rounded-2xl p-4 flex items-center justify-between gap-3 group ${
+                className={`sq-kit-card-interactive text-start rounded-2xl p-4 flex items-center justify-between gap-3 group ${
                   active ? 'border-[#B6F36A]/70 ring-1 ring-[#B6F36A]/45' : ''
                 }`}
               >
@@ -251,15 +326,24 @@ export function ExploreSkillsPage() {
                       {cat.name}
                     </h3>
                     <p className="text-[11px] text-[#9CA3AF] mt-0.5 tabular-nums">
-                      {subCount} sub-skills · {cat.questCount} quest{cat.questCount === 1 ? '' : 's'}
+                      {subCount}{' '}
+                      {t({
+                        en: 'tracks',
+                        ar: 'مسارات',
+                        fr: 'modules',
+                        es: 'rutas',
+                        de: 'Themen',
+                        tr: 'dal',
+                      })}{' '}
+                      · {cat.questCount} {ui.common.questsLabel}
                     </p>
                   </div>
                 </div>
                 <ArrowRight
-                  className={`w-4 h-4 shrink-0 transition-transform ${
+                  className={`w-4 h-4 shrink-0 transition-transform rtl:rotate-180 ${
                     active
-                      ? 'text-[#B6F36A] translate-x-0.5'
-                      : 'text-[#C4B5FD] group-hover:translate-x-0.5'
+                      ? 'text-[#B6F36A] translate-x-0.5 rtl:-translate-x-0.5'
+                      : 'text-[#C4B5FD] group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5'
                   }`}
                   strokeWidth={1.85}
                   aria-hidden="true"
@@ -270,7 +354,7 @@ export function ExploreSkillsPage() {
         </div>
       </section>
 
-      {/* Specialized Sub-Skills Section (shown when a category is opened OR when searching) */}
+      {/* Specialized Sub-Skills Section */}
       {(selectedCategory || searchQuery.trim().length > 0) && (
         <section className="space-y-4 pt-2 border-t border-white/10">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -279,19 +363,41 @@ export function ExploreSkillsPage() {
                 <Layers className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
                   {selectedCategory
-                    ? `Category #${String(selectedCategory.order).padStart(2, '0')} · ${selectedCategory.outcomeSummary}`
-                    : 'Matching Sub-Skills'}
+                    ? `#${String(selectedCategory.order).padStart(2, '0')} · ${selectedCategory.outcomeSummary}`
+                    : t({
+                        en: 'Matching Tracks',
+                        ar: 'المسارات المطابقة',
+                        fr: 'Spécialisations trouvées',
+                        es: 'Rutas encontradas',
+                        de: 'Passende Themen',
+                        tr: 'Eşleşen Dersler',
+                      })}
                 </span>
               </p>
               <h2 className="font-display text-xl font-bold text-[#F3F4F6]">
                 {selectedCategory
-                  ? `Specialized Sub-Skills in ${selectedCategory.name}`
-                  : 'Matching Specialized Sub-Skills'}
+                  ? selectedCategory.name
+                  : t({
+                      en: 'Matching Curriculum Tracks',
+                      ar: 'المسارات المتخصصة المطابقة',
+                      fr: 'Spécialisations correspondantes',
+                      es: 'Especializaciones coincidentes',
+                      de: 'Passende Lehrplan-Module',
+                      tr: 'Eşleşen Uzmanlık Dalları',
+                    })}
               </h2>
             </div>
 
             <span className="font-mono-num text-xs text-[#9CA3AF] tabular-nums">
-              {visibleSubSkills.length} sub-skill{visibleSubSkills.length === 1 ? '' : 's'}
+              {visibleSubSkills.length}{' '}
+              {t({
+                en: 'tracks',
+                ar: 'مسار',
+                fr: 'parcours',
+                es: 'temas',
+                de: 'Bereiche',
+                tr: 'konu',
+              })}
             </span>
           </div>
 
@@ -299,9 +405,23 @@ export function ExploreSkillsPage() {
             <EmptyState
               icon={BookOpen}
               illustration="/assets/illustrations/ill-learner-workspace.webp"
-              title="No sub-skills match these filters"
-              description="Try adjusting your difficulty filter or search term to browse all sub-skills."
-              actionLabel="Reset Filters"
+              title={ui.common.noResults}
+              description={t({
+                en: 'Try adjusting your difficulty filter or search term to browse all tracks.',
+                ar: 'جرّب تغيير مستوى الصعوبة أو عبارة البحث لعرض جميع المسارات.',
+                fr: 'Essayez d’ajuster le filtre de niveau ou votre recherche.',
+                es: 'Prueba ajustando el filtro de dificultad o tu búsqueda.',
+                de: 'Passe den Schwierigkeitsfilter oder Suchbegriff an.',
+                tr: 'Farklı bir zorluk filtresi veya arama terimi deneyin.',
+              })}
+              actionLabel={t({
+                en: 'Reset Filters',
+                ar: 'إعادة ضبط الفلاتر',
+                fr: 'Réinitialiser',
+                es: 'Restablecer filtros',
+                de: 'Zurücksetzen',
+                tr: 'Filtreleri Sıfırla',
+              })}
               onAction={() => {
                 setSearchQuery('');
                 setDifficultyFilter('All');
@@ -314,7 +434,8 @@ export function ExploreSkillsPage() {
                 const progress = getContinueLessonForSubSkill(
                   sub.id,
                   profile.completedLessonIds ?? [],
-                  profile.lastLessonBySubSkill ?? {}
+                  profile.lastLessonBySubSkill ?? {},
+                  preferredLanguage
                 );
                 const hasStarted = progress.completedCount > 0;
 
@@ -348,7 +469,7 @@ export function ExploreSkillsPage() {
                           </div>
                         </div>
 
-                        <KitStatChip icon="clock" label={`${sub.estimatedHours}h`} />
+                        <KitStatChip icon="clock" label={`${sub.estimatedHours}${hrsShort}`} />
                       </div>
 
                       <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed">
@@ -357,7 +478,7 @@ export function ExploreSkillsPage() {
 
                       <div className="rounded-xl border border-white/10 bg-[#0B1022]/80 px-3.5 py-2.5">
                         <p className="text-[11px] font-semibold text-[#C4B5FD]">
-                          Path: {sub.learningPathTitle}
+                          {sub.learningPathTitle}
                         </p>
                         <p className="text-[11px] text-[#9CA3AF] mt-0.5">
                           {sub.tags.join(' · ')}
@@ -369,10 +490,17 @@ export function ExploreSkillsPage() {
                         percent={progress.progressPercent}
                         currentValueLabel={
                           hasStarted
-                            ? `Last: Lesson ${progress.lastCompletedLesson?.order ?? progress.completedCount}`
-                            : '3 Modules · 6 Lessons'
+                            ? `${t({
+                                en: 'Last',
+                                ar: 'آخر درس',
+                                fr: 'Dernière',
+                                es: 'Última',
+                                de: 'Zuletzt',
+                                tr: 'Son',
+                              })}: ${progress.lastCompletedLesson?.order ?? progress.completedCount}`
+                            : `${progress.totalCount} ${ui.common.lessons}`
                         }
-                        targetValueLabel={`${progress.completedCount}/${progress.totalCount} lessons`}
+                        targetValueLabel={`${progress.completedCount}/${progress.totalCount} ${ui.common.lessons}`}
                       />
                     </div>
 
@@ -385,10 +513,17 @@ export function ExploreSkillsPage() {
                         <Play className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>
                           {hasStarted && progress.progressPercent < 100
-                            ? `Continue (Lesson ${progress.nextLesson.order})`
+                            ? `${ui.common.continueLearning} (${progress.nextLesson.order})`
                             : progress.progressPercent >= 100
-                            ? 'Review Learning Path'
-                            : 'Start Learning'}
+                              ? t({
+                                  en: 'Review Curriculum',
+                                  ar: 'مراجعة المنهج',
+                                  fr: 'Revoir le parcours',
+                                  es: 'Repasar curso',
+                                  de: 'Lehrplan wiederholen',
+                                  tr: 'Müfredatı Tekrarla',
+                                })
+                              : ui.common.startNow}
                         </span>
                       </button>
 
@@ -397,8 +532,17 @@ export function ExploreSkillsPage() {
                         onClick={() => openSubSkillLesson(sub.id)}
                         className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[#DDD6FE] hover:text-[#B6F36A] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                       >
-                        <span>View Path</span>
-                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {t({
+                            en: 'View Syllabus',
+                            ar: 'عرض الدروس',
+                            fr: 'Voir le programme',
+                            es: 'Ver temario',
+                            de: 'Lehrplan ansehen',
+                            tr: 'İçeriği Gör',
+                          })}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -412,9 +556,26 @@ export function ExploreSkillsPage() {
       {/* Learning Paths Grid */}
       <section className="space-y-4 pt-2 border-t border-white/10">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold text-[#F3F4F6]">Career Learning Paths</h2>
+          <h2 className="font-display text-xl font-bold text-[#F3F4F6]">
+            {t({
+              en: 'Career Learning Paths',
+              ar: 'مسارات التعلّم المهنية',
+              fr: 'Parcours professionnels',
+              es: 'Rutas de aprendizaje',
+              de: 'Karriere-Lernpfade',
+              tr: 'Kariyer Öğrenme Yolları',
+            })}
+          </h2>
           <span className="font-mono-num text-xs text-[#9CA3AF] tabular-nums">
-            {filteredPaths.length} available
+            {filteredPaths.length}{' '}
+            {t({
+              en: 'available',
+              ar: 'متاح',
+              fr: 'disponibles',
+              es: 'disponibles',
+              de: 'verfügbar',
+              tr: 'mevcut',
+            })}
           </span>
         </div>
 
@@ -422,9 +583,23 @@ export function ExploreSkillsPage() {
           <EmptyState
             icon={Search}
             illustration="/assets/illustrations/ill-rocket-launch.webp"
-            title="No learning paths match these filters"
-            description="Try clearing your keyword search or switching back to all difficulty levels."
-            actionLabel="Reset Filters"
+            title={ui.common.noResults}
+            description={t({
+              en: 'Try clearing your keyword search or switching back to all difficulty levels.',
+              ar: 'جرّب مسح عبارة البحث أو العودة لعرض جميع المستويات.',
+              fr: 'Effacez la recherche ou affichez tous les niveaux.',
+              es: 'Limpia tu búsqueda o vuelve a mostrar todos los niveles.',
+              de: 'Lösche deine Suche oder wähle alle Niveaus.',
+              tr: 'Aramayı temizleyin veya tüm zorluk seviyelerini seçin.',
+            })}
+            actionLabel={t({
+              en: 'Reset Filters',
+              ar: 'إعادة ضبط الفلاتر',
+              fr: 'Réinitialiser',
+              es: 'Restablecer',
+              de: 'Zurücksetzen',
+              tr: 'Sıfırla',
+            })}
             onAction={() => {
               setSearchQuery('');
               setDifficultyFilter('All');
@@ -457,7 +632,7 @@ export function ExploreSkillsPage() {
                       </GamificationIconContainer>
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
                         <KitDifficultyBadge difficulty={path.difficulty} />
-                        <KitStatChip icon="clock" label={`${path.estimatedHours} hrs`} />
+                        <KitStatChip icon="clock" label={`${path.estimatedHours}${hrsShort}`} />
                       </div>
                     </div>
 
@@ -471,7 +646,7 @@ export function ExploreSkillsPage() {
                       {path.description}
                     </p>
                     <p className="text-xs text-[#9CA3AF] mb-4">
-                      Focus: {path.skillsFocused.join(' · ')}
+                      {path.skillsFocused.join(' · ')}
                     </p>
 
                     {isEnrolled && (
@@ -480,8 +655,15 @@ export function ExploreSkillsPage() {
                           <XpProgressTrack
                             variant="compact"
                             percent={pct}
-                            currentValueLabel="Track Progress"
-                            targetValueLabel={`${doneCount}/${path.questIds.length} quests`}
+                            currentValueLabel={t({
+                              en: 'Track Progress',
+                              ar: 'تقدّم المسار',
+                              fr: 'Progression',
+                              es: 'Progreso',
+                              de: 'Fortschritt',
+                              tr: 'İlerleme',
+                            })}
+                            targetValueLabel={`${doneCount}/${path.questIds.length} ${ui.common.questsLabel}`}
                           />
                         </div>
                         <KitCircularProgress percent={pct} size={40} strokeWidth={4} />
@@ -502,10 +684,28 @@ export function ExploreSkillsPage() {
                       {isEnrolled ? (
                         <>
                           <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                          <span>Enrolled</span>
+                          <span>
+                            {t({
+                              en: 'Enrolled',
+                              ar: 'مسجّل بالمسار',
+                              fr: 'Inscrit',
+                              es: 'Inscrito',
+                              de: 'Eingeschrieben',
+                              tr: 'Kayıtlı',
+                            })}
+                          </span>
                         </>
                       ) : (
-                        <span>Enroll in Path</span>
+                        <span>
+                          {t({
+                            en: 'Enroll in Path',
+                            ar: 'التحاق بالمسار',
+                            fr: 'S’inscrire',
+                            es: 'Inscribirse',
+                            de: 'Einschreiben',
+                            tr: 'Yola Katıl',
+                          })}
+                        </span>
                       )}
                     </button>
 
@@ -514,8 +714,17 @@ export function ExploreSkillsPage() {
                       onClick={() => navigate('quest-detail', { questId: path.questIds[0] })}
                       className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium text-[#F3F4F6] hover:text-[#B6F36A] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                     >
-                      <span>First Quest</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {t({
+                          en: 'First Quest',
+                          ar: 'المهمة الأولى',
+                          fr: '1re quête',
+                          es: 'Primera misión',
+                          de: 'Erste Quest',
+                          tr: 'İlk Görev',
+                        })}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -528,9 +737,18 @@ export function ExploreSkillsPage() {
       {/* Matching Quests Section */}
       <section className="space-y-4 pt-4 border-t border-white/10">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold text-[#F3F4F6]">Practical Quests</h2>
+          <h2 className="font-display text-xl font-bold text-[#F3F4F6]">
+            {t({
+              en: 'Practical Quests',
+              ar: 'المهام التطبيقية',
+              fr: 'Quêtes pratiques',
+              es: 'Misiones prácticas',
+              de: 'Praxis-Quests',
+              tr: 'Uygulamalı Görevler',
+            })}
+          </h2>
           <span className="font-mono-num text-xs text-[#9CA3AF] tabular-nums">
-            {filteredQuests.length} quests
+            {filteredQuests.length} {ui.common.questsLabel}
           </span>
         </div>
 
@@ -553,3 +771,4 @@ export function ExploreSkillsPage() {
     </div>
   );
 }
+

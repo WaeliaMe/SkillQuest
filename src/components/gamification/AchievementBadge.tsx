@@ -1,6 +1,20 @@
 import React, { useId } from 'react';
 import { Lock } from 'lucide-react';
-import { Achievement, BadgeRarity } from '../../types/skillquest';
+import { useSkillQuest } from '../../context/SkillQuestContext';
+import { getLocalizedAchievement } from '../../data/catalog';
+import { getUiCopy } from '../../lib/i18n';
+import { translateTriOrMulti } from '../../lib/languages';
+import { Achievement, BadgeRarity, LearningLanguage } from '../../types/skillquest';
+
+export function translateRarity(rarity: BadgeRarity, language: LearningLanguage): string {
+  const map: Record<BadgeRarity, Record<LearningLanguage, string>> = {
+    Common: { en: 'Common', ar: 'شائع', fr: 'Commun', es: 'Común', de: 'Gewöhnlich', tr: 'Yaygın' },
+    Rare: { en: 'Rare', ar: 'نادر', fr: 'Rare', es: 'Raro', de: 'Selten', tr: 'Nadir' },
+    Epic: { en: 'Epic', ar: 'ملحمي', fr: 'Épique', es: 'Épico', de: 'Episch', tr: 'Destansı' },
+    Legendary: { en: 'Legendary', ar: 'أسطوري', fr: 'Légendaire', es: 'Legendario', de: 'Legendär', tr: 'Efsanevi' },
+  };
+  return translateTriOrMulti(language, map[rarity]);
+}
 
 export interface RarityTheme {
   label: string;
@@ -313,7 +327,11 @@ export function AchievementBadge({
   unlocked,
   compact = false,
 }: AchievementBadgeProps) {
+  const { preferredLanguage } = useSkillQuest();
+  const ui = getUiCopy(preferredLanguage);
+  const localized = getLocalizedAchievement(achievement, preferredLanguage);
   const theme = RARITY_THEMES[achievement.rarity];
+  const rarityLabel = translateRarity(achievement.rarity, preferredLanguage);
 
   if (compact) {
     return (
@@ -337,20 +355,20 @@ export function AchievementBadge({
                 unlocked ? theme.tagClass : 'bg-white/5 text-[#6B7280] border-white/10'
               }`}
             >
-              {achievement.rarity}
+              {rarityLabel}
             </span>
             <span
               className={`text-[11px] font-mono-num font-bold ${
                 unlocked ? 'text-[#B6F36A]' : 'text-[#6B7280]'
               }`}
             >
-              +{achievement.xpBonus} XP
+              +{achievement.xpBonus} {ui.common.xp}
             </span>
           </div>
           <p className="text-xs font-semibold text-[#F3F4F6] truncate mt-1">
-            {achievement.title}
+            {localized.title}
           </p>
-          <p className="text-[11px] text-[#9CA3AF] truncate">{achievement.criteriaLabel}</p>
+          <p className="text-[11px] text-[#9CA3AF] truncate">{localized.criteriaLabel}</p>
         </div>
       </div>
     );
@@ -386,7 +404,7 @@ export function AchievementBadge({
                 unlocked ? theme.tagClass : 'bg-white/5 text-[#6B7280] border-white/10'
               }`}
             >
-              {achievement.rarity}
+              {rarityLabel}
             </span>
             <span
               className={`text-xs font-mono-num font-bold px-2 py-0.5 rounded border ${
@@ -395,23 +413,23 @@ export function AchievementBadge({
                   : 'bg-white/5 text-[#6B7280] border-white/10'
               }`}
             >
-              +{achievement.xpBonus} XP
+              +{achievement.xpBonus} {ui.common.xp}
             </span>
           </div>
 
-          <h3 className="text-sm font-bold text-[#F3F4F6] mt-2">{achievement.title}</h3>
+          <h3 className="text-sm font-bold text-[#F3F4F6] mt-2">{localized.title}</h3>
           <p className="text-xs text-[#9CA3AF] mt-1 leading-relaxed">
-            {achievement.description}
+            {localized.description}
           </p>
 
           <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px]">
-            <span className="text-[#9CA3AF]">{achievement.criteriaLabel}</span>
+            <span className="text-[#9CA3AF]">{localized.criteriaLabel}</span>
             <span
               className={`font-semibold ${
                 unlocked ? 'text-[#B6F36A]' : 'text-[#6B7280]'
               }`}
             >
-              {unlocked ? 'Unlocked' : 'Locked'}
+              {unlocked ? ui.common.unlocked : ui.common.locked}
             </span>
           </div>
         </div>

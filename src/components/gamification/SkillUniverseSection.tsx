@@ -16,7 +16,16 @@ import {
   Zap,
 } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
-import { LEARNING_PATHS, QUESTS, SKILL_CATEGORIES } from '../../data/catalog';
+import {
+  getLocalizedLearningPath,
+  getLocalizedQuest,
+  LEARNING_PATHS,
+  QUESTS,
+  SKILL_CATEGORIES,
+} from '../../data/catalog';
+import { getLocalizedCategories } from '../../data/taxonomy';
+import { translateDifficulty } from '../../lib/i18n';
+import { translateTriOrMulti } from '../../lib/languages';
 import { SkillCategoryId } from '../../types/skillquest';
 import {
   AssetIcon,
@@ -247,33 +256,48 @@ function PlanetOrb({ categoryId, active, size = 'md' }: PlanetOrbProps) {
 }
 
 export function SkillUniverseSection() {
-  const { navigate } = useSkillQuest();
+  const { navigate, preferredLanguage } = useSkillQuest();
+  const isAr = preferredLanguage === 'ar';
+  const t = <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }): T =>
+    translateTriOrMulti(preferredLanguage, map);
+
+  const localizedCategories = useMemo(
+    () => getLocalizedCategories(preferredLanguage),
+    [preferredLanguage]
+  );
+
   const universeCategories = useMemo(
     () =>
-      FEATURED_UNIVERSE_IDS.map((id) => SKILL_CATEGORIES.find((c) => c.id === id)).filter(
+      FEATURED_UNIVERSE_IDS.map((id) => localizedCategories.find((c) => c.id === id)).filter(
         (c): c is NonNullable<typeof c> => Boolean(c)
       ),
-    []
+    [localizedCategories]
   );
   const [selectedCategoryId, setSelectedCategoryId] =
-    useState<SkillCategoryId>('artificial-intelligence');
+    useState<SkillCategoryId>('languages-communication');
 
   const selectedCategory = useMemo(
     () =>
       universeCategories.find((c) => c.id === selectedCategoryId) ??
       universeCategories[0] ??
-      SKILL_CATEGORIES[0],
-    [selectedCategoryId, universeCategories]
+      localizedCategories[0],
+    [selectedCategoryId, universeCategories, localizedCategories]
   );
 
   const selectedTheme = getPlanetTheme(selectedCategory.id);
   const categoryPaths = useMemo(
-    () => LEARNING_PATHS.filter((p) => p.categoryId === selectedCategory.id),
-    [selectedCategory.id]
+    () =>
+      LEARNING_PATHS.filter((p) => p.categoryId === selectedCategory.id).map((p) =>
+        getLocalizedLearningPath(p, preferredLanguage)
+      ),
+    [preferredLanguage, selectedCategory.id]
   );
   const categoryQuests = useMemo(
-    () => QUESTS.filter((q) => q.categoryId === selectedCategory.id),
-    [selectedCategory.id]
+    () =>
+      QUESTS.filter((q) => q.categoryId === selectedCategory.id).map((q) =>
+        getLocalizedQuest(q, preferredLanguage)
+      ),
+    [preferredLanguage, selectedCategory.id]
   );
   const categorySkills = useMemo(
     () => Array.from(new Set(categoryPaths.flatMap((p) => p.skillsFocused))),
@@ -332,19 +356,49 @@ export function SkillUniverseSection() {
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#B6F36A] mb-2 inline-flex items-center gap-2">
               <AssetIcon name="globe-orbit" size="xs" glow="lime" />
-              <span>Interactive Skill Constellation</span>
+              <span>
+                {t({
+                  en: 'Interactive Skill Constellation',
+                  ar: 'خريطة المسارات التفاعلية',
+                  fr: 'Constellation interactive',
+                  es: 'Constelación de habilidades',
+                  de: 'Interaktive Kompetenz-Konstellation',
+                  tr: 'Etkileşimli Beceri Takımyıldızı',
+                })}
+              </span>
             </p>
             <h2
               id="skill-universe-heading"
               className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight uppercase text-[#F3F4F6] text-balance"
             >
-              EXPLORE YOUR{' '}
+              {t({
+                en: 'EXPLORE YOUR ',
+                ar: 'استكشف ',
+                fr: 'EXPLOREZ VOTRE ',
+                es: 'EXPLORA TU ',
+                de: 'ENTDECKE DEIN ',
+                tr: 'KEŞFET: ',
+              })}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#C4B5FD] via-[#8B5CF6] to-[#B6F36A]">
-                SKILL UNIVERSE
+                {t({
+                  en: 'SKILL UNIVERSE',
+                  ar: 'عالم المهارات',
+                  fr: 'UNIVERS DE COMPÉTENCES',
+                  es: 'UNIVERSO DE HABILIDADES',
+                  de: 'SKILLS-UNIVERSUM',
+                  tr: 'BECERİ EVRENİNİ',
+                })}
               </span>
             </h2>
             <p className="text-sm sm:text-base text-[#D1D5DB] mt-2">
-              Discover the skills that move your career forward.
+              {t({
+                en: 'Discover the focused curricula that move your career forward.',
+                ar: 'اكتشف المناهج التعليمية المركزة التي تطور مستقبلك المهني.',
+                fr: 'Découvrez les programmes ciblés qui accélèrent votre carrière.',
+                es: 'Descubre los planes de estudio que impulsan tu carrera.',
+                de: 'Entdecke die fokussierten Lehrpläne für deinen Aufstieg.',
+                tr: 'Kariyerini ileri taşıyan odaklı müfredatları keşfet.',
+              })}
             </p>
           </div>
 
@@ -354,7 +408,16 @@ export function SkillUniverseSection() {
             className="sq-glass-btn min-h-[44px] px-5 py-2 rounded-full text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 self-start md:self-auto whitespace-nowrap shrink-0"
           >
             <Compass className="w-4 h-4 text-[#C4B5FD]" strokeWidth={1.85} aria-hidden="true" />
-            <span>Explore All 20 Categories</span>
+            <span>
+              {t({
+                en: `Explore All ${SKILL_CATEGORIES.length} Curricula`,
+                ar: `استكشف المناهج (${SKILL_CATEGORIES.length})`,
+                fr: `Explorer les ${SKILL_CATEGORIES.length} programmes`,
+                es: `Explorar ${SKILL_CATEGORIES.length} planes`,
+                de: `Alle ${SKILL_CATEGORIES.length} Lehrpläne`,
+                tr: `${SKILL_CATEGORIES.length} Müfredatı Keşfet`,
+              })}
+            </span>
           </button>
         </div>
 
@@ -491,7 +554,14 @@ export function SkillUniverseSection() {
                     />
                   </div>
                   <span className="mt-1 px-2.5 py-0.5 rounded-full border border-[#8B5CF6]/40 bg-[#0D1228]/90 font-display text-[10px] font-bold uppercase tracking-[0.2em] text-[#DDD6FE] whitespace-nowrap">
-                    SkillQuest Core
+                    {t({
+                      en: 'SkillQuest Core',
+                      ar: 'نواة SkillQuest',
+                      fr: 'Noyau SkillQuest',
+                      es: 'Núcleo SkillQuest',
+                      de: 'SkillQuest Kern',
+                      tr: 'SkillQuest Çekirdeği',
+                    })}
                   </span>
                 </div>
 
@@ -522,7 +592,16 @@ export function SkillUniverseSection() {
                         }`}
                       >
                         <div className="flex items-center justify-center gap-1.5 text-[10px] font-mono-num">
-                          <span className="text-[#9CA3AF]">Orbit 0{idx + 1}</span>
+                          <span className="text-[#9CA3AF]">
+                            {t({
+                              en: `Orbit 0${idx + 1}`,
+                              ar: `المسار 0${idx + 1}`,
+                              fr: `Orbite 0${idx + 1}`,
+                              es: `Órbita 0${idx + 1}`,
+                              de: `Orbit 0${idx + 1}`,
+                              tr: `Yörünge 0${idx + 1}`,
+                            })}
+                          </span>
                           <span aria-hidden="true" className="text-white/25">
                             ·
                           </span>
@@ -579,7 +658,14 @@ export function SkillUniverseSection() {
                   className="h-px flex-1 max-w-[64px] bg-gradient-to-r from-transparent to-[#8B5CF6]/60"
                 />
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DDD6FE] whitespace-nowrap">
-                  Tap a Planet to Explore
+                  {t({
+                    en: 'Tap a Planet to Explore',
+                    ar: 'اضغط على أي مسار للاستكشاف',
+                    fr: 'Touchez une orbite à explorer',
+                    es: 'Toca un planeta para explorar',
+                    de: 'Tippe auf ein Feld zum Entdecken',
+                    tr: 'Keşfetmek için dokunun',
+                  })}
                 </p>
                 <span
                   aria-hidden="true"
@@ -589,9 +675,9 @@ export function SkillUniverseSection() {
             </div>
 
             {/* Vertical Orbital Spine + Spacious Glass Category Cards */}
-            <div className="relative pl-6">
+            <div className="relative ps-6">
               <div
-                className="pointer-events-none absolute left-[7px] top-10 bottom-10 w-[1.5px] bg-gradient-to-b from-[#A855F7] via-[#38BDF8]/70 via-[#B6F36A]/75 to-[#C084FC]/80"
+                className="pointer-events-none absolute start-[7px] top-10 bottom-10 w-[1.5px] bg-gradient-to-b from-[#A855F7] via-[#38BDF8]/70 via-[#B6F36A]/75 to-[#C084FC]/80"
                 aria-hidden="true"
               />
               <div className="space-y-3">
@@ -609,7 +695,7 @@ export function SkillUniverseSection() {
                       type="button"
                       onClick={() => setSelectedCategoryId(category.id)}
                       aria-pressed={isSelected}
-                      className={`group relative w-full min-h-[84px] rounded-2xl p-3.5 flex items-center gap-3 text-left transition-all border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A] ${
+                      className={`group relative w-full min-h-[84px] rounded-2xl p-3.5 flex items-center gap-3 text-start transition-all border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A] ${
                         isSelected
                           ? 'sq-kit-card border-[#A855F7]/85 shadow-[0_0_24px_-6px_rgba(139,92,246,0.58)]'
                           : 'bg-[#0C1124]/85 border-white/10 hover:border-[#8B5CF6]/50'
@@ -618,7 +704,7 @@ export function SkillUniverseSection() {
                       {/* Orbital Spine Node Dot */}
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none absolute -left-[22px] top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-[#070B19] transition-transform ${dotClass} ${
+                        className={`pointer-events-none absolute -start-[22px] top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-[#070B19] transition-transform ${dotClass} ${
                           isSelected ? 'scale-125 ring-2 ring-white/40' : 'opacity-85'
                         }`}
                       />
@@ -663,15 +749,22 @@ export function SkillUniverseSection() {
                       </div>
 
                       {/* Category Content */}
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 text-start">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono-num text-[11px] font-medium text-[#9CA3AF]">
-                            Orbit 0{idx + 1}
+                            {t({
+                              en: `Orbit 0${idx + 1}`,
+                              ar: `المسار 0${idx + 1}`,
+                              fr: `Orbite 0${idx + 1}`,
+                              es: `Órbita 0${idx + 1}`,
+                              de: `Orbit 0${idx + 1}`,
+                              tr: `Yörünge 0${idx + 1}`,
+                            })}
                           </span>
                           <span
                             className={`font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-white/10 bg-[#070B19]/80 whitespace-nowrap shrink-0 ${theme.accentText}`}
                           >
-                            {category.skillCount} skills · {category.questCount} quests
+                            {category.skillCount} · {category.questCount}
                           </span>
                         </div>
                         <p className="font-display text-[15px] font-bold text-[#F3F4F6] leading-snug mt-1">
@@ -691,7 +784,7 @@ export function SkillUniverseSection() {
                             : 'border-white/15 bg-[#121730]/85 text-[#9CA3AF] group-hover:border-[#8B5CF6]/60 group-hover:text-white'
                         }`}
                       >
-                        <ChevronRight className="w-4 h-4" />
+                        <ChevronRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
                       </span>
                     </button>
                   );
@@ -739,14 +832,30 @@ export function SkillUniverseSection() {
                         className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[#B6F36A]/35 bg-[#0F1B24]/90 ${selectedTheme.accentText}`}
                       >
                         <Zap className="w-3 h-3 text-[#B6F36A]" aria-hidden="true" />
-                        <span>Active Sector</span>
+                        <span>
+                          {t({
+                            en: 'Active Sector',
+                            ar: 'منهج نشط',
+                            fr: 'Secteur actif',
+                            es: 'Sector activo',
+                            de: 'Aktiver Sektor',
+                            tr: 'Aktif Alan',
+                          })}
+                        </span>
                       </span>
                     </div>
                     <h3 className="font-display text-xl sm:text-[22px] font-extrabold text-[#F3F4F6] leading-tight">
                       {selectedCategory.name}
                     </h3>
                     <p className="font-mono-num text-xs text-[#9CA3AF] mt-1 tabular-nums">
-                      {selectedCategory.skillCount} Skills · {selectedCategory.questCount} Practical Quests
+                      {t({
+                        en: `${selectedCategory.skillCount} Skills · ${selectedCategory.questCount} Practical Quests`,
+                        ar: `${selectedCategory.skillCount} مهارات · ${selectedCategory.questCount} مهام عملية`,
+                        fr: `${selectedCategory.skillCount} compétences · ${selectedCategory.questCount} quêtes`,
+                        es: `${selectedCategory.skillCount} habilidades · ${selectedCategory.questCount} misiones`,
+                        de: `${selectedCategory.skillCount} Skills · ${selectedCategory.questCount} Praxis-Quests`,
+                        tr: `${selectedCategory.skillCount} beceri · ${selectedCategory.questCount} pratik görev`,
+                      })}
                     </p>
                     <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed mt-2">
                       {selectedCategory.description}
@@ -759,7 +868,16 @@ export function SkillUniverseSection() {
                   <div className="space-y-2.5 pt-1">
                     <p className="text-xs font-semibold text-[#C4B5FD] inline-flex items-center gap-1.5">
                       <Layers className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
-                      <span>Available Core Skills</span>
+                      <span>
+                        {t({
+                          en: 'Available Core Skills',
+                          ar: 'المهارات الأساسية المتاحة',
+                          fr: 'Compétences clés disponibles',
+                          es: 'Habilidades clave disponibles',
+                          de: 'Verfügbare Kernkompetenzen',
+                          tr: 'Temel Beceriler',
+                        })}
+                      </span>
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {categorySkills.map((skill) => (
@@ -795,7 +913,16 @@ export function SkillUniverseSection() {
                         <div className="flex flex-wrap items-center gap-2 mb-1.5">
                           <span className="text-[11px] font-semibold text-[#B6F36A] inline-flex items-center gap-1.5">
                             <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Learning Path</span>
+                            <span>
+                              {t({
+                                en: 'Learning Path',
+                                ar: 'مسار التعلّم',
+                                fr: 'Parcours',
+                                es: 'Ruta de aprendizaje',
+                                de: 'Lernpfad',
+                                tr: 'Öğrenme Yolu',
+                              })}
+                            </span>
                           </span>
                           <KitDifficultyBadge difficulty={path.difficulty} />
                         </div>
@@ -805,7 +932,7 @@ export function SkillUniverseSection() {
                       </div>
                       <KitStatChip
                         icon="clock"
-                        label={`${path.estimatedHours}h`}
+                        label={`${path.estimatedHours}${t({ en: 'h', ar: 'س', fr: 'h', es: 'h', de: 'Std.', tr: 'sa' })}`}
                         className="relative z-10 shrink-0"
                       />
                     </div>
@@ -814,7 +941,16 @@ export function SkillUniverseSection() {
                   <div className="space-y-2.5">
                     <p className="text-xs font-semibold text-[#C4B5FD] inline-flex items-center gap-1.5">
                       <Target className="w-3.5 h-3.5 text-[#B6F36A]" aria-hidden="true" />
-                      <span>Practical Quests</span>
+                      <span>
+                        {t({
+                          en: 'Practical Quests',
+                          ar: 'المهام العملية',
+                          fr: 'Quêtes pratiques',
+                          es: 'Misiones prácticas',
+                          de: 'Praxis-Quests',
+                          tr: 'Pratik Görevler',
+                        })}
+                      </span>
                     </p>
                     <div className="space-y-2">
                       {categoryQuests.slice(0, 3).map((quest) => (
@@ -822,7 +958,7 @@ export function SkillUniverseSection() {
                           key={quest.id}
                           type="button"
                           onClick={() => navigate('quest-detail', { questId: quest.id })}
-                          className="w-full min-h-[56px] rounded-2xl border border-[#8B5CF6]/25 bg-[#0D1328]/90 hover:border-[#8B5CF6]/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-all group"
+                          className="w-full min-h-[56px] rounded-2xl border border-[#8B5CF6]/25 bg-[#0D1328]/90 hover:border-[#8B5CF6]/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-start transition-all group"
                         >
                           <div className="w-10 h-10 rounded-xl bg-[#131935]/90 border border-[#8B5CF6]/30 p-1 flex items-center justify-center shrink-0">
                             <img
@@ -840,9 +976,12 @@ export function SkillUniverseSection() {
                               {quest.title}
                             </p>
                             <p className="text-[11px] text-[#9CA3AF] inline-flex items-center gap-2 mt-0.5 tabular-nums">
-                              <span>{quest.difficulty}</span>
+                              <span>{translateDifficulty(quest.difficulty, preferredLanguage)}</span>
                               <span aria-hidden="true">·</span>
-                              <span>{quest.estimatedMinutes} min</span>
+                              <span>
+                                {quest.estimatedMinutes}{' '}
+                                {t({ en: 'min', ar: 'د', fr: 'min', es: 'min', de: 'Min.', tr: 'dk' })}
+                              </span>
                             </p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -852,7 +991,9 @@ export function SkillUniverseSection() {
                               tone="lime"
                             />
                             <ChevronRight
-                              className="w-4 h-4 text-[#9CA3AF] group-hover:text-white transition-transform group-hover:translate-x-0.5"
+                              className={`w-4 h-4 text-[#9CA3AF] group-hover:text-white transition-transform group-hover:translate-x-0.5 ${
+                                isAr ? 'rotate-180' : ''
+                              }`}
                               aria-hidden="true"
                             />
                           </div>
@@ -870,8 +1011,17 @@ export function SkillUniverseSection() {
                   }
                   className="sq-btn-primary w-full min-h-[46px] px-5 py-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap"
                 >
-                  <span>Explore {selectedCategory.shortName}</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {t({
+                      en: `Explore ${selectedCategory.shortName}`,
+                      ar: `استكشف ${selectedCategory.shortName}`,
+                      fr: `Explorer ${selectedCategory.shortName}`,
+                      es: `Explorar ${selectedCategory.shortName}`,
+                      de: `${selectedCategory.shortName} entdecken`,
+                      tr: `${selectedCategory.shortName} Keşfet`,
+                    })}
+                  </span>
+                  <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
               </div>
             </div>

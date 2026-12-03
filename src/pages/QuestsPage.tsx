@@ -5,30 +5,40 @@ import { QuestCard } from '../components/gamification/QuestCard';
 import { AssetIcon, KitStatChip } from '../components/ui/AssetKitPrimitives';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useSkillQuest } from '../context/SkillQuestContext';
-import { QUESTS, SKILL_CATEGORIES } from '../data/catalog';
-import { SkillCategoryId } from '../types/skillquest';
+import { getLocalizedQuest, QUESTS } from '../data/catalog';
+import { getLocalizedCategories } from '../data/taxonomy';
+import { getUiCopy } from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
+import { LearningLanguage, SkillCategoryId } from '../types/skillquest';
 
 export function QuestsPage() {
-  const { profile, navigate } = useSkillQuest();
+  const { profile, navigate, preferredLanguage } = useSkillQuest();
+  const ui = getUiCopy(preferredLanguage);
+  const t = <T,>(map: Record<LearningLanguage, T>): T =>
+    translateTriOrMulti(preferredLanguage, map);
+  const localizedCategories = getLocalizedCategories(preferredLanguage);
+
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'completed' | 'daily'>('all');
   const [categoryFilter, setCategoryFilter] = useState<SkillCategoryId | 'all'>('all');
   const [query, setQuery] = useState('');
 
   const filteredQuests = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return QUESTS.filter((quest) => {
-      const isDone = profile.completedQuestIds.includes(quest.id);
+    return QUESTS.filter((rawQuest) => {
+      const quest = getLocalizedQuest(rawQuest, preferredLanguage);
+      const isDone = profile.completedQuestIds.includes(rawQuest.id);
       if (statusFilter === 'active' && isDone) return false;
       if (statusFilter === 'completed' && !isDone) return false;
-      if (statusFilter === 'daily' && !quest.isDailyQuest) return false;
-      if (categoryFilter !== 'all' && quest.categoryId !== categoryFilter) return false;
+      if (statusFilter === 'daily' && !rawQuest.isDailyQuest) return false;
+      if (categoryFilter !== 'all' && rawQuest.categoryId !== categoryFilter) return false;
       if (!q) return true;
       return (
         quest.title.toLowerCase().includes(q) ||
-        quest.summary.toLowerCase().includes(q)
+        quest.summary.toLowerCase().includes(q) ||
+        rawQuest.title.toLowerCase().includes(q)
       );
     });
-  }, [categoryFilter, profile.completedQuestIds, query, statusFilter]);
+  }, [categoryFilter, preferredLanguage, profile.completedQuestIds, query, statusFilter]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-7">
@@ -38,20 +48,35 @@ export function QuestsPage() {
             <AssetIcon name="target-growth" size="md" glow="cyan" />
           </GamificationIconContainer>
           <div>
-            <p className="text-xs font-semibold text-[#B6F36A] mb-1">Practical Challenges</p>
+            <p className="text-xs font-semibold text-[#B6F36A] mb-1">
+              {t({
+                en: 'Practical Challenges',
+                ar: 'تحديات تطبيقية عملية',
+                fr: 'Défis pratiques',
+                es: 'Retos prácticos',
+                de: 'Praxis-Challenges',
+                tr: 'Uygulamalı Görevler',
+              })}
+            </p>
             <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance">
-              Skill Quests
+              {ui.nav.quests}
             </h1>
             <p className="text-sm text-[#D1D5DB] mt-1 max-w-2xl">
-              Complete structured tasks, submit tangible deliverables, and earn XP toward your next
-              rank tier.
+              {t({
+                en: 'Complete structured tasks, submit tangible deliverables, and earn XP toward your next rank tier.',
+                ar: 'أكمل المهام المنظمة، وقدّم مخرجات حقيقية، واكسب نقاط خبرة للارتقاء لرتبتك التالية.',
+                fr: 'Réalisez des tâches structurées, livrez des projets concrets et gagnez des XP.',
+                es: 'Completa tareas estructuradas, entrega proyectos reales y gana XP.',
+                de: 'Schließe strukturierte Aufgaben ab, liefere echte Ergebnisse und sammle XP.',
+                tr: 'Yapılandırılmış görevleri tamamla, somut çıktılar sun ve bir sonraki rütbe için XP kazan.',
+              })}
             </p>
           </div>
         </div>
 
         <KitStatChip
           icon="quest-checklist"
-          label={`${profile.completedQuestIds.length} / ${QUESTS.length} quests completed`}
+          label={`${profile.completedQuestIds.length} / ${QUESTS.length} ${ui.common.completed}`}
           tone="lime"
           className="px-3 py-1.5 text-xs self-start md:self-auto shrink-0"
         />
@@ -62,16 +87,30 @@ export function QuestsPage() {
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search
-              className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[#9CA3AF] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search quests by title or topic..."
-              aria-label="Search quests"
-              className="sq-input w-full min-h-[44px] pl-10 pr-4 rounded-xl text-sm"
+              placeholder={t({
+                en: 'Search quests by title or topic...',
+                ar: 'ابحث في المهام بالعنوان أو الموضوع...',
+                fr: 'Rechercher une quête par titre ou sujet...',
+                es: 'Buscar misiones por título o tema...',
+                de: 'Quests nach Titel oder Thema suchen...',
+                tr: 'Başlık veya konuya göre görev ara...',
+              })}
+              aria-label={t({
+                en: 'Search quests',
+                ar: 'بحث المهام',
+                fr: 'Rechercher des quêtes',
+                es: 'Buscar misiones',
+                de: 'Quests suchen',
+                tr: 'Görev ara',
+              })}
+              className="sq-input w-full min-h-[44px] ps-10 pe-4 rounded-xl text-sm"
             />
           </div>
 
@@ -82,10 +121,43 @@ export function QuestsPage() {
           >
             {(
               [
-                { id: 'all', label: 'All Quests' },
-                { id: 'daily', label: 'Daily' },
-                { id: 'active', label: 'To Complete' },
-                { id: 'completed', label: 'Completed' },
+                {
+                  id: 'all',
+                  label: t({
+                    en: 'All Quests',
+                    ar: 'جميع المهام',
+                    fr: 'Toutes',
+                    es: 'Todas',
+                    de: 'Alle Quests',
+                    tr: 'Tümü',
+                  }),
+                },
+                {
+                  id: 'daily',
+                  label: t({
+                    en: 'Daily',
+                    ar: 'يومية',
+                    fr: 'Quotidienne',
+                    es: 'Diaria',
+                    de: 'Täglich',
+                    tr: 'Günlük',
+                  }),
+                },
+                {
+                  id: 'active',
+                  label: t({
+                    en: 'To Complete',
+                    ar: 'متبقية',
+                    fr: 'À faire',
+                    es: 'Pendientes',
+                    de: 'Offen',
+                    tr: 'Yapılacak',
+                  }),
+                },
+                {
+                  id: 'completed',
+                  label: ui.common.completed,
+                },
               ] as const
             ).map((tab) => (
               <button
@@ -114,9 +186,16 @@ export function QuestsPage() {
                 : 'border-white/10 bg-[#0A1024] text-[#9CA3AF] hover:text-[#F3F4F6] hover:border-white/20'
             }`}
           >
-            All Domains
+            {t({
+              en: 'All Domains',
+              ar: 'جميع المناهج',
+              fr: 'Tous les domaines',
+              es: 'Todos los dominios',
+              de: 'Alle Bereiche',
+              tr: 'Tüm Alanlar',
+            })}
           </button>
-          {SKILL_CATEGORIES.map((cat) => (
+          {localizedCategories.map((cat) => (
             <button
               key={cat.id}
               type="button"
@@ -137,9 +216,30 @@ export function QuestsPage() {
       {filteredQuests.length === 0 ? (
         <EmptyState
           icon={Target}
-          title="No quests match your current filter"
-          description="Clear your search query or switch status tabs to explore all available challenges."
-          actionLabel="Show All Quests"
+          title={t({
+            en: 'No quests match your current filter',
+            ar: 'لا توجد مهام مطابقة للبحث أو التصفية الحالية',
+            fr: 'Aucune quête ne correspond à vos filtres',
+            es: 'Ninguna misión coincide con tu filtro actual',
+            de: 'Keine Quests passen zu deinem aktuellen Filter',
+            tr: 'Mevcut filtrenle eşleşen görev bulunamadı',
+          })}
+          description={t({
+            en: 'Clear your search query or switch status tabs to explore all available challenges.',
+            ar: 'امسح نص البحث أو بدّل علامات التبويب لعرض جميع التحديات المتاحة.',
+            fr: 'Effacez votre recherche ou changez de filtre pour voir tous les défis.',
+            es: 'Limpia tu búsqueda o cambia las pestañas para explorar todos los retos.',
+            de: 'Lösche deine Suche oder wechsle den Filter, um alle Challenges zu sehen.',
+            tr: 'Tüm görevleri görmek için aramayı temizle veya filtre sekmelerini değiştir.',
+          })}
+          actionLabel={t({
+            en: 'Show All Quests',
+            ar: 'عرض كل المهام',
+            fr: 'Voir toutes les quêtes',
+            es: 'Mostrar todas las misiones',
+            de: 'Alle Quests anzeigen',
+            tr: 'Tüm Görevleri Göster',
+          })}
           onAction={() => {
             setStatusFilter('all');
             setCategoryFilter('all');
@@ -167,3 +267,4 @@ export function QuestsPage() {
     </div>
   );
 }
+

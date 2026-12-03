@@ -1,0 +1,262 @@
+{
+  "entities": {
+    "LearnerAccount": {
+      "title": "LearnerAccount",
+      "description": "Authenticated learner profile, progression XP, streaks, curriculum selections, and language settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "headline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "pi", "hybrid"],
+          "maxLength": 20
+        },
+        "piUsername": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "ar", "fr", "es", "de", "tr"],
+          "maxLength": 8
+        },
+        "selectedCategoryId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "xp": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "repairedDaysCount": {
+          "type": "number"
+        },
+        "lastDailyClaimDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "weeklyGoalXp": {
+          "type": "number"
+        },
+        "weeklyEarnedXp": {
+          "type": "number"
+        },
+        "enrolledPathIds": {
+          "type": "array"
+        },
+        "completedQuestIds": {
+          "type": "array"
+        },
+        "completedLessonIds": {
+          "type": "array"
+        },
+        "unlockedAchievementIds": {
+          "type": "array"
+        },
+        "claimedRewardMilestones": {
+          "type": "array"
+        },
+        "weeklyDays": {
+          "type": "array"
+        },
+        "skillsProgress": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "handle",
+        "preferredLanguage",
+        "xp",
+        "streakDays",
+        "weeklyGoalXp",
+        "weeklyEarnedXp",
+        "enrolledPathIds",
+        "completedQuestIds",
+        "completedLessonIds",
+        "unlockedAchievementIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyCheckInLog": {
+      "title": "DailyCheckInLog",
+      "description": "Individual daily check-in and Pi rewarded-ad missed-day repair audit entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "dayLabel": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "status": {
+          "type": "string",
+          "enum": ["claimed", "repaired"],
+          "maxLength": 16
+        },
+        "xpEarned": {
+          "type": "number"
+        },
+        "adId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "dateKey", "dayLabel", "status", "xpEarned", "createdAt"]
+    },
+    "PiPaymentRecord": {
+      "title": "PiPaymentRecord",
+      "description": "Pi Network payment record linked to learner perks or supporter unlock.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "amountPi": {
+          "type": "number"
+        },
+        "memo": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed", "cancelled"],
+          "maxLength": 20
+        },
+        "txid": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "benefit": {
+          "type": "string",
+          "enum": ["supporter_badge", "streak_shield", "pro_pass"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "paymentId", "amountPi", "memo", "status", "benefit", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app and Pi Network activity notifications for rewards, streaks, and level-ups.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pi_reward", "streak", "level_up", "system"],
+          "maxLength": 24
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "title", "body", "category", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/LearnerAccount" },
+      "description": "Owner-isolated learner profile and progression record."
+    },
+    "/users/{userId}/checkins/{checkinId}": {
+      "schema": { "$ref": "#/entities/DailyCheckInLog" },
+      "description": "Daily check-in claims and Pi ad missed-day repair logs."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PiPaymentRecord" },
+      "description": "Verified Pi Network payments belonging to the learner."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Learner activity and Pi milestone notifications."
+    }
+  }
+}

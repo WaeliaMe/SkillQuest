@@ -79,6 +79,13 @@ function buildCspHeader(req: Request): string {
     'https://socialchain.app',
     'https://api.minepi.com',
     'https://sdk.minepi.com',
+    'https://*.googleapis.com',
+    'https://identitytoolkit.googleapis.com',
+    'https://securetoken.googleapis.com',
+    'https://firestore.googleapis.com',
+    'https://*.firebaseio.com',
+    'wss://*.firebaseio.com',
+    'https://accounts.google.com',
     ...getSupabaseOrigins(),
   ].join(' ');
 
@@ -197,6 +204,26 @@ function getConfiguredOpenAiApiKey(): string | null {
     }
   }
   return null;
+}
+
+function getConfiguredPiApiKey(): string | null {
+  const candidates = [process.env.PI_API_KEY, parsedLocalEnv.PI_API_KEY];
+  for (const candidate of candidates) {
+    const trimmed = (candidate || '').trim();
+    if (trimmed && trimmed !== 'MY_PI_API_KEY') {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
+type SupportedLanguage = 'en' | 'ar' | 'fr' | 'es' | 'de' | 'tr';
+
+function parseLanguage(raw: unknown): SupportedLanguage {
+  if (raw === 'ar' || raw === 'fr' || raw === 'es' || raw === 'de' || raw === 'tr' || raw === 'en') {
+    return raw;
+  }
+  return 'en';
 }
 
 const DEPRECATED_GEMINI_MODELS = new Set([
@@ -789,6 +816,146 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post('/api/pi/payments/approve', async (req: Request, res: Response) => {
+    if (!isSameOriginOrClientHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
+      return;
+    }
+
+    const paymentId = typeof req.body?.paymentId === 'string' ? req.body.paymentId.trim() : '';
+    if (!paymentId || paymentId.length > 128) {
+      res.status(400).json({ error: 'Valid paymentId is required.', code: 'INVALID_INPUT' });
+      return;
+    }
+
+    const piApiKey = getConfiguredPiApiKey();
+    if (!piApiKey) {
+      res.status(503).json({
+        error: 'PI_API_KEY not configured on server.',
+        code: 'PI_UNAVAILABLE',
+      });
+      return;
+    }
+
+    try {
+      const piRes = await fetch(
+        `https://api.minepi.com/v2/payments/${encodeURIComponent(paymentId)}/approve`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Key ${piApiKey}`,
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(12_000),
+        }
+      );
+      const data = await piRes.json().catch(() => ({}));
+      if (!piRes.ok) {
+        res.status(piRes.status).json({
+          error: 'Pi Network payment approval failed.',
+          details: data,
+        });
+        return;
+      }
+      res.json({ ok: true, paymentId, payment: data });
+    } catch {
+      res.status(502).json({ error: 'Unable to reach Pi Network payments API.' });
+    }
+  });
+
+  app.post('/api/pi/payments/complete', async (req: Request, res: Response) => {
+    if (!isSameOriginOrClientHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
+      return;
+    }
+
+    const paymentId = typeof req.body?.paymentId === 'string' ? req.body.paymentId.trim() : '';
+    const txid = typeof req.body?.txid === 'string' ? req.body.txid.trim() : '';
+    if (!paymentId || paymentId.length > 128 || !txid || txid.length > 256) {
+      res.status(400).json({
+        error: 'Valid paymentId and txid are required.',
+        code: 'INVALID_INPUT',
+      });
+      return;
+    }
+
+    const piApiKey = getConfiguredPiApiKey();
+    if (!piApiKey) {
+      res.status(503).json({
+        error: 'PI_API_KEY not configured on server.',
+        code: 'PI_UNAVAILABLE',
+      });
+      return;
+    }
+
+    try {
+      const piRes = await fetch(
+        `https://api.minepi.com/v2/payments/${encodeURIComponent(paymentId)}/complete`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Key ${piApiKey}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({ txid }),
+          signal: AbortSignal.timeout(12_000),
+        }
+      );
+      const data = await piRes.json().catch(() => ({}));
+      if (!piRes.ok) {
+        res.status(piRes.status).json({
+          error: 'Pi Network payment completion failed.',
+          details: data,
+        });
+        return;
+      }
+      res.json({ ok: true, paymentId, txid, payment: data });
+    } catch {
+      res.status(502).json({ error: 'Unable to reach Pi Network payments API.' });
+    }
+  });
+
+  app.post('/api/pi/ads/verify', async (req: Request, res: Response) => {
+    if (!isSameOriginOrClientHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
+      return;
+    }
+
+    const adId = typeof req.body?.adId === 'string' ? req.body.adId.trim() : '';
+    if (!adId || adId.length > 160) {
+      res.status(400).json({ error: 'Valid adId is required.', code: 'INVALID_INPUT' });
+      return;
+    }
+
+    const piApiKey = getConfiguredPiApiKey();
+    if (!piApiKey) {
+      res.json({ verified: false, unconfigured: true, adId });
+      return;
+    }
+
+    try {
+      const piRes = await fetch(
+        `https://api.minepi.com/v2/ads/${encodeURIComponent(adId)}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Key ${piApiKey}`,
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(10_000),
+        }
+      );
+      const data = (await piRes.json().catch(() => ({}))) as {
+        mediator_ack_status?: string;
+      };
+      const verified = piRes.ok && data?.mediator_ack_status === 'granted';
+      res.json({ verified, adId, status: data?.mediator_ack_status ?? null });
+    } catch {
+      res.status(502).json({ verified: false, error: 'Unable to verify Pi Ad right now.' });
+    }
+  });
+
   app.get('/api/tutor/status', (_req: Request, res: Response) => {
     const apiKey = getConfiguredGeminiApiKey();
     const openAiKey = getConfiguredOpenAiApiKey();
@@ -820,8 +987,7 @@ async function startServer() {
     }
 
     const mode = typeof req.body?.mode === 'string' ? req.body.mode : 'teach-me';
-    const language =
-      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
+    const language = parseLanguage(req.body?.language);
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const context = req.body?.context && typeof req.body.context === 'object' ? req.body.context : null;
     const memory =
@@ -851,12 +1017,15 @@ async function startServer() {
     const modeInstruction =
       TUTOR_MODE_INSTRUCTIONS[mode] ?? TUTOR_MODE_INSTRUCTIONS['teach-me'];
 
-    const languageDirective =
-      language === 'ar'
-        ? 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, `boardContent.title`, `boardContent.summary`, `boardContent.inShort`, `boardContent.keywords`, `boardContent.diagramNodes`, `boardContent.timeline`, `boardContent.decisionFlow`, `boardContent.conceptMap`, `boardContent.steps`, `boardContent.chartData`, `boardContent.comparison`, `boardContent.keyTakeaways`) in natural, modern, easy-to-speak Arabic (keep code snippets and key technical terms in English inside backticks when appropriate).'
-        : language === 'fr'
-          ? 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, `boardContent.title`, `boardContent.summary`, `boardContent.inShort`, `boardContent.keywords`, `boardContent.diagramNodes`, `boardContent.timeline`, `boardContent.decisionFlow`, `boardContent.conceptMap`, `boardContent.steps`, `boardContent.chartData`, `boardContent.comparison`, `boardContent.keyTakeaways`) in clear, natural, modern French suitable for spoken classroom teaching (keep code identifiers in English inside backticks when appropriate).'
-          : 'Language Requirement: Write all learner-facing text in clear, natural, encouraging English.';
+    const LANGUAGE_DIRECTIVES: Record<SupportedLanguage, string> = {
+      ar: 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, `boardContent.title`, `boardContent.summary`, `boardContent.inShort`, `boardContent.keywords`, `boardContent.diagramNodes`, `boardContent.timeline`, `boardContent.decisionFlow`, `boardContent.conceptMap`, `boardContent.steps`, `boardContent.chartData`, `boardContent.comparison`, `boardContent.keyTakeaways`) in natural, modern, easy-to-speak Arabic (keep code snippets and key technical terms in English inside backticks when appropriate).',
+      fr: 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, `boardContent.title`, `boardContent.summary`, `boardContent.inShort`, `boardContent.keywords`, `boardContent.diagramNodes`, `boardContent.timeline`, `boardContent.decisionFlow`, `boardContent.conceptMap`, `boardContent.steps`, `boardContent.chartData`, `boardContent.comparison`, `boardContent.keyTakeaways`) in clear, natural, modern French suitable for spoken classroom teaching.',
+      es: 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, and all `boardContent` titles, scenes, and takeaways) in clear, natural, modern Spanish suitable for spoken classroom teaching.',
+      de: 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, and all `boardContent` titles, scenes, and takeaways) in clear, natural, modern German suitable for spoken classroom teaching.',
+      tr: 'Language Requirement: Write ALL learner-facing text (`reply`, `hint`, `suggestedPrompts`, and all `boardContent` titles, scenes, and takeaways) in clear, natural, modern Turkish suitable for spoken classroom teaching.',
+      en: 'Language Requirement: Write all learner-facing text in clear, natural, encouraging English.',
+    };
+    const languageDirective = LANGUAGE_DIRECTIVES[language];
 
     const systemInstruction = [
       'You are SkillQuest AI, a live Hybrid AI Mentor & Voice Teacher for an interactive visual classroom (synchronized spoken narration + progressive dynamic visuals + practical evaluation).',
@@ -1095,8 +1264,7 @@ async function startServer() {
 
     const submission =
       typeof req.body?.submission === 'string' ? req.body.submission.trim() : '';
-    const language =
-      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
+    const language = parseLanguage(req.body?.language);
     const context =
       req.body?.context && typeof req.body.context === 'object' ? req.body.context : null;
     const completedStepsCount =
@@ -1107,13 +1275,16 @@ async function startServer() {
     const quizCorrect = Boolean(req.body?.quizCorrect);
 
     if (!submission || submission.length < 10 || submission.length > 4000) {
+      const invalidMap: Record<SupportedLanguage, string> = {
+        ar: 'اكتب إجابة فعلية للتمرين (10 أحرف على الأقل) قبل إرسالها للتقييم.',
+        fr: 'Rédigez une vraie réponse pratique (au moins 10 caractères) avant de l’envoyer pour évaluation.',
+        es: 'Escribe una respuesta práctica real (al menos 10 caracteres) antes de enviarla a evaluación.',
+        de: 'Schreibe eine echte praktische Antwort (mindestens 10 Zeichen), bevor du sie zur Bewertung sendest.',
+        tr: 'Değerlendirmeye göndermeden önce en az 10 karakterlik gerçek bir pratik yanıt yazın.',
+        en: 'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.',
+      };
       res.status(400).json({
-        error:
-          language === 'ar'
-            ? 'اكتب إجابة فعلية للتمرين (10 أحرف على الأقل) قبل إرسالها للتقييم.'
-            : language === 'fr'
-              ? 'Rédigez une vraie réponse pratique (au moins 10 caractères) avant de l’envoyer pour évaluation.'
-              : 'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.',
+        error: invalidMap[language],
         code: 'INVALID_SUBMISSION',
       });
       return;
@@ -1128,14 +1299,18 @@ async function startServer() {
     }
 
     const configuredModel = getConfiguredGeminiModel();
+    const evalLangMap: Record<SupportedLanguage, string> = {
+      ar: 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural Arabic.',
+      fr: 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural French.',
+      es: 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural Spanish.',
+      de: 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural German.',
+      tr: 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural Turkish.',
+      en: 'Language Requirement: Write all evaluation fields in clear, natural English.',
+    };
     const systemInstruction = [
       'You are a rigorous yet encouraging SkillQuest AI Mentor & Evaluator.',
       'Assess the learner’s ACTUAL submitted work strictly against the lesson objectives and exercise prompt.',
-      language === 'ar'
-        ? 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural Arabic.'
-        : language === 'fr'
-          ? 'Language Requirement: Write ALL evaluation fields (`summary`, `strengths`, `mistakes`, `improvementGuidance`, `applyChallenge`, `nextRecommendation`) in clear, natural French.'
-          : 'Language Requirement: Write all evaluation fields in clear, natural English.',
+      evalLangMap[language],
       'Rules:',
       '- Never automatically pass vague, placeholder, off-topic, or one-word answers. Score honestly from 0 to 100.',
       '- Set `passed: true` ONLY when score >= 70 and the learner clearly addressed the exercise requirements.',
@@ -1288,9 +1463,8 @@ async function startServer() {
     }
 
     const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
-    const text = stripTextForSpeech(rawText).slice(0, 1750);
-    const language =
-      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
+    const text = stripTextForSpeech(rawText).slice(0, 1550);
+    const language = parseLanguage(req.body?.language);
     // Lock to ONE single consistent clear voice across the entire app
     const voiceName = 'Kore';
 
@@ -1313,12 +1487,15 @@ async function startServer() {
         },
       });
 
-      const stylePrompt =
-        language === 'ar'
-          ? 'Warm, encouraging, crystal-clear Arabic educator speaking naturally at a steady teaching pace'
-          : language === 'fr'
-            ? 'Warm, encouraging, crystal-clear French educator speaking naturally at a steady teaching pace'
-            : 'Warm, encouraging, crystal-clear skill mentor speaking naturally at a steady teaching pace';
+      const stylePromptMap: Record<SupportedLanguage, string> = {
+        ar: 'Warm, encouraging, crystal-clear Arabic educator speaking naturally at a fluent steady pace',
+        fr: 'Warm, encouraging, crystal-clear French educator speaking naturally at a steady teaching pace',
+        es: 'Warm, encouraging, crystal-clear Spanish educator speaking naturally at a steady teaching pace',
+        de: 'Warm, encouraging, crystal-clear German educator speaking naturally at a steady teaching pace',
+        tr: 'Warm, encouraging, crystal-clear Turkish educator speaking naturally at a steady teaching pace',
+        en: 'Warm, encouraging, crystal-clear skill mentor speaking naturally at a steady teaching pace',
+      };
+      const stylePrompt = stylePromptMap[language];
 
       const modelsToTry = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
 
@@ -1470,6 +1647,177 @@ async function startServer() {
     return cleaned;
   }
 
+  function escapeXmlText(input: string): string {
+    return input
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function wrapSvgWords(text: string, maxCharsPerLine: number, maxLines: number): string[] {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let current = '';
+    for (const w of words) {
+      const candidate = current ? `${current} ${w}` : w;
+      if (candidate.length <= maxCharsPerLine) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = w;
+        if (lines.length >= maxLines) break;
+      }
+    }
+    if (current && lines.length < maxLines) {
+      lines.push(current);
+    }
+    return lines;
+  }
+
+  function buildGuaranteedPresentationSvg(
+    sceneConcept: string,
+    aspectRatio: '16:9' | '4:3' | '1:1' | '9:16',
+    slideMeta?: {
+      sceneNumber?: number;
+      totalScenes?: number;
+      lessonTitle?: string;
+      language?: SupportedLanguage;
+    }
+  ): { dataUrl: string; model: string; provider: 'gemini'; caption?: string } {
+    const dims =
+      aspectRatio === '9:16'
+        ? { w: 720, h: 1120 }
+        : aspectRatio === '1:1'
+          ? { w: 960, h: 960 }
+          : aspectRatio === '4:3'
+            ? { w: 1120, h: 840 }
+            : { w: 1440, h: 810 };
+
+    const lang = slideMeta?.language ?? 'en';
+    const isAr = lang === 'ar' || /[\u0600-\u06FF]/.test(sceneConcept);
+    const isPortrait = aspectRatio === '9:16';
+
+    const badgeMap: Record<SupportedLanguage, (n: number, t: number) => string> = {
+      ar: (n, t) => `المشهد ${n} من ${t}`,
+      fr: (n, t) => `Scène ${n} / ${t}`,
+      es: (n, t) => `Escena ${n} / ${t}`,
+      de: (n, t) => `Szene ${n} / ${t}`,
+      tr: (n, t) => `Sahne ${n} / ${t}`,
+      en: (n, t) => `Scene ${n} / ${t}`,
+    };
+    const sceneBadge =
+      slideMeta?.sceneNumber && slideMeta?.totalScenes
+        ? badgeMap[isAr ? 'ar' : lang](slideMeta.sceneNumber, slideMeta.totalScenes)
+        : isAr
+          ? 'شريحة تعليمية'
+          : 'Slide 01';
+
+    const titleRaw = (slideMeta?.lessonTitle || sceneConcept.split(/[.:]/)[0] || 'Core Concept').slice(0, 72);
+    const conceptLines = wrapSvgWords(sceneConcept.replace(/Educational presentation slide.*?:\s*/i, ''), isPortrait ? 38 : 54, 4);
+    const titleLines = wrapSvgWords(titleRaw, isPortrait ? 26 : 42, 2);
+
+    const stepLabels: [string, string, string] = isAr
+      ? ['١. الفهم الأساسي', '٢. الآلية والربط', '٣. التطبيق العملي']
+      : lang === 'fr'
+        ? ['1. Concept clé', '2. Mécanisme', '3. Application']
+        : lang === 'es'
+          ? ['1. Concepto clave', '2. Mecanismo', '3. Aplicación']
+          : lang === 'de'
+            ? ['1. Kernidee', '2. Ablauf', '3. Praxis']
+            : lang === 'tr'
+              ? ['1. Temel Kavram', '2. Mekanizma', '3. Uygulama']
+              : ['1. Core Concept', '2. How It Works', '3. Real Practice'];
+
+    const svg = isPortrait
+      ? `<svg viewBox="0 0 ${dims.w} ${dims.h}" xmlns="http://www.w3.org/2000/svg"${isAr ? ' direction="rtl"' : ''}>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="55%" stop-color="#0C1430"/>
+      <stop offset="100%" stop-color="#131034"/>
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#B6F36A"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="1120" fill="url(#bg)"/>
+  <circle cx="610" cy="140" r="180" fill="#8B5CF6" opacity="0.10"/>
+  <circle cx="120" cy="940" r="200" fill="#38BDF8" opacity="0.09"/>
+  <rect x="44" y="48" width="210" height="42" rx="21" fill="#0F1C3E" stroke="#38BDF8" stroke-opacity="0.55"/>
+  <text x="149" y="75" text-anchor="middle" fill="#7DD3FC" font-size="16" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(sceneBadge)}</text>
+  ${titleLines
+    .map(
+      (line, i) =>
+        `<text x="${isAr ? 672 : 48}" y="${142 + i * 38}" text-anchor="${isAr ? 'end' : 'start'}" fill="#F8FAFC" font-size="28" font-weight="800" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
+    )
+    .join('\n  ')}
+  <rect x="48" y="212" width="624" height="3" rx="1.5" fill="url(#acc)" opacity="0.8"/>
+  <rect x="48" y="246" width="624" height="250" rx="24" fill="#0C1532" stroke="#38BDF8" stroke-opacity="0.35"/>
+  ${conceptLines
+    .map(
+      (line, i) =>
+        `<text x="${isAr ? 636 : 80}" y="${308 + i * 36}" text-anchor="${isAr ? 'end' : 'start'}" fill="#E2E8F0" font-size="20" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
+    )
+    .join('\n  ')}
+  <rect x="48" y="534" width="624" height="132" rx="22" fill="#111C3F" stroke="#38BDF8" stroke-opacity="0.45"/>
+  <text x="${isAr ? 636 : 84}" y="608" text-anchor="${isAr ? 'end' : 'start'}" fill="#7DD3FC" font-size="22" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[0])}</text>
+  <rect x="48" y="692" width="624" height="132" rx="22" fill="#171742" stroke="#8B5CF6" stroke-opacity="0.5"/>
+  <text x="${isAr ? 636 : 84}" y="766" text-anchor="${isAr ? 'end' : 'start'}" fill="#DDD6FE" font-size="22" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[1])}</text>
+  <rect x="48" y="850" width="624" height="132" rx="22" fill="#112622" stroke="#B6F36A" stroke-opacity="0.5"/>
+  <text x="${isAr ? 636 : 84}" y="924" text-anchor="${isAr ? 'end' : 'start'}" fill="#D9F99D" font-size="22" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[2])}</text>
+</svg>`
+      : `<svg viewBox="0 0 ${dims.w} ${dims.h}" xmlns="http://www.w3.org/2000/svg"${isAr ? ' direction="rtl"' : ''}>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="55%" stop-color="#0D1432"/>
+      <stop offset="100%" stop-color="#141038"/>
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#B6F36A"/>
+    </linearGradient>
+  </defs>
+  <rect width="${dims.w}" height="${dims.h}" fill="url(#bg)"/>
+  <circle cx="1220" cy="140" r="220" fill="#8B5CF6" opacity="0.11"/>
+  <circle cx="220" cy="680" r="240" fill="#38BDF8" opacity="0.09"/>
+  <rect x="${isAr ? dims.w - 270 : 56}" y="44" width="214" height="40" rx="20" fill="#0F1C3E" stroke="#38BDF8" stroke-opacity="0.55"/>
+  <text x="${isAr ? dims.w - 163 : 163}" y="70" text-anchor="middle" fill="#7DD3FC" font-size="16" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(sceneBadge)}</text>
+  ${titleLines
+    .map(
+      (line, i) =>
+        `<text x="${isAr ? dims.w - 56 : 56}" y="${132 + i * 40}" text-anchor="${isAr ? 'end' : 'start'}" fill="#F8FAFC" font-size="32" font-weight="800" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
+    )
+    .join('\n  ')}
+  <rect x="56" y="198" width="${dims.w - 112}" height="3" rx="1.5" fill="url(#acc)" opacity="0.85"/>
+  <rect x="56" y="232" width="${Math.round(dims.w * 0.54)}" height="${dims.h - 310}" rx="24" fill="#0B1430" stroke="#38BDF8" stroke-opacity="0.35"/>
+  ${conceptLines
+    .map(
+      (line, i) =>
+        `<text x="${isAr ? Math.round(dims.w * 0.54) + 20 : 92}" y="${320 + i * 44}" text-anchor="${isAr ? 'end' : 'start'}" fill="#E2E8F0" font-size="22" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
+    )
+    .join('\n  ')}
+  <rect x="${Math.round(dims.w * 0.62)}" y="232" width="${Math.round(dims.w * 0.34)}" height="145" rx="22" fill="#111C3F" stroke="#38BDF8" stroke-opacity="0.45"/>
+  <text x="${Math.round(dims.w * 0.79)}" y="314" text-anchor="middle" fill="#7DD3FC" font-size="21" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[0])}</text>
+  <rect x="${Math.round(dims.w * 0.62)}" y="405" width="${Math.round(dims.w * 0.34)}" height="145" rx="22" fill="#171742" stroke="#8B5CF6" stroke-opacity="0.5"/>
+  <text x="${Math.round(dims.w * 0.79)}" y="487" text-anchor="middle" fill="#DDD6FE" font-size="21" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[1])}</text>
+  <rect x="${Math.round(dims.w * 0.62)}" y="578" width="${Math.round(dims.w * 0.34)}" height="145" rx="22" fill="#112622" stroke="#B6F36A" stroke-opacity="0.5"/>
+  <text x="${Math.round(dims.w * 0.79)}" y="660" text-anchor="middle" fill="#D9F99D" font-size="21" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[2])}</text>
+</svg>`;
+
+    return {
+      dataUrl: `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`,
+      model: 'presentation-slide-fallback',
+      provider: 'gemini',
+      caption: 'Educational presentation slide',
+    };
+  }
+
   async function generateWithGeminiFreeVector(
     apiKey: string,
     sceneConcept: string,
@@ -1479,7 +1827,7 @@ async function startServer() {
       sceneNumber?: number;
       totalScenes?: number;
       lessonTitle?: string;
-      language?: 'en' | 'ar' | 'fr';
+      language?: SupportedLanguage;
     }
   ): Promise<{ dataUrl: string; model: string; provider: 'gemini'; caption?: string }> {
     const dims =
@@ -1499,19 +1847,32 @@ async function startServer() {
       },
     });
 
+    const lang = slideMeta?.language ?? 'en';
     const isPortrait = aspectRatio === '9:16';
-    const hasArabicChars =
-      slideMeta?.language === 'ar' || /[\u0600-\u06FF]/.test(sceneConcept);
+    const hasArabicChars = lang === 'ar' || /[\u0600-\u06FF]/.test(sceneConcept);
+    const badgeMap: Record<SupportedLanguage, (n: number, t: number) => string> = {
+      ar: (n, t) => `المشهد ${n} من ${t}`,
+      fr: (n, t) => `Scène ${n} / ${t}`,
+      es: (n, t) => `Escena ${n} / ${t}`,
+      de: (n, t) => `Szene ${n} / ${t}`,
+      tr: (n, t) => `Sahne ${n} / ${t}`,
+      en: (n, t) => `Scene ${n} / ${t}`,
+    };
     const sceneBadge =
       slideMeta?.sceneNumber && slideMeta?.totalScenes
-        ? hasArabicChars
-          ? `المشهد ${slideMeta.sceneNumber} من ${slideMeta.totalScenes}`
-          : slideMeta?.language === 'fr'
-            ? `Scène ${slideMeta.sceneNumber} / ${slideMeta.totalScenes}`
-            : `Scene ${slideMeta.sceneNumber} / ${slideMeta.totalScenes}`
+        ? badgeMap[hasArabicChars ? 'ar' : lang](slideMeta.sceneNumber, slideMeta.totalScenes)
         : hasArabicChars
           ? 'شريحة تعليمية'
           : 'Slide 01';
+
+    const langNameMap: Record<SupportedLanguage, string> = {
+      ar: 'Arabic',
+      fr: 'French',
+      es: 'Spanish',
+      de: 'German',
+      tr: 'Turkish',
+      en: 'English',
+    };
 
     const vectorPrompt = [
       `Design a museum-grade, Keynote/presentation-caliber educational SVG slide (output ONLY valid raw <svg>...</svg> markup, NO markdown fences, NO extra prose).`,
@@ -1537,7 +1898,7 @@ async function startServer() {
       `- Generous Margins & Zero Text Overflow: Maintain >= 44px outer safe margin, >= 24px card spacing, concise labels (2-6 words per box) centered cleanly inside generously sized rounded cards so NO text ever clips or touches borders. Use font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif".`,
       hasArabicChars
         ? `- Arabic Presentation Mode: Render headings, badge ("${sceneBadge}"), diagram labels, and explanation points in crystal-clear natural Arabic (or concise bilingual technical keywords where helpful), keeping plenty of horizontal width inside boxes so Arabic text fits cleanly without clipping.`
-        : `- Keep copy scannable, concise, and presentation-grade (never walls of tiny text).`,
+        : `- Presentation Language Mode (${langNameMap[lang]}): Render headings, badge ("${sceneBadge}"), diagram labels, and explanation points cleanly in natural ${langNameMap[lang]}.`,
       `- Strictly valid XML (<defs> gradients, proper closing tags, escape & as &amp;, total size ~5KB–16KB).`,
     ]
       .filter(Boolean)
@@ -1548,7 +1909,6 @@ async function startServer() {
       { model: 'gemini-4-hydrogen', useLowThinking: true },
     ];
 
-    let lastErr: unknown = null;
     for (const candidate of candidateModels) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
@@ -1567,17 +1927,16 @@ async function startServer() {
               dataUrl: `data:image/svg+xml;base64,${base64}`,
               model: `${candidate.model} (Presentation Slide)`,
               provider: 'gemini',
-              caption: 'Educational presentation slide generated by Gemini',
+              caption: 'Educational presentation slide',
             };
           }
         } catch (err: unknown) {
-          lastErr = err;
           if (!isTransientHighDemandError(err)) break;
         }
       }
     }
 
-    throw lastErr instanceof Error ? lastErr : new Error('Gemini free vector generation failed.');
+    return buildGuaranteedPresentationSvg(sceneConcept, aspectRatio, slideMeta);
   }
 
   async function generateWithGeminiImage(
@@ -1808,8 +2167,7 @@ async function startServer() {
         : undefined;
     const lessonTitle =
       typeof req.body?.lessonTitle === 'string' ? req.body.lessonTitle.trim().slice(0, 120) : undefined;
-    const slideLanguage: 'en' | 'ar' | 'fr' =
-      req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
+    const slideLanguage = parseLanguage(req.body?.language);
 
     if (!prompt || prompt.length < 4 || prompt.length > 2000) {
       res.status(400).json({
@@ -1941,15 +2299,23 @@ async function startServer() {
     }
 
     const chosenError = primaryError ?? lastError;
+    if (providerPreference !== 'openai') {
+      const fallbackSlide = buildGuaranteedPresentationSvg(prompt, aspectRatio, {
+        sceneNumber,
+        totalScenes,
+        lessonTitle,
+        language: slideLanguage,
+      });
+      storeAndRespond(fallbackSlide);
+      return;
+    }
+
     const errMsg = chosenError instanceof Error ? chosenError.message : 'AI image generation failed.';
     const lower = errMsg.toLowerCase();
 
     if (isPaidKeyOrQuotaLockError(errMsg)) {
       res.status(402).json({
-        error:
-          providerPreference === 'openai'
-            ? 'OpenAI image generation requires an active billing balance on your OpenAI API key.'
-            : 'Gemini image generation requires a valid API key in Settings > Secrets.',
+        error: 'OpenAI image generation requires an active billing balance on your OpenAI API key.',
         code: 'PAID_KEY_REQUIRED',
       });
       return;
@@ -1991,8 +2357,7 @@ async function startServer() {
         typeof req.body?.mimeType === 'string' && req.body.mimeType.startsWith('audio/')
           ? req.body.mimeType
           : 'audio/webm';
-      const language =
-        req.body?.language === 'ar' ? 'ar' : req.body?.language === 'fr' ? 'fr' : 'en';
+      const language = parseLanguage(req.body?.language);
 
       if (!audioBase64 || audioBase64.length < 32) {
         res.status(400).json({
@@ -2011,12 +2376,15 @@ async function startServer() {
           },
         });
 
-        const promptText =
-          language === 'ar'
-            ? 'Transcribe this learner speech accurately into Arabic text (keep English technical terms as spoken). Return only the transcript.'
-            : language === 'fr'
-              ? 'Transcribe this learner speech accurately into French text. Return only the transcript.'
-              : 'Transcribe this learner speech accurately into English text. Return only the transcript.';
+        const transcribePromptMap: Record<SupportedLanguage, string> = {
+          ar: 'Transcribe this learner speech accurately into Arabic text (keep English technical terms as spoken). Return only the transcript.',
+          fr: 'Transcribe this learner speech accurately into French text. Return only the transcript.',
+          es: 'Transcribe this learner speech accurately into Spanish text. Return only the transcript.',
+          de: 'Transcribe this learner speech accurately into German text. Return only the transcript.',
+          tr: 'Transcribe this learner speech accurately into Turkish text. Return only the transcript.',
+          en: 'Transcribe this learner speech accurately into English text. Return only the transcript.',
+        };
+        const promptText = transcribePromptMap[language];
 
         const response = await ai.models.generateContent({
           model: 'gemini-3.5-transcribe',

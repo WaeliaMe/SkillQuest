@@ -1,7 +1,9 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
-import { ViewRoute } from '../../types/skillquest';
+import { QUESTS, SKILL_CATEGORIES } from '../../data/catalog';
+import { translateTriOrMulti } from '../../lib/languages';
+import { LearningLanguage, ViewRoute } from '../../types/skillquest';
 import {
   AssetIcon,
   AssetIconName,
@@ -11,9 +13,9 @@ import {
 
 interface FeaturePanelItem {
   id: string;
-  titlePrefix?: string;
-  titleLime: string;
-  description: string;
+  titlePrefix?: Record<LearningLanguage, string>;
+  titleLime: Record<LearningLanguage, string>;
+  description: Record<LearningLanguage, string>;
   route: ViewRoute;
   asset: AssetIconName;
   glow: 'purple' | 'lime' | 'gold';
@@ -22,33 +24,96 @@ interface FeaturePanelItem {
 const FEATURE_PANELS: FeaturePanelItem[] = [
   {
     id: 'ai-learning',
-    titlePrefix: 'AI ',
-    titleLime: 'Learning',
-    description: 'Personalized skill paths powered by AI.',
+    titlePrefix: {
+      en: 'AI ',
+      ar: 'التعلّم ',
+      fr: 'Apprentissage ',
+      es: 'Estudio ',
+      de: 'KI-',
+      tr: 'YZ ',
+    },
+    titleLime: {
+      en: 'Learning',
+      ar: 'بالذكاء الاصطناعي',
+      fr: 'IA',
+      es: 'con IA',
+      de: 'Lernen',
+      tr: 'Öğrenimi',
+    },
+    description: {
+      en: 'Personalized skill paths & visual lessons powered by AI.',
+      ar: 'مسارات مهارات مخصصة ودروس مرئية وصوتية مدعومة بالذكاء الاصطناعي.',
+      fr: 'Parcours personnalisés et leçons visuelles propulsés par l’IA.',
+      es: 'Rutas personalizadas y lecciones visuales con IA.',
+      de: 'Personalisierte Lernpfade und visuelle KI-Lektionen.',
+      tr: 'YZ destekli kişisel beceri yolları ve görsel dersler.',
+    },
     route: 'assessment',
     asset: 'ai-brain-chip',
     glow: 'purple',
   },
   {
     id: 'quests',
-    titleLime: 'Quests',
-    description: 'Real-world challenges that turn knowledge into action.',
+    titleLime: {
+      en: 'Quests',
+      ar: 'المهام العملية',
+      fr: 'Quêtes',
+      es: 'Misiones',
+      de: 'Quests',
+      tr: 'Görevler',
+    },
+    description: {
+      en: 'Real-world challenges that turn knowledge into action.',
+      ar: 'تحديات واقعية تحوّل المعرفة النظرية إلى مهارة تطبيقية.',
+      fr: 'Des défis concrets pour passer de la théorie à l’action.',
+      es: 'Retos reales que convierten el conocimiento en acción.',
+      de: 'Praxisnahe Herausforderungen für sofortige Anwendung.',
+      tr: 'Bilgiyi pratiğe dönüştüren gerçek dünya görevleri.',
+    },
     route: 'quests',
     asset: 'target-growth',
     glow: 'lime',
   },
   {
     id: 'projects',
-    titleLime: 'Projects',
-    description: 'Build tangible work and showcase your abilities.',
+    titleLime: {
+      en: 'Projects',
+      ar: 'معرض المشاريع',
+      fr: 'Projets',
+      es: 'Proyectos',
+      de: 'Projekte',
+      tr: 'Projeler',
+    },
+    description: {
+      en: 'Build tangible work and showcase your abilities.',
+      ar: 'ابنِ أعمالاً ملموسة وأثبت كفاءتك المهنية.',
+      fr: 'Réalisez des livrables tangibles et valorisez vos compétences.',
+      es: 'Crea entregables reales y demuestra tu talento.',
+      de: 'Erstelle greifbare Arbeitsproben für dein Portfolio.',
+      tr: 'Somut projeler üret ve yetkinliklerini sergile.',
+    },
     route: 'portfolio',
     asset: 'project-layers',
     glow: 'purple',
   },
   {
     id: 'career-growth',
-    titleLime: 'Career Growth',
-    description: 'Track progress and demonstrate your professional value.',
+    titleLime: {
+      en: 'Career Growth & SQT',
+      ar: 'النمو المهني وعملات SQT',
+      fr: 'Carrière & SQT',
+      es: 'Crecimiento & SQT',
+      de: 'Karriere & SQT',
+      tr: 'Kariyer & SQT',
+    },
+    description: {
+      en: 'Track mastery, earn SQT tokens daily, and climb rank tiers.',
+      ar: 'تابع تقدمك، واجمع عملات SQT يومياً، وارتقِ في الرتب.',
+      fr: 'Suivez votre progression, gagnez des SQT et montez de rang.',
+      es: 'Mide tu progreso, gana SQT diarios y sube de rango.',
+      de: 'Verfolge deinen Fortschritt, sammle SQT und steige im Rang auf.',
+      tr: 'İlerlemeni izle, günlük SQT kazan ve rütbe atla.',
+    },
     route: 'levels',
     asset: 'growth-pedestal',
     glow: 'lime',
@@ -57,8 +122,8 @@ const FEATURE_PANELS: FeaturePanelItem[] = [
 
 interface JourneyStageItem {
   num: string;
-  title: string;
-  description: string;
+  title: Record<LearningLanguage, string>;
+  description: Record<LearningLanguage, string>;
   asset: AssetIconName;
   glow: 'purple' | 'lime' | 'gold';
   desktopOffset: string;
@@ -67,32 +132,60 @@ interface JourneyStageItem {
 const JOURNEY_ISLANDS: JourneyStageItem[] = [
   {
     num: '01',
-    title: 'Learn',
-    description: 'Calibrated skill paths to build real, in-demand knowledge.',
+    title: { en: 'Learn', ar: 'تعلّم', fr: 'Apprendre', es: 'Aprende', de: 'Lernen', tr: 'Öğren' },
+    description: {
+      en: 'Calibrated curricula to build real, in-demand knowledge.',
+      ar: 'مناهج متدرجة لبناء معرفة عملية مطلوبة في سوق العمل.',
+      fr: 'Des programmes calibrés pour acquérir des savoirs concrets.',
+      es: 'Currículos calibrados para dominar habilidades reales.',
+      de: 'Kalibrierte Lehrpläne für gefragtes Praxiswissen.',
+      tr: 'Gerçek bilgi için kalibre edilmiş müfredatlar.',
+    },
     asset: 'learn-books',
     glow: 'purple',
     desktopOffset: 'lg:mt-20',
   },
   {
     num: '02',
-    title: 'Quest',
-    description: 'Real-world challenges to apply what you learn immediately.',
+    title: { en: 'Quest', ar: 'تحدَّ', fr: 'Expérimenter', es: 'Practica', de: 'Erproben', tr: 'Uygula' },
+    description: {
+      en: 'Real-world challenges to apply what you learn immediately.',
+      ar: 'تحديات عملية لتطبيق ما تعلمته فوراً وبإشراف ذكي.',
+      fr: 'Des défis pratiques pour appliquer vos acquis sans attendre.',
+      es: 'Desafíos prácticos para aplicar lo aprendido al instante.',
+      de: 'Praxisaufgaben zur sofortigen Anwendung des Gelernten.',
+      tr: 'Öğrendiklerini anında uygulayacağın pratik görevler.',
+    },
     asset: 'quest-checklist',
     glow: 'lime',
     desktopOffset: 'lg:mt-12',
   },
   {
     num: '03',
-    title: 'Prove',
-    description: 'Build projects and create a verifiable portfolio.',
+    title: { en: 'Prove', ar: 'أثبت', fr: 'Prouver', es: 'Demuestra', de: 'Belegen', tr: 'Kanıtla' },
+    description: {
+      en: 'Build projects and create a verifiable portfolio.',
+      ar: 'أنجز مشاريع موثقة وابنِ معرض أعمال يثبت مهارتك.',
+      fr: 'Produisez des projets et construisez un portfolio vérifiable.',
+      es: 'Crea proyectos y arma un portafolio verificable.',
+      de: 'Erstelle Projekte für ein verifizierbares Portfolio.',
+      tr: 'Projeler üret ve doğrulanabilir bir portföy oluştur.',
+    },
     asset: 'code-laptop',
     glow: 'purple',
     desktopOffset: 'lg:mt-4',
   },
   {
     num: '04',
-    title: 'Grow',
-    description: 'Show your progress, earn recognition, and unlock career opportunities.',
+    title: { en: 'Grow', ar: 'ارتقِ', fr: 'Évoluer', es: 'Crece', de: 'Wachsen', tr: 'Büyü' },
+    description: {
+      en: 'Earn XP & SQT, unlock recognition, and grow your career.',
+      ar: 'اكسب نقاط الخبرة وعملات SQT وافتح فرصاً مهنية جديدة.',
+      fr: 'Gagnez XP & SQT, débloquez des badges et évoluez.',
+      es: 'Gana XP y SQT, desbloquea logros e impulsa tu carrera.',
+      de: 'Sammle XP & SQT und erschließe neue Karrierechancen.',
+      tr: 'XP ve SQT kazan, başarılar aç ve kariyerini büyüt.',
+    },
     asset: 'trophy-laurel',
     glow: 'gold',
     desktopOffset: 'lg:-mt-4',
@@ -100,7 +193,10 @@ const JOURNEY_ISLANDS: JourneyStageItem[] = [
 ];
 
 export function FeaturePillarsBlueprintSection() {
-  const { navigate } = useSkillQuest();
+  const { navigate, preferredLanguage } = useSkillQuest();
+  const isAr = preferredLanguage === 'ar';
+  const t = <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }): T =>
+    translateTriOrMulti(preferredLanguage, map);
 
   return (
     <div className="relative z-10 max-w-6xl mx-auto px-4 md:px-6 pt-4 pb-12 md:pt-6 md:pb-16">
@@ -108,17 +204,44 @@ export function FeaturePillarsBlueprintSection() {
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs sm:text-sm text-[#E5E7EB] mb-8 md:mb-10">
         <span className="inline-flex items-center gap-2">
           <AssetIcon name="project-layers" size="xs" glow="purple" />
-          <span>5 Career Categories</span>
+          <span>
+            {t({
+              en: `${SKILL_CATEGORIES.length} Focused Curricula`,
+              ar: `${SKILL_CATEGORIES.length} مناهج تعليمية متكاملة`,
+              fr: `${SKILL_CATEGORIES.length} Programmes Ciblés`,
+              es: `${SKILL_CATEGORIES.length} Currículos Enfocados`,
+              de: `${SKILL_CATEGORIES.length} Fokussierte Lehrpläne`,
+              tr: `${SKILL_CATEGORIES.length} Odaklı Müfredat`,
+            })}
+          </span>
         </span>
         <span className="hidden sm:inline-block h-4 w-px bg-white/20" aria-hidden="true" />
         <span className="inline-flex items-center gap-2">
           <AssetIcon name="sq-emblem-3d" size="xs" glow="lime" />
-          <span>11 Practical Quests</span>
+          <span>
+            {t({
+              en: `${QUESTS.length} Practical Quests`,
+              ar: `${QUESTS.length} مهمة عملية تطبيقية`,
+              fr: `${QUESTS.length} Quêtes Pratiques`,
+              es: `${QUESTS.length} Misiones Prácticas`,
+              de: `${QUESTS.length} Praxis-Quests`,
+              tr: `${QUESTS.length} Pratik Görev`,
+            })}
+          </span>
         </span>
         <span className="hidden sm:inline-block h-4 w-px bg-white/20" aria-hidden="true" />
         <span className="inline-flex items-center gap-2">
           <AssetIcon name="code-laptop" size="xs" glow="purple" />
-          <span>Built for Pi Browser &amp; Desktop</span>
+          <span>
+            {t({
+              en: 'Built for Pi Browser & Desktop',
+              ar: 'متوافق مع Pi Browser والكمبيوتر والجوال',
+              fr: 'Conçu pour Pi Browser & Bureau',
+              es: 'Optimizado para Pi Browser y Desktop',
+              de: 'Für Pi Browser & Desktop optimiert',
+              tr: 'Pi Browser ve Masaüstü Uyumlu',
+            })}
+          </span>
         </span>
       </div>
 
@@ -126,10 +249,36 @@ export function FeaturePillarsBlueprintSection() {
       <div className="mb-6 md:mb-8">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#8B5CF6]/45 bg-[#19153E]/85 text-[11px] font-semibold text-[#EDE9FE] mb-3 shadow-[0_0_16px_-4px_rgba(139,92,246,0.5)]">
           <AssetIcon name="lightbulb" size="xs" glow="gold" />
-          <span>Core Features</span>
+          <span>
+            {t({
+              en: 'Core Features',
+              ar: 'المزايا الأساسية',
+              fr: 'Fonctionnalités clés',
+              es: 'Funciones clave',
+              de: 'Kernfunktionen',
+              tr: 'Temel Özellikler',
+            })}
+          </span>
         </span>
         <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#F3F4F6] text-balance">
-          Everything You Need to <span className="text-[#B6F36A]">Grow</span>
+          {t({
+            en: 'Everything You Need to ',
+            ar: 'كل ما تحتاجه كي ',
+            fr: 'Tout ce qu’il faut pour ',
+            es: 'Todo lo necesario para ',
+            de: 'Alles, was du brauchst, um zu ',
+            tr: 'Gelişmek İçin ',
+          })}
+          <span className="text-[#B6F36A]">
+            {t({
+              en: 'Grow',
+              ar: 'تنمو وتتفوق',
+              fr: 'progresser',
+              es: 'crecer',
+              de: 'wachsen',
+              tr: 'İhtiyacın Olan Her Şey',
+            })}
+          </span>
         </h2>
       </div>
 
@@ -140,7 +289,7 @@ export function FeaturePillarsBlueprintSection() {
             key={panel.id}
             type="button"
             onClick={() => navigate(panel.route)}
-            className="sq-kit-card-interactive group relative text-left rounded-2xl p-5 sm:p-6 flex items-center justify-between gap-4 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A]"
+            className="sq-kit-card-interactive group relative text-start rounded-2xl p-5 sm:p-6 flex items-center justify-between gap-4 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A]"
           >
             <img
               src="/assets/ui-elements/pattern-dot-matrix.webp"
@@ -172,18 +321,23 @@ export function FeaturePillarsBlueprintSection() {
               <div className="min-w-0">
                 <h3 className="font-display text-lg sm:text-xl md:text-2xl font-extrabold tracking-tight leading-tight">
                   {panel.titlePrefix && (
-                    <span className="text-[#F3F4F6]">{panel.titlePrefix}</span>
+                    <span className="text-[#F3F4F6]">{t(panel.titlePrefix)}</span>
                   )}
-                  <span className="text-[#B6F36A]">{panel.titleLime}</span>
+                  <span className="text-[#B6F36A]">{t(panel.titleLime)}</span>
                 </h3>
-                <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed mt-1.5 max-w-[240px]">
-                  {panel.description}
+                <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed mt-1.5 max-w-[260px]">
+                  {t(panel.description)}
                 </p>
               </div>
             </div>
 
             <span className="relative z-10 w-9 h-9 rounded-full border border-[#8B5CF6]/45 bg-[#121735]/85 group-hover:bg-[#8B5CF6]/35 group-hover:border-[#C4B5FD]/75 flex items-center justify-center text-[#E5E7EB] shrink-0 transition-colors">
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+              <ArrowRight
+                className={`w-4 h-4 group-hover:translate-x-0.5 transition-transform ${
+                  isAr ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
             </span>
           </button>
         ))}
@@ -193,6 +347,10 @@ export function FeaturePillarsBlueprintSection() {
 }
 
 export function HowSkillQuestWorksBlueprintSection() {
+  const { preferredLanguage } = useSkillQuest();
+  const t = <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }): T =>
+    translateTriOrMulti(preferredLanguage, map);
+
   return (
     <section
       aria-labelledby="how-skillquest-works-heading"
@@ -223,14 +381,39 @@ export function HowSkillQuestWorksBlueprintSection() {
         <div className="text-center max-w-3xl mx-auto mb-12 md:mb-14">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-[#8B5CF6]/40 bg-[#17143A]/85 text-xs font-semibold text-[#C4B5FD] mb-3.5 shadow-[0_0_20px_-6px_rgba(139,92,246,0.5)]">
             <AssetIcon name="mountain-flag" size="xs" glow="lime" />
-            <span>How SkillQuest Works</span>
+            <span>
+              {t({
+                en: 'How SkillQuest Works',
+                ar: 'كيف تعمل منصة SkillQuest',
+                fr: 'Comment fonctionne SkillQuest',
+                es: 'Cómo funciona SkillQuest',
+                de: 'So funktioniert SkillQuest',
+                tr: 'SkillQuest Nasıl Çalışır',
+              })}
+            </span>
           </div>
           <h2
             id="how-skillquest-works-heading"
             className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#F3F4F6] text-balance"
           >
-            Four Stages from Curiosity to{' '}
-            <span className="text-[#B6F36A]">Credible Proof</span>
+            {t({
+              en: 'Four Stages from Curiosity to ',
+              ar: 'أربع مراحل من التعلّم إلى ',
+              fr: 'Quatre étapes vers la ',
+              es: 'Cuatro etapas hacia la ',
+              de: 'Vier Stufen bis zum ',
+              tr: 'Meraktan Kanıta ',
+            })}
+            <span className="text-[#B6F36A]">
+              {t({
+                en: 'Credible Proof',
+                ar: 'الإثبات المهني الموثق',
+                fr: 'preuve crédible',
+                es: 'prueba real',
+                de: 'echten Nachweis',
+                tr: 'Dört Aşama',
+              })}
+            </span>
           </h2>
         </div>
 
@@ -328,10 +511,10 @@ export function HowSkillQuestWorksBlueprintSection() {
                   {/* Stage Title & Copy */}
                   <div className="mt-3.5 max-w-[225px] bg-[#0B0F21]/70 lg:bg-transparent backdrop-blur-sm lg:backdrop-blur-none rounded-xl px-3 py-2 lg:p-0">
                     <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#F3F4F6]">
-                      {stage.title}
+                      {t(stage.title)}
                     </h3>
                     <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed mt-1.5">
-                      {stage.description}
+                      {t(stage.description)}
                     </p>
                   </div>
 

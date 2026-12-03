@@ -14,6 +14,8 @@ import {
   Target,
 } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
+import { getLocalizedCycleStage, getUiCopy, translateDifficulty } from '../../lib/i18n';
+import { translateTriOrMulti } from '../../lib/languages';
 import {
   aiTutorService,
   buildTutorContextSnapshot,
@@ -22,6 +24,7 @@ import {
   TutorStatusInfo,
 } from '../../services/aiTutorService';
 import type {
+  LearningLanguage,
   Lesson,
   LessonEvaluationResult,
   MentorChatMessage,
@@ -46,51 +49,132 @@ interface InlineLessonMentorProps {
 
 const QUICK_MENTOR_ACTIONS: {
   id: string;
-  label: string;
+  labels: Record<LearningLanguage, string>;
   mode: StudioLearningMode;
-  promptBuilder: (lesson: Lesson, notes: string) => string;
+  promptBuilder: (
+    lesson: Lesson,
+    notes: string,
+    language: LearningLanguage
+  ) => string;
   Icon: React.ComponentType<{ className?: string }>;
 }[] = [
   {
     id: 'simpler',
-    label: 'Explain simply',
+    labels: {
+      en: 'Explain simply',
+      ar: 'اشرح ببساطة',
+      fr: 'Expliquer simplement',
+      es: 'Explicar sencillo',
+      de: 'Einfach erklären',
+      tr: 'Basitçe açıkla',
+    },
     mode: 'explain-this',
-    promptBuilder: (lesson) =>
-      `Explain "${lesson.title}" in simple everyday language tailored to my current level.`,
+    promptBuilder: (lesson, _notes, language) =>
+      translateTriOrMulti(language, {
+        en: `Explain "${lesson.title}" in simple everyday language tailored to my current level.`,
+        ar: `اشرح درس "${lesson.title}" بلغة يومية بسيطة ومناسبة لمستواي الحالي.`,
+        fr: `Explique « ${lesson.title} » dans un langage simple adapté à mon niveau actuel.`,
+        es: `Explica "${lesson.title}" con un lenguaje sencillo adaptado a mi nivel actual.`,
+        de: `Erkläre „${lesson.title}“ in einfacher Alltagssprache passend zu meinem Level.`,
+        tr: `"${lesson.title}" konusunu mevcut seviyeme uygun sade bir dille açıkla.`,
+      }),
     Icon: Lightbulb,
   },
   {
     id: 'visual',
-    label: 'Show visual diagram',
+    labels: {
+      en: 'Show visual diagram',
+      ar: 'عرض رسم بياني',
+      fr: 'Afficher un schéma',
+      es: 'Mostrar diagrama',
+      de: 'Diagramm zeigen',
+      tr: 'Görsel şema göster',
+    },
     mode: 'explain-this',
-    promptBuilder: (lesson) =>
-      `Create a clear visual diagram or concept map explaining how "${lesson.title}" works.`,
+    promptBuilder: (lesson, _notes, language) =>
+      translateTriOrMulti(language, {
+        en: `Create a clear visual diagram or concept map explaining how "${lesson.title}" works.`,
+        ar: `أنشئ رسماً توضيحياً أو خريطة مفاهيم تشرح كيف يعمل موضوع "${lesson.title}".`,
+        fr: `Crée un schéma visuel clair ou une carte mentale expliquant « ${lesson.title} ».`,
+        es: `Crea un diagrama visual claro o mapa conceptual sobre "${lesson.title}".`,
+        de: `Erstelle ein klares Diagramm oder eine Concept-Map zu „${lesson.title}“.`,
+        tr: `"${lesson.title}" konusunun nasıl işlediğini anlatan net bir görsel şema oluştur.`,
+      }),
     Icon: Layers,
   },
   {
     id: 'practice',
-    label: 'Guide exercise',
+    labels: {
+      en: 'Guide exercise',
+      ar: 'وجّهني في التمرين',
+      fr: "Guider l'exercice",
+      es: 'Guiar ejercicio',
+      de: 'Übung anleiten',
+      tr: 'Alıştırmada rehberlik et',
+    },
     mode: 'practice-with-me',
-    promptBuilder: (lesson, notes) =>
+    promptBuilder: (lesson, notes, language) =>
       notes.trim()
-        ? `Review my draft notes for "${lesson.exercise.title}" and guide my next step without giving away the answer.`
-        : `Guide me step by step on how to start "${lesson.exercise.title}".`,
+        ? translateTriOrMulti(language, {
+            en: `Review my draft notes for "${lesson.exercise.title}" and guide my next step without giving away the answer.`,
+            ar: `راجع مسودة ملاحظاتي لتمرين "${lesson.exercise.title}" ووجّهني للخطوة التالية دون كشف الحل كاملاً.`,
+            fr: `Relis mes notes pour « ${lesson.exercise.title} » et guide mon étape suivante sans donner la réponse.`,
+            es: `Revisa mi borrador para "${lesson.exercise.title}" y guía mi siguiente paso sin dar la solución.`,
+            de: `Prüfe meine Notizen zu „${lesson.exercise.title}“ und leite den nächsten Schritt an, ohne die Lösung zu verraten.`,
+            tr: `"${lesson.exercise.title}" taslağımı incele ve cevabı vermeden bir sonraki adımı yönlendir.`,
+          })
+        : translateTriOrMulti(language, {
+            en: `Guide me step by step on how to start "${lesson.exercise.title}".`,
+            ar: `وجّهني خطوة بخطوة لكيفية البدء في تمرين "${lesson.exercise.title}".`,
+            fr: `Guide-moi étape par étape pour démarrer « ${lesson.exercise.title} ».`,
+            es: `Guíame paso a paso sobre cómo empezar "${lesson.exercise.title}".`,
+            de: `Führe mich Schritt für Schritt an den Start von „${lesson.exercise.title}“ heran.`,
+            tr: `"${lesson.exercise.title}" alıştırmasına nasıl başlayacağımı adım adım göster.`,
+          }),
     Icon: ListOrdered,
   },
   {
     id: 'quiz',
-    label: 'Test my knowledge',
+    labels: {
+      en: 'Test my knowledge',
+      ar: 'اختبر فهمي',
+      fr: 'Tester mes acquis',
+      es: 'Probar mi nivel',
+      de: 'Wissen testen',
+      tr: 'Bilgimi sına',
+    },
     mode: 'test-knowledge',
-    promptBuilder: (lesson) =>
-      `Ask me one focused check-in question on "${lesson.title}" without spoiling the answer.`,
+    promptBuilder: (lesson, _notes, language) =>
+      translateTriOrMulti(language, {
+        en: `Ask me one focused check-in question on "${lesson.title}" without spoiling the answer.`,
+        ar: `اطرح عليّ سؤال تحقق واحداً مركزاً حول "${lesson.title}" دون كشف الإجابة.`,
+        fr: `Pose-moi une question ciblée sur « ${lesson.title} » sans révéler la réponse.`,
+        es: `Hazme una pregunta enfocada sobre "${lesson.title}" sin revelar la respuesta.`,
+        de: `Stelle mir eine gezielte Verständnisfrage zu „${lesson.title}“, ohne die Antwort zu verraten.`,
+        tr: `"${lesson.title}" hakkında cevabı vermeden odaklı bir kontrol sorusu sor.`,
+      }),
     Icon: Target,
   },
   {
     id: 'hint',
-    label: 'Give a hint',
+    labels: {
+      en: 'Give a hint',
+      ar: 'أعطني تلميحاً',
+      fr: 'Donner un indice',
+      es: 'Dar una pista',
+      de: 'Hinweis geben',
+      tr: 'İpucu ver',
+    },
     mode: 'practice-with-me',
-    promptBuilder: (lesson) =>
-      `Give me a gentle progressive hint for "${lesson.exercise.title}".`,
+    promptBuilder: (lesson, _notes, language) =>
+      translateTriOrMulti(language, {
+        en: `Give me a gentle progressive hint for "${lesson.exercise.title}".`,
+        ar: `أعطني تلميحاً تدريجياً لطيفاً لحل تمرين "${lesson.exercise.title}".`,
+        fr: `Donne-moi un indice progressif pour « ${lesson.exercise.title} ».`,
+        es: `Dame una pista progresiva para "${lesson.exercise.title}".`,
+        de: `Gib mir einen schrittweisen Hinweis für „${lesson.exercise.title}“.`,
+        tr: `"${lesson.exercise.title}" için kademeli bir ipucu ver.`,
+      }),
     Icon: HelpCircle,
   },
 ];
@@ -109,9 +193,14 @@ export function InlineLessonMentor({
     profile,
     levelInfo,
     learningMemory,
+    preferredLanguage,
     openAiStudio,
     applyTutorMemoryUpdate,
   } = useSkillQuest();
+
+  const ui = getUiCopy(preferredLanguage);
+  const t = <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }) =>
+    translateTriOrMulti(preferredLanguage, map);
 
   const [isExpanded, setIsExpanded] = useState(true);
   const [messages, setMessages] = useState<MentorChatMessage[]>([]);
@@ -170,6 +259,7 @@ export function InlineLessonMentor({
         const response = await aiTutorService.requestStudioGuidance({
           mode: chosenMode,
           message: trimmed,
+          language: preferredLanguage,
           context: snapshot,
           learningMemory,
           history: historySnapshot.slice(-6).map((m) => ({
@@ -207,7 +297,16 @@ export function InlineLessonMentor({
         if (err instanceof TutorApiError) {
           setErrorBanner(err.message);
         } else {
-          setErrorBanner('Unable to reach the AI Mentor service right now.');
+          setErrorBanner(
+            translateTriOrMulti(preferredLanguage, {
+              en: 'Unable to reach the AI Mentor service right now.',
+              ar: 'تعذر الوصول إلى خدمة المعلّم الذكي في الوقت الحالي.',
+              fr: 'Impossible de joindre le service du mentor IA pour le moment.',
+              es: 'No se pudo conectar con el servicio de mentor IA ahora mismo.',
+              de: 'Der KI-Mentor-Dienst ist derzeit nicht erreichbar.',
+              tr: 'Yapay Zeka Eğitmen hizmetine şu anda ulaşılamıyor.',
+            })
+          );
         }
       } finally {
         setIsLoading(false);
@@ -223,6 +322,7 @@ export function InlineLessonMentor({
       messages,
       moduleTitle,
       onCycleStageChange,
+      preferredLanguage,
       profile,
       subSkill,
     ]
@@ -230,7 +330,7 @@ export function InlineLessonMentor({
 
   // Reset and automatically introduce every newly opened lesson (or Start Lesson click)
   useEffect(() => {
-    const lessonKey = `${lesson.id}::${autoStartTrigger}`;
+    const lessonKey = `${lesson.id}::${autoStartTrigger}::${preferredLanguage}`;
     if (introducedLessonKeyRef.current === lessonKey) return;
     introducedLessonKeyRef.current = lessonKey;
 
@@ -247,7 +347,14 @@ export function InlineLessonMentor({
       setStatusInfo(info);
       if (info.available) {
         void sendMessage(
-          `Introduce Lesson ${lesson.order}: "${lesson.title}" in ${subSkill.name} (${moduleTitle}), explain the core concept clearly for my level (Lv.${levelInfo.level}), and ask one quick opening question.`,
+          translateTriOrMulti(preferredLanguage, {
+            en: `Introduce Lesson ${lesson.order}: "${lesson.title}" in ${subSkill.name} (${moduleTitle}), explain the core concept clearly for my level (Lv.${levelInfo.level}), and ask one quick opening question.`,
+            ar: `قدّم الدرس رقم ${lesson.order}: "${lesson.title}" ضمن مسار ${subSkill.name} (${moduleTitle})، واشرح الفكرة الأساسية بوضوح لمستواي (المستوى ${levelInfo.level}) ثم اطرح سؤالاً افتتاحياً سريعاً.`,
+            fr: `Présente la leçon ${lesson.order} : « ${lesson.title} » dans ${subSkill.name} (${moduleTitle}), explique le concept clé pour mon niveau (Niv.${levelInfo.level}) et pose une question d’ouverture.`,
+            es: `Presenta la lección ${lesson.order}: "${lesson.title}" en ${subSkill.name} (${moduleTitle}), explica la idea central para mi nivel (Nv.${levelInfo.level}) y haz una pregunta inicial.`,
+            de: `Führe in Lektion ${lesson.order} „${lesson.title}“ in ${subSkill.name} (${moduleTitle}) ein, erkläre das Kernkonzept für Level ${levelInfo.level} und stelle eine kurze Einstiegsfrage.`,
+            tr: `${subSkill.name} (${moduleTitle}) içindeki ${lesson.order}. dersi "${lesson.title}" tanıt, seviyeme uygun (Sv.${levelInfo.level}) temel kavramı açıkla ve kısa bir açılış sorusu sor.`,
+          }),
           'introduce-lesson',
           true
         );
@@ -258,7 +365,7 @@ export function InlineLessonMentor({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lesson.id, autoStartTrigger]);
+  }, [lesson.id, autoStartTrigger, preferredLanguage]);
 
   useEffect(() => {
     if (messages.length > 0 && feedEndRef.current) {
@@ -266,11 +373,31 @@ export function InlineLessonMentor({
     }
   }, [messages.length]);
 
-  const firstName = profile.displayName.split(' ')[0] || 'Learner';
+  const firstName =
+    profile.displayName.split(' ')[0] ||
+    t({
+      en: 'Learner',
+      ar: 'المتعلّم',
+      fr: 'Apprenant',
+      es: 'Estudiante',
+      de: 'Lernende',
+      tr: 'Öğrenci',
+    });
+
+  const experienceDiff = profile.assessmentResult?.answers.experienceLevel
+    ? translateDifficulty(profile.assessmentResult.answers.experienceLevel, preferredLanguage)
+    : translateDifficulty(subSkill.difficulty, preferredLanguage);
 
   return (
     <section
-      aria-label="In-Lesson AI Mentor"
+      aria-label={t({
+        en: 'In-Lesson AI Mentor',
+        ar: 'المعلّم الذكي داخل الدرس',
+        fr: 'Mentor IA en leçon',
+        es: 'Mentor IA en lección',
+        de: 'KI-Mentor in der Lektion',
+        tr: 'Ders İçi YZ Eğitmen',
+      })}
       className="sq-kit-card rounded-2xl border border-[#8B5CF6]/45 bg-gradient-to-b from-[#131937]/95 to-[#0B1022]/95 overflow-hidden shadow-[0_18px_46px_-16px_rgba(139,92,246,0.45)]"
     >
       {/* Top Bar */}
@@ -284,10 +411,24 @@ export function InlineLessonMentor({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
-                AI Mentor &amp; Voice Teacher
+                {t({
+                  en: 'AI Mentor & Voice Teacher',
+                  ar: 'المعلّم الذكي والمعلّم الصوتي',
+                  fr: 'Mentor IA & Professeur Vocal',
+                  es: 'Mentor IA y Profesor de Voz',
+                  de: 'KI-Mentor & Sprachlehrer',
+                  tr: 'YZ Eğitmen & Sesli Öğretmen',
+                })}
               </h3>
               <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-full border border-[#B6F36A]/45 bg-[#B6F36A]/10 text-[#B6F36A]">
-                Lesson {lesson.order} Active
+                {t({
+                  en: `Lesson ${lesson.order} Active`,
+                  ar: `الدرس ${lesson.order} نشط`,
+                  fr: `Leçon ${lesson.order} active`,
+                  es: `Lección ${lesson.order} activa`,
+                  de: `Lektion ${lesson.order} aktiv`,
+                  tr: `Ders ${lesson.order} Aktif`,
+                })}
               </span>
               {statusInfo && (
                 <span
@@ -297,13 +438,35 @@ export function InlineLessonMentor({
                       : 'border-amber-400/45 bg-amber-500/10 text-amber-200'
                   }`}
                 >
-                  {statusInfo.available ? 'Gemini Live' : 'AI Key Required'}
+                  {statusInfo.available
+                    ? t({
+                        en: 'AI Live',
+                        ar: 'متصل مباشر',
+                        fr: 'IA en direct',
+                        es: 'IA en vivo',
+                        de: 'KI Live',
+                        tr: 'YZ Canlı',
+                      })
+                    : t({
+                        en: 'AI Key Required',
+                        ar: 'مفتاح الذكاء مطلوب',
+                        fr: 'Clé IA requise',
+                        es: 'Clave IA requerida',
+                        de: 'KI-Schlüssel nötig',
+                        tr: 'YZ Anahtarı Gerekli',
+                      })}
                 </span>
               )}
             </div>
             <p className="text-[11px] text-[#9CA3AF] truncate mt-0.5">
-              Teaching {subSkill.name} · Adapted to Lv.{levelInfo.level} (
-              {profile.assessmentResult?.answers.experienceLevel ?? subSkill.difficulty})
+              {t({
+                en: `Teaching ${subSkill.name} · Adapted to Lv.${levelInfo.level} (${experienceDiff})`,
+                ar: `تدريس ${subSkill.name} · مخصّص للمستوى ${levelInfo.level} (${experienceDiff})`,
+                fr: `Enseignement ${subSkill.name} · Adapté au Niv.${levelInfo.level} (${experienceDiff})`,
+                es: `Enseñando ${subSkill.name} · Adaptado al Nv.${levelInfo.level} (${experienceDiff})`,
+                de: `Lehrt ${subSkill.name} · Angepasst an Lv.${levelInfo.level} (${experienceDiff})`,
+                tr: `${subSkill.name} öğretiliyor · Sv.${levelInfo.level} (${experienceDiff})`,
+              })}
             </p>
           </div>
         </div>
@@ -320,8 +483,17 @@ export function InlineLessonMentor({
             }
             className="sq-glass-btn min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-semibold text-[#DDD6FE] hover:text-[#B6F36A] inline-flex items-center gap-1"
           >
-            <span>Full Studio</span>
-            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {t({
+                en: 'Full Studio',
+                ar: 'الاستوديو الكامل',
+                fr: 'Studio complet',
+                es: 'Estudio completo',
+                de: 'Vollstudio',
+                tr: 'Tam Stüdyo',
+              })}
+            </span>
+            <ArrowUpRight className="w-3.5 h-3.5 rtl:rotate-[-90deg]" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -329,7 +501,25 @@ export function InlineLessonMentor({
             aria-expanded={isExpanded}
             className="min-h-[34px] px-2.5 py-1 rounded-xl border border-white/10 bg-[#151C36] text-[11px] font-medium text-[#D1D5DB] hover:text-[#F3F4F6] inline-flex items-center gap-1"
           >
-            <span>{isExpanded ? 'Minimize' : 'Expand'}</span>
+            <span>
+              {isExpanded
+                ? t({
+                    en: 'Minimize',
+                    ar: 'تصغير',
+                    fr: 'Réduire',
+                    es: 'Minimizar',
+                    de: 'Minimieren',
+                    tr: 'Küçült',
+                  })
+                : t({
+                    en: 'Expand',
+                    ar: 'توسيع',
+                    fr: 'Déplier',
+                    es: 'Expandir',
+                    de: 'Erweitern',
+                    tr: 'Genişlet',
+                  })}
+            </span>
             {isExpanded ? (
               <ChevronUp className="w-3.5 h-3.5" />
             ) : (
@@ -343,17 +533,18 @@ export function InlineLessonMentor({
       <div className="px-4 sm:px-5 py-2 border-b border-white/10 bg-[#0A0F20] flex items-center gap-1.5 overflow-x-auto">
         {TEACHING_CYCLE_STAGES.map((stage) => {
           const isCurrent = stage.id === cycleStage;
+          const localizedStage = getLocalizedCycleStage(stage.id, preferredLanguage);
           return (
             <span
               key={stage.id}
-              title={stage.detail}
+              title={localizedStage.detail}
               className={`font-mono-num text-[10px] px-2 py-0.5 rounded-md whitespace-nowrap transition-colors ${
                 isCurrent
                   ? 'bg-[#8B5CF6]/30 border border-[#B6F36A]/60 text-[#F3F4F6] font-semibold'
                   : 'text-[#9CA3AF]'
               }`}
             >
-              {stage.step}. {stage.label}
+              {stage.step}. {localizedStage.label}
             </span>
           );
         })}
@@ -371,12 +562,15 @@ export function InlineLessonMentor({
                   type="button"
                   disabled={isLoading}
                   onClick={() =>
-                    void sendMessage(action.promptBuilder(lesson, learnerNotes), action.mode)
+                    void sendMessage(
+                      action.promptBuilder(lesson, learnerNotes, preferredLanguage),
+                      action.mode
+                    )
                   }
                   className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/30 bg-[#121933]/85 hover:border-[#B6F36A]/60 hover:text-[#B6F36A] text-xs font-medium text-[#E5E7EB] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                 >
                   <Icon className="w-3.5 h-3.5 text-[#B6F36A]" aria-hidden="true" />
-                  <span>{action.label}</span>
+                  <span>{action.labels[preferredLanguage] ?? action.labels.en}</span>
                 </button>
               );
             })}
@@ -388,12 +582,24 @@ export function InlineLessonMentor({
               <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p className="font-semibold text-amber-200">
-                  Live AI Mentor Waiting for Gemini API Key
+                  {t({
+                    en: 'Live AI Mentor Waiting for API Key',
+                    ar: 'المعلّم الذكي بانتظار تفعيل مفتاح الخدمة',
+                    fr: 'Mentor IA en attente de clé API',
+                    es: 'Mentor IA esperando clave de API',
+                    de: 'Live-KI-Mentor wartet auf API-Schlüssel',
+                    tr: 'Canlı YZ Eğitmen API Anahtarı Bekliyor',
+                  })}
                 </p>
                 <p className="leading-relaxed">
-                  Hi {firstName} — add <code>GEMINI_API_KEY</code> in{' '}
-                  <strong>Settings &gt; Secrets</strong> to activate live voice-guided teaching,
-                  dynamic visuals, and submission evaluation for <strong>{lesson.title}</strong>.
+                  {t({
+                    en: `Hi ${firstName} — configure GEMINI_API_KEY in server secrets to activate live voice-guided teaching, dynamic visuals, and submission evaluation for "${lesson.title}".`,
+                    ar: `أهلاً ${firstName} — أضف مفتاح GEMINI_API_KEY في إعدادات الخادم لتفعيل الشرح الصوتي التفاعلي واللوحات المرئية وتقييم إجابات "${lesson.title}".`,
+                    fr: `Salut ${firstName} — configurez GEMINI_API_KEY dans les secrets serveur pour activer le guidage vocal en direct et les visuels pour « ${lesson.title} ».`,
+                    es: `Hola ${firstName}: configura GEMINI_API_KEY en los secretos del servidor para activar la enseñanza por voz y los gráficos para "${lesson.title}".`,
+                    de: `Hallo ${firstName} — hinterlege GEMINI_API_KEY in den Server-Secrets, um Live-Sprachunterricht und Visuals für „${lesson.title}“ zu aktivieren.`,
+                    tr: `Merhaba ${firstName} — "${lesson.title}" için canlı sesli anlatımı ve dinamik görselleri etkinleştirmek üzere sunucu ayarlarına GEMINI_API_KEY ekleyin.`,
+                  })}
                 </p>
               </div>
             </div>
@@ -401,7 +607,7 @@ export function InlineLessonMentor({
 
           {/* Conversation Messages */}
           {messages.length > 0 && (
-            <div className="space-y-4 max-h-[520px] overflow-y-auto pr-1">
+            <div className="space-y-4 max-h-[520px] overflow-y-auto pe-1">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -420,15 +626,29 @@ export function InlineLessonMentor({
                       <p className="text-sm leading-relaxed">{msg.content}</p>
                     ) : (
                       <div className="space-y-3">
-                        <MentorRichContent content={msg.content} />
+                        <MentorRichContent
+                          content={msg.content}
+                          uiLanguage={preferredLanguage}
+                          dir={preferredLanguage === 'ar' ? 'rtl' : 'ltr'}
+                        />
 
                         {/* Natural Voice Teaching Player with Play/Pause/Replay/Speed/Highlight */}
-                        <VoiceTeacherPlayer text={msg.content} />
+                        <VoiceTeacherPlayer
+                          text={msg.content}
+                          language={preferredLanguage}
+                        />
 
                         {msg.hint && (
                           <div className="rounded-xl border border-[#B6F36A]/35 bg-[#101C26] px-3 py-2 text-xs text-[#D9F99D]">
                             <span className="font-semibold text-[#B6F36A]">
-                              Progressive Hint:{' '}
+                              {t({
+                                en: 'Progressive Hint: ',
+                                ar: 'تلميح تدريجي: ',
+                                fr: 'Indice progressif : ',
+                                es: 'Pista progresiva: ',
+                                de: 'Hinweis: ',
+                                tr: 'Aşamalı İpucu: ',
+                              })}
                             </span>
                             {msg.hint}
                           </div>
@@ -439,6 +659,7 @@ export function InlineLessonMentor({
                           <InteractiveLearningBoard
                             board={msg.boardContent}
                             isLiveAiBoard={true}
+                            language={preferredLanguage}
                             onPracticePrompt={(p) =>
                               void sendMessage(p, 'test-knowledge')
                             }
@@ -453,7 +674,7 @@ export function InlineLessonMentor({
                                 type="button"
                                 disabled={isLoading}
                                 onClick={() => void sendMessage(sp, 'teach-me')}
-                                className="text-[11px] px-2.5 py-1 rounded-lg border border-white/15 bg-[#080C1B] hover:border-[#8B5CF6]/60 text-[#DDD6FE] text-left transition-colors"
+                                className="text-[11px] px-2.5 py-1 rounded-lg border border-white/15 bg-[#080C1B] hover:border-[#8B5CF6]/60 text-[#DDD6FE] text-start transition-colors"
                               >
                                 {sp}
                               </button>
@@ -473,7 +694,14 @@ export function InlineLessonMentor({
             <div className="rounded-xl border border-[#8B5CF6]/30 bg-[#0D1328]/90 px-4 py-3 flex items-center gap-3">
               <Compass className="w-4 h-4 text-[#B6F36A] animate-spin" aria-hidden="true" />
               <span className="text-xs text-[#D1D5DB]">
-                AI Mentor is preparing your personalized lesson explanation...
+                {t({
+                  en: 'AI Mentor is preparing your personalized lesson explanation...',
+                  ar: 'يقوم المعلّم الذكي بإعداد شرحك المخصّص للدرس...',
+                  fr: 'Le mentor IA prépare votre explication personnalisée...',
+                  es: 'El mentor IA está preparando tu explicación personalizada...',
+                  de: 'Der KI-Mentor bereitet deine persönliche Erklärung vor...',
+                  tr: 'YZ Eğitmen size özel ders anlatımını hazırlıyor...',
+                })}
               </span>
             </div>
           )}
@@ -491,14 +719,28 @@ export function InlineLessonMentor({
                 type="button"
                 onClick={() =>
                   void sendMessage(
-                    `Introduce Lesson ${lesson.order}: "${lesson.title}" simply.`,
+                    t({
+                      en: `Introduce Lesson ${lesson.order}: "${lesson.title}" simply.`,
+                      ar: `قدّم الدرس ${lesson.order}: "${lesson.title}" ببساطة.`,
+                      fr: `Présente simplement la leçon ${lesson.order} : « ${lesson.title} ».`,
+                      es: `Presenta la lección ${lesson.order}: "${lesson.title}" de forma sencilla.`,
+                      de: `Stelle Lektion ${lesson.order} „${lesson.title}“ einfach vor.`,
+                      tr: `${lesson.order}. dersi "${lesson.title}" basitçe tanıt.`,
+                    }),
                     'introduce-lesson',
                     messages.length === 0
                   )
                 }
                 className="text-[11px] font-semibold text-[#B6F36A] hover:underline shrink-0"
               >
-                Retry
+                {t({
+                  en: 'Retry',
+                  ar: 'إعادة المحاولة',
+                  fr: 'Réessayer',
+                  es: 'Reintentar',
+                  de: 'Erneut versuchen',
+                  tr: 'Tekrar Dene',
+                })}
               </button>
             </div>
           )}
@@ -513,11 +755,39 @@ export function InlineLessonMentor({
               }`}
             >
               <span>
-                <Sparkles className="w-3.5 h-3.5 inline mr-1.5 text-[#B6F36A]" />
-                Latest AI Evaluation: <strong>{latestEvaluation.score}%</strong> —{' '}
-                {latestEvaluation.passed
-                  ? 'Ready for Stage 6 Apply & Stage 7 Reflect.'
-                  : 'Stage 5 Improve: ask the mentor to help refine your draft.'}
+                <Sparkles className="w-3.5 h-3.5 inline me-1.5 text-[#B6F36A]" />
+                {t({
+                  en: `Latest AI Evaluation: ${latestEvaluation.score}% — ${
+                    latestEvaluation.passed
+                      ? 'Ready for Stage 6 Apply & Stage 7 Reflect.'
+                      : 'Stage 5 Improve: ask the mentor to help refine your draft.'
+                  }`,
+                  ar: `أحدث تقييم ذكي: ${latestEvaluation.score}% — ${
+                    latestEvaluation.passed
+                      ? 'جاهز للمرحلة 6 (الإنجاز) والمرحلة 7 (التلخيص).'
+                      : 'المرحلة 5 (التحسين): اطلب من المعلّم مساعدتك في تطوير إجابتك.'
+                  }`,
+                  fr: `Dernière évaluation IA : ${latestEvaluation.score}% — ${
+                    latestEvaluation.passed
+                      ? 'Prêt pour les étapes 6 Appliquer et 7 Réfléchir.'
+                      : 'Étape 5 Améliorer : demandez au mentor d’affiner votre brouillon.'
+                  }`,
+                  es: `Última evaluación IA: ${latestEvaluation.score}% — ${
+                    latestEvaluation.passed
+                      ? 'Listo para la etapa 6 Aplicar y 7 Reflexionar.'
+                      : 'Etapa 5 Mejorar: pide al mentor ayuda para perfeccionar tu borrador.'
+                  }`,
+                  de: `Letzte KI-Bewertung: ${latestEvaluation.score}% — ${
+                    latestEvaluation.passed
+                      ? 'Bereit für Phase 6 Anwenden & Phase 7 Reflektieren.'
+                      : 'Phase 5 Verbessern: Bitte den Mentor um Tipps für deinen Entwurf.'
+                  }`,
+                  tr: `Son YZ Değerlendirmesi: %${latestEvaluation.score} — ${
+                    latestEvaluation.passed
+                      ? '6. Adım (Uygula) ve 7. Adım (Yansıt) için hazır.'
+                      : '5. Adım (Geliştir): Taslağını iyileştirmek için eğitmenden yardım iste.'
+                  }`,
+                })}
               </span>
             </div>
           )}
@@ -534,18 +804,25 @@ export function InlineLessonMentor({
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder={`Ask your AI Mentor anything about "${lesson.title}"...`}
-              aria-label="Ask in-lesson AI Mentor a question"
+              placeholder={t({
+                en: `Ask your AI Mentor anything about "${lesson.title}"...`,
+                ar: `اسأل المعلّم الذكي أي سؤال حول "${lesson.title}"...`,
+                fr: `Posez toute question sur « ${lesson.title} »...`,
+                es: `Pregunta a tu Mentor IA sobre "${lesson.title}"...`,
+                de: `Frage deinen KI-Mentor etwas zu „${lesson.title}“...`,
+                tr: `"${lesson.title}" hakkında eğitmenine soru sor...`,
+              })}
+              aria-label={ui.classroom.askTeacher}
               className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
             />
             <button
               type="submit"
               disabled={!inputValue.trim() || isLoading}
-              aria-label="Send question to AI Mentor"
+              aria-label={ui.classroom.sendQuestion}
               className="sq-btn-primary min-h-[44px] min-w-[44px] px-4 rounded-xl text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-45 shrink-0"
             >
-              <Send className="w-4 h-4" />
-              <span className="hidden sm:inline">Ask</span>
+              <Send className="w-4 h-4 rtl:rotate-180" />
+              <span className="hidden sm:inline">{ui.classroom.sendQuestion}</span>
             </button>
           </form>
         </div>

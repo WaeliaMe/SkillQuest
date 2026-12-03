@@ -1,8 +1,12 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from './AuthContext';
 import {
   ACHIEVEMENTS,
   calculateLevelInfo,
   computeAssessmentRecommendation,
+  getLocalizedAchievement,
+  getLocalizedLearningPath,
+  getLocalizedQuest,
   LEARNING_PATHS,
   QUESTS,
   SKILL_CATEGORIES,
@@ -10,10 +14,26 @@ import {
 } from '../data/catalog';
 import {
   getContinueLessonForSubSkill,
+  getLocalizedSubSkill,
   getSubSkillById,
   SUB_SKILLS,
 } from '../data/taxonomy';
+import { normalizeLearningLanguage, translateTriOrMulti } from '../lib/languages';
 import { deriveLearningMemorySummary } from '../services/aiTutorService';
+import {
+  addNotificationToFirestore,
+  ensureFirestoreUserProfile,
+  type FirestoreNotificationDoc,
+  markNotificationReadInFirestore,
+  recordCheckInToFirestore,
+  subscribeUserNotifications,
+  syncLearnerProfileToFirestore,
+} from '../services/firestoreSync';
+import {
+  playCheckInSound,
+  playRewardChime,
+  playStreakRepairSound,
+} from '../services/gameSoundEffects';
 import { storageRepository } from '../services/storageRepository';
 import {
   AiStudioLaunchIntent,
@@ -62,6 +82,10 @@ interface SkillQuestContextValue {
   setPreferredLanguage: (lang: LearningLanguage) => void;
   isLessonTheaterActive: boolean;
   setLessonTheaterActive: (active: boolean) => void;
+  cloudNotifications: FirestoreNotificationDoc[];
+  markCloudNotificationRead: (notifId: string) => void;
+  dailyCheckInModalOpen: boolean;
+  setDailyCheckInModalOpen: (open: boolean) => void;
   navigate: (view: ViewRoute, options?: NavigateOptions) => void;
   openSubSkillLesson: (subSkillId: string, lessonId?: string) => void;
   openAiStudio: (intent?: AiStudioLaunchIntent) => void;
@@ -80,6 +104,7 @@ interface SkillQuestContextValue {
   switchPersona: (personaId: DemoPersonaId) => void;
   resetCurrentProfile: () => void;
   enrollInPath: (pathId: string) => void;
+  selectCurriculumAndStart: (categoryId: SkillCategoryId) => void;
   completeLesson: (
     subSkillId: string,
     lessonId: string,
@@ -91,6 +116,7 @@ interface SkillQuestContextValue {
   completeAssessment: (answers: AssessmentAnswers) => AssessmentResult;
   toggleWeeklyDay: (dayIndex: number) => void;
   claimDailyReward: () => void;
+  repairMissedDay: (dayIndex: number, adId?: string) => void;
   claimSpecialReward: (threshold: number) => void;
   previewLevelUp: () => void;
   dismissLevelUp: () => void;
@@ -175,6 +201,7 @@ function getTodayKey(): string {
 }
 
 export function SkillQuestProvider({ children }: { children: React.ReactNode }) {
+  const { googleUser } = useAuth();
   const [currentView, setCurrentView] = useState<ViewRoute>('landing');
   const [selectedQuestId, setSelectedQuestId] = useState<string>(QUESTS[0].id);
   const [profile, setProfile] = useState<LearnerProfile>(() => {
@@ -193,6 +220,11 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     null
   );
   const [isLessonTheaterActive, setLessonTheaterActive] = useState(false);
+  const [cloudNotifications, setCloudNotifications] = useState<FirestoreNotificationDoc[]>([]);
+  const [dailyCheckInModalOpen, setDailyCheckInModalOpen] = useState(false);
+
+  const firestoreHydratedUidRef = useRef<string | null>(null);
+  const firestoreSyncTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback(
     (title: string, description?: string, tone: ToastMessage['tone'] = 'success') => {
@@ -208,6 +240,92 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
   const dismissToast = useCallback(() => setToast(null), []);
   const dismissLevelUp = useCallback(() => setLevelUpEvent(null), []);
 
+  // Hydrate learner profile and live notifications from Firestore on Google Sign-In
+  useEffect(() => {
+    if (!googleUser || !googleUser.emailVerified) {
+      firestoreHydratedUidRef.current = null;
+      setCloudNotifications([]);
+      return;
+    }
+
+    let cancelled = false;
+    const uid = googleUser.uid;
+
+    const hydrate = async () => {
+      try {
+        const merged = await ensureFirestoreUserProfile(uid, profile, {
+          email: googleUser.email,
+          authProvider: 'google',
+        });
+        if (!cancelled && merged) {
+          firestoreHydratedUidRef.current = uid;
+          const display = googleUser.displayName?.trim();
+          const finalProfile =
+            display && merged.displayName === 'Alex Rivera'
+              ? { ...merged, displayName: display }
+              : merged;
+          setProfile(finalProfile);
+          storageRepository.saveProfile(finalProfile);
+        }
+      } catch {
+        // Keep local fallback seamlessly if offline
+      }
+    };
+
+    void hydrate();
+
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = subscribeUserNotifications(uid, (items) => {
+        if (!cancelled) {
+          setCloudNotifications(items);
+        }
+      });
+    } catch {
+      // Ignore subscription startup error
+    }
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleUser?.uid, googleUser?.emailVerified]);
+
+  // Debounced sync of profile mutations to Firestore for authenticated Google users
+  useEffect(() => {
+    if (!googleUser || !googleUser.emailVerified) return;
+    if (firestoreHydratedUidRef.current !== googleUser.uid) return;
+
+    if (firestoreSyncTimerRef.current) {
+      window.clearTimeout(firestoreSyncTimerRef.current);
+    }
+
+    firestoreSyncTimerRef.current = window.setTimeout(() => {
+      void syncLearnerProfileToFirestore(googleUser.uid, profile, {
+        email: googleUser.email,
+      }).catch(() => {});
+    }, 650);
+
+    return () => {
+      if (firestoreSyncTimerRef.current) {
+        window.clearTimeout(firestoreSyncTimerRef.current);
+      }
+    };
+  }, [googleUser, profile]);
+
+  const markCloudNotificationRead = useCallback(
+    (notifId: string) => {
+      setCloudNotifications((prev) =>
+        prev.map((n) => (n.id === notifId ? { ...n, read: true } : n))
+      );
+      if (googleUser?.uid && googleUser.emailVerified) {
+        void markNotificationReadInFirestore(googleUser.uid, notifId).catch(() => {});
+      }
+    },
+    [googleUser?.emailVerified, googleUser?.uid]
+  );
+
   const persistAndSetProfile = useCallback(
     (updater: (prev: LearnerProfile) => LearnerProfile, sourceLabel?: string) => {
       setProfile((prev) => {
@@ -222,11 +340,19 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
             xpGained: updated.xp - prev.xp,
             sourceLabel,
           });
+          if (googleUser?.uid && googleUser.emailVerified) {
+            void addNotificationToFirestore(googleUser.uid, {
+              title: `Level ${nextLevel} Reached!`,
+              body: `${sourceLabel} (+${updated.xp - prev.xp} XP)`,
+              category: 'level_up',
+              read: false,
+            }).catch(() => {});
+          }
         }
         return updated;
       });
     },
-    []
+    [googleUser?.emailVerified, googleUser?.uid]
   );
 
   const navigate = useCallback((view: ViewRoute, options?: NavigateOptions) => {
@@ -283,18 +409,14 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     setAiStudioLaunchIntent(null);
   }, []);
 
-  const preferredLanguage: LearningLanguage =
-    profile.preferredLanguage === 'ar'
-      ? 'ar'
-      : profile.preferredLanguage === 'fr'
-        ? 'fr'
-        : 'en';
+  const preferredLanguage: LearningLanguage = normalizeLearningLanguage(profile.preferredLanguage);
 
   const setPreferredLanguage = useCallback(
     (lang: LearningLanguage) => {
+      const cleanLang = normalizeLearningLanguage(lang);
       persistAndSetProfile((prev) => ({
         ...prev,
-        preferredLanguage: lang,
+        preferredLanguage: cleanLang,
       }));
     },
     [persistAndSetProfile]
@@ -461,9 +583,52 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
           unlockedAchievementIds: ach.unlockedIds,
         };
       }, `Enrolled in ${path.title}`);
+      playRewardChime();
       showToast('Path added to My Learning', `Enrolled in ${path.title}.`);
     },
     [persistAndSetProfile, profile.enrolledPathIds, showToast]
+  );
+
+  const selectCurriculumAndStart = useCallback(
+    (categoryId: SkillCategoryId) => {
+      const cat = SKILL_CATEGORIES.find((c) => c.id === categoryId);
+      const matchingPath =
+        LEARNING_PATHS.find((p) => p.categoryId === categoryId) ?? LEARNING_PATHS[0];
+      const matchingSubSkill =
+        SUB_SKILLS.find((s) => s.categoryId === categoryId) ?? SUB_SKILLS[0];
+
+      persistAndSetProfile((prev) => {
+        const nextEnrolled =
+          matchingPath && !prev.enrolledPathIds.includes(matchingPath.id)
+            ? [matchingPath.id, ...prev.enrolledPathIds]
+            : prev.enrolledPathIds;
+        return {
+          ...prev,
+          selectedCategoryId: categoryId,
+          onboardingCompleted: true,
+          activeSubSkillId: matchingSubSkill.id,
+          enrolledPathIds: nextEnrolled,
+        };
+      });
+
+      playRewardChime();
+      showToast(
+        translateTriOrMulti(preferredLanguage, {
+          en: 'Curriculum Selected',
+          ar: 'تم اختيار المنهج التعليمي',
+          fr: 'Programme sélectionné',
+          es: 'Currículo seleccionado',
+          de: 'Lehrplan ausgewählt',
+          tr: 'Müfredat Seçildi',
+        }),
+        cat?.name ?? matchingSubSkill.name,
+        'success'
+      );
+
+      setExploreCategoryFilter(categoryId);
+      openSubSkillLesson(matchingSubSkill.id);
+    },
+    [openSubSkillLesson, persistAndSetProfile, preferredLanguage, showToast]
   );
 
   const completeLesson = useCallback(
@@ -529,14 +694,49 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
         alreadyDone ? undefined : `Lesson Completed: ${subSkill?.name ?? 'Sub-Skill'}`
       );
 
+      if (!alreadyDone) {
+        playRewardChime();
+      }
+
+      const localizedSub = subSkill ? getLocalizedSubSkill(subSkill, preferredLanguage) : undefined;
       showToast(
-        alreadyDone ? 'Lesson progress saved' : `Lesson completed (+${awardedXp} XP)`,
-        subSkill
-          ? `Progress saved in ${subSkill.name}.`
-          : 'Your learning checkpoint has been recorded.'
+        alreadyDone
+          ? translateTriOrMulti(preferredLanguage, {
+              en: 'Lesson progress saved',
+              ar: 'تم حفظ تقدم الدرس',
+              fr: 'Progrès de leçon enregistré',
+              es: 'Progreso de lección guardado',
+              de: 'Lektionsfortschritt gespeichert',
+              tr: 'Ders ilerlemesi kaydedildi',
+            })
+          : translateTriOrMulti(preferredLanguage, {
+              en: `Lesson completed (+${awardedXp} XP)`,
+              ar: `اكتمل الدرس (+${awardedXp} XP)`,
+              fr: `Leçon terminée (+${awardedXp} XP)`,
+              es: `Lección completada (+${awardedXp} XP)`,
+              de: `Lektion abgeschlossen (+${awardedXp} XP)`,
+              tr: `Ders tamamlandı (+${awardedXp} XP)`,
+            }),
+        localizedSub
+          ? translateTriOrMulti(preferredLanguage, {
+              en: `Progress saved in ${localizedSub.name}.`,
+              ar: `تم حفظ التقدم في ${localizedSub.name}.`,
+              fr: `Progrès enregistré dans ${localizedSub.name}.`,
+              es: `Progreso guardado en ${localizedSub.name}.`,
+              de: `Fortschritt in ${localizedSub.name} gespeichert.`,
+              tr: `${localizedSub.name} ilerlemesi kaydedildi.`,
+            })
+          : translateTriOrMulti(preferredLanguage, {
+              en: 'Your learning checkpoint has been recorded.',
+              ar: 'تم تسجيل نقطة التقدم التعليمية الخاصة بك.',
+              fr: 'Votre étape d’apprentissage a été enregistrée.',
+              es: 'Tu punto de avance ha sido registrado.',
+              de: 'Dein Lernfortschritt wurde gespeichert.',
+              tr: 'Öğrenme kontrol noktan kaydedildi.',
+            })
       );
     },
-    [persistAndSetProfile, profile.completedLessonIds, showToast]
+    [persistAndSetProfile, preferredLanguage, profile.completedLessonIds, showToast]
   );
 
   const toggleQuestRequirement = useCallback(
@@ -641,7 +841,7 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
           const achResult = evaluateUnlockedAchievements(baseProfile);
           if (achResult.newlyUnlocked.length > 0) {
             const firstAch = ACHIEVEMENTS.find((a) => a.id === achResult.newlyUnlocked[0]);
-            unlockedTitle = firstAch?.title;
+            unlockedTitle = firstAch ? getLocalizedAchievement(firstAch, preferredLanguage).title : undefined;
             awardedXp += achResult.bonusXp;
           }
 
@@ -651,24 +851,62 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
             unlockedAchievementIds: achResult.unlockedIds,
           };
         },
-        `Quest Completed: ${quest.title}`
+        `${translateTriOrMulti(preferredLanguage, {
+          en: 'Quest Completed',
+          ar: 'اكتملت المهمة',
+          fr: 'Quête terminée',
+          es: 'Misión completada',
+          de: 'Quest abgeschlossen',
+          tr: 'Görev Tamamlandı',
+        })}: ${getLocalizedQuest(quest, preferredLanguage).title}`
       );
 
+      playRewardChime();
       showToast(
-        alreadyCompleted ? 'Portfolio project added' : `Quest completed (+${awardedXp} XP)`,
+        alreadyCompleted
+          ? translateTriOrMulti(preferredLanguage, {
+              en: 'Portfolio project added',
+              ar: 'تمت إضافة المشروع إلى ملف الأعمال',
+              fr: 'Projet ajouté au portfolio',
+              es: 'Proyecto añadido al portafolio',
+              de: 'Portfolio-Projekt hinzugefügt',
+              tr: 'Portfolyo projesi eklendi',
+            })
+          : translateTriOrMulti(preferredLanguage, {
+              en: `Quest completed (+${awardedXp} XP)`,
+              ar: `اكتملت المهمة (+${awardedXp} XP)`,
+              fr: `Quête terminée (+${awardedXp} XP)`,
+              es: `Misión completada (+${awardedXp} XP)`,
+              de: `Quest abgeschlossen (+${awardedXp} XP)`,
+              tr: `Görev tamamlandı (+${awardedXp} XP)`,
+            }),
         unlockedTitle
-          ? `Achievement unlocked: ${unlockedTitle}`
-          : 'Your project deliverable is now visible in Portfolio.'
+          ? translateTriOrMulti(preferredLanguage, {
+              en: `Achievement unlocked: ${unlockedTitle}`,
+              ar: `تم فتح وسام: ${unlockedTitle}`,
+              fr: `Succès débloqué : ${unlockedTitle}`,
+              es: `Logro desbloqueado: ${unlockedTitle}`,
+              de: `Erfolg freigeschaltet: ${unlockedTitle}`,
+              tr: `Başarım açıldı: ${unlockedTitle}`,
+            })
+          : translateTriOrMulti(preferredLanguage, {
+              en: 'Your project deliverable is now visible in Portfolio.',
+              ar: 'أصبح مشروعك ظاهراً الآن في صفحة ملف الأعمال.',
+              fr: 'Votre livrable est désormais visible dans votre Portfolio.',
+              es: 'Tu entregable ya es visible en tu Portafolio.',
+              de: 'Dein Projekt ist jetzt im Portfolio sichtbar.',
+              tr: 'Proje çıktın artık Portfolyo bölümünde görünür.',
+            })
       );
 
       return newProject;
     },
-    [persistAndSetProfile, profile.completedQuestIds, showToast]
+    [persistAndSetProfile, preferredLanguage, profile.completedQuestIds, showToast]
   );
 
   const completeAssessment = useCallback(
     (answers: AssessmentAnswers): AssessmentResult => {
-      const result = computeAssessmentRecommendation(answers);
+      const result = computeAssessmentRecommendation(answers, preferredLanguage);
       persistAndSetProfile(
         (prev) => {
           const nextEnrolled = prev.enrolledPathIds.includes(result.recommendedPathId)
@@ -677,6 +915,8 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
 
           const draft: LearnerProfile = {
             ...prev,
+            selectedCategoryId: answers.focusCategory,
+            onboardingCompleted: true,
             enrolledPathIds: nextEnrolled,
             weeklyGoalXp: result.weeklyTargetXp,
             assessmentResult: result,
@@ -689,17 +929,42 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
             unlockedAchievementIds: ach.unlockedIds,
           };
         },
-        'Career Path Calibrated'
+        translateTriOrMulti(preferredLanguage, {
+          en: 'Career Path Calibrated',
+          ar: 'تمت معايرة المسار المهني',
+          fr: 'Parcours calibré',
+          es: 'Ruta calibrada',
+          de: 'Lernpfad kalibriert',
+          tr: 'Kariyer Yolu Kalibre Edildi',
+        })
       );
 
-      const recPath = LEARNING_PATHS.find((p) => p.id === result.recommendedPathId);
+      playRewardChime();
+      const rawPath = LEARNING_PATHS.find((p) => p.id === result.recommendedPathId);
+      const recPath = rawPath ? getLocalizedLearningPath(rawPath, preferredLanguage) : undefined;
       showToast(
-        'Learning path calibrated',
-        `Activated ${recPath?.title ?? 'your recommended track'}.`
+        translateTriOrMulti(preferredLanguage, {
+          en: 'Learning path calibrated',
+          ar: 'تم تخصيص مسار التعلّم',
+          fr: 'Parcours d’apprentissage calibré',
+          es: 'Ruta de aprendizaje calibrada',
+          de: 'Lernpfad kalibriert',
+          tr: 'Öğrenme yolu kalibre edildi',
+        }),
+        recPath
+          ? translateTriOrMulti(preferredLanguage, {
+              en: `Activated ${recPath.title}.`,
+              ar: `تم تفعيل مسار ${recPath.title}.`,
+              fr: `Parcours activé : ${recPath.title}.`,
+              es: `Ruta activada: ${recPath.title}.`,
+              de: `Aktiviert: ${recPath.title}.`,
+              tr: `${recPath.title} aktifleştirildi.`,
+            })
+          : undefined
       );
       return result;
     },
-    [persistAndSetProfile, showToast]
+    [persistAndSetProfile, preferredLanguage, showToast]
   );
 
   const toggleWeeklyDay = useCallback(
@@ -728,11 +993,33 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
   const claimDailyReward = useCallback(() => {
     const today = getTodayKey();
     if (profile.lastDailyClaimDate === today) {
-      showToast('Daily reward already claimed', 'Come back tomorrow to extend your streak.', 'info');
+      showToast(
+        translateTriOrMulti(preferredLanguage, {
+          en: 'Daily reward already claimed',
+          ar: 'تم استلام المكافأة اليومية بالفعل',
+          fr: 'Récompense déjà réclamée aujourd’hui',
+          es: 'Recompensa diaria ya reclamada',
+          de: 'Tagesbelohnung bereits abgeholt',
+          tr: 'Günlük ödül zaten alındı',
+        }),
+        translateTriOrMulti(preferredLanguage, {
+          en: 'Come back tomorrow to extend your streak.',
+          ar: 'عد غداً لمواصلة سلسلتك اليومية.',
+          fr: 'Revenez demain pour prolonger votre série.',
+          es: 'Vuelve mañana para ampliar tu racha.',
+          de: 'Komm morgen wieder, um deine Serie fortzusetzen.',
+          tr: 'Serini uzatmak için yarın tekrar gel.',
+        }),
+        'info'
+      );
       return;
     }
 
     const dailyBonus = profile.streakDays >= 6 ? 75 : 35;
+    const targetDayLabel =
+      profile.weeklyDays.find((d) => !d.completed)?.day ??
+      profile.weeklyDays[profile.weeklyDays.length - 1]?.day ??
+      'Today';
 
     persistAndSetProfile((prev) => {
       const nextStreak = prev.streakDays + 1;
@@ -760,13 +1047,134 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       };
     }, 'Daily Streak Reward');
 
+    playCheckInSound();
+
+    if (googleUser?.uid && googleUser.emailVerified) {
+      void recordCheckInToFirestore(googleUser.uid, {
+        dateKey: today,
+        dayLabel: targetDayLabel,
+        status: 'claimed',
+        xpEarned: dailyBonus,
+      }).catch(() => {});
+      void addNotificationToFirestore(googleUser.uid, {
+        title: `Daily Check-In Claimed (+${dailyBonus} XP)`,
+        body: `Streak extended on ${targetDayLabel}.`,
+        category: 'streak',
+        read: false,
+      }).catch(() => {});
+    }
+
     showToast(
-      `Daily streak reward claimed (+${dailyBonus} XP)`,
+      translateTriOrMulti(preferredLanguage, {
+        en: `Daily streak reward claimed (+${dailyBonus} XP)`,
+        ar: `تم استلام مكافأة السلسلة اليومية (+${dailyBonus} XP)`,
+        fr: `Récompense quotidienne réclamée (+${dailyBonus} XP)`,
+        es: `Recompensa diaria reclamada (+${dailyBonus} XP)`,
+        de: `Tägliche Belohnung erhalten (+${dailyBonus} XP)`,
+        tr: `Günlük seri ödülü alındı (+${dailyBonus} XP)`,
+      }),
       profile.streakDays >= 6
-        ? '7-day milestone bonus awarded!'
-        : 'Streak extended—keep building momentum.'
+        ? translateTriOrMulti(preferredLanguage, {
+            en: '7-day milestone bonus awarded!',
+            ar: 'تم منح مكافأة إتمام 7 أيام متتالية!',
+            fr: 'Bonus de palier 7 jours attribué !',
+            es: '¡Bono de hito de 7 días otorgado!',
+            de: '7-Tage-Meilensteinbonus gewährt!',
+            tr: '7 günlük seri bonusu verildi!',
+          })
+        : translateTriOrMulti(preferredLanguage, {
+            en: 'Streak extended—keep building momentum.',
+            ar: 'تم تمديد سلسلتك — واصل التقدم!',
+            fr: 'Série prolongée — continuez sur votre lancée.',
+            es: 'Racha extendida: sigue sumando impulso.',
+            de: 'Serie verlängert — bleib am Ball!',
+            tr: 'Seri uzatıldı — ivmeni koru.',
+          })
     );
-  }, [persistAndSetProfile, profile.lastDailyClaimDate, profile.streakDays, showToast]);
+  }, [
+    googleUser?.emailVerified,
+    googleUser?.uid,
+    persistAndSetProfile,
+    preferredLanguage,
+    profile.lastDailyClaimDate,
+    profile.streakDays,
+    profile.weeklyDays,
+    showToast,
+  ]);
+
+  const repairMissedDay = useCallback(
+    (dayIndex: number, adId?: string) => {
+      const targetDay = profile.weeklyDays[dayIndex];
+      if (!targetDay || targetDay.completed) return;
+
+      const repairBonusXp = 20;
+      persistAndSetProfile((prev) => {
+        const updatedDays = prev.weeklyDays.map((d, idx) =>
+          idx === dayIndex ? { ...d, completed: true, minutes: Math.max(25, d.minutes || 25) } : d
+        );
+        const draft: LearnerProfile = {
+          ...prev,
+          xp: prev.xp + repairBonusXp,
+          weeklyEarnedXp: prev.weeklyEarnedXp + repairBonusXp,
+          streakDays: prev.streakDays + 1,
+          repairedDaysCount: (prev.repairedDaysCount ?? 0) + 1,
+          weeklyDays: updatedDays,
+        };
+        const ach = evaluateUnlockedAchievements(draft);
+        return {
+          ...draft,
+          xp: draft.xp + ach.bonusXp,
+          unlockedAchievementIds: ach.unlockedIds,
+        };
+      }, `Missed Day Repaired: ${targetDay.day}`);
+
+      playStreakRepairSound();
+
+      if (googleUser?.uid && googleUser.emailVerified) {
+        void recordCheckInToFirestore(googleUser.uid, {
+          dateKey: getTodayKey(),
+          dayLabel: targetDay.day,
+          status: 'repaired',
+          xpEarned: repairBonusXp,
+          adId,
+        }).catch(() => {});
+        void addNotificationToFirestore(googleUser.uid, {
+          title: `Streak Day Repaired (${targetDay.day})`,
+          body: `Missed check-in restored via Pi Ad (+${repairBonusXp} XP).`,
+          category: 'streak',
+          read: false,
+        }).catch(() => {});
+      }
+
+      showToast(
+        translateTriOrMulti(preferredLanguage, {
+          en: `Repaired ${targetDay.day} (+${repairBonusXp} XP)`,
+          ar: `تم إصلاح يوم ${targetDay.day} (+${repairBonusXp} XP)`,
+          fr: `Jour ${targetDay.day} réparé (+${repairBonusXp} XP)`,
+          es: `Día ${targetDay.day} reparado (+${repairBonusXp} XP)`,
+          de: `${targetDay.day} wiederhergestellt (+${repairBonusXp} XP)`,
+          tr: `${targetDay.day} onarıldı (+${repairBonusXp} XP)`,
+        }),
+        translateTriOrMulti(preferredLanguage, {
+          en: 'Your streak day has been restored via Pi Rewarded Ad.',
+          ar: 'تم ترقيع اليوم الفائت عبر إعلان Pi بنجاح.',
+          fr: 'Votre série a été restaurée via Pi Ad.',
+          es: 'Tu racha fue restaurada con Pi Ad.',
+          de: 'Dein verpasster Tag wurde per Pi-Anzeige gerettet.',
+          tr: 'Seri günün Pi ödüllü reklam ile onarıldı.',
+        }),
+        'success'
+      );
+    },
+    [
+      googleUser?.emailVerified,
+      googleUser?.uid,
+      persistAndSetProfile,
+      preferredLanguage,
+      profile.weeklyDays,
+      showToast,
+    ]
+  );
 
   const claimSpecialReward = useCallback(
     (threshold: number) => {
@@ -792,13 +1200,29 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
         };
       }, `Reward Claimed: ${milestone.title}`);
 
+      playRewardChime();
       showToast(
-        `${milestone.title} claimed (+${milestone.xpReward} XP)`,
-        'Special milestone reward added to your total XP.'
+        translateTriOrMulti(preferredLanguage, {
+          en: `${milestone.title} claimed (+${milestone.xpReward} XP)`,
+          ar: `تم استلام مكافأة: ${milestone.title} (+${milestone.xpReward} XP)`,
+          fr: `${milestone.title} réclamé (+${milestone.xpReward} XP)`,
+          es: `${milestone.title} reclamado (+${milestone.xpReward} XP)`,
+          de: `${milestone.title} abgeholt (+${milestone.xpReward} XP)`,
+          tr: `${milestone.title} alındı (+${milestone.xpReward} XP)`,
+        }),
+        translateTriOrMulti(preferredLanguage, {
+          en: 'Special milestone reward added to your total XP.',
+          ar: 'تمت إضافة مكافأة المعلم الخاص إلى مجموع نقاطك.',
+          fr: 'Récompense spéciale ajoutée à votre total XP.',
+          es: 'Recompensa especial añadida a tu XP total.',
+          de: 'Besondere Meilenstein-Belohnung zu deinen XP hinzugefügt.',
+          tr: 'Özel dönüm noktası ödülü toplam XP puanına eklendi.',
+        })
       );
     },
     [
       persistAndSetProfile,
+      preferredLanguage,
       profile.claimedRewardMilestones,
       profile.unlockedAchievementIds.length,
       showToast,
@@ -835,6 +1259,10 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       setPreferredLanguage,
       isLessonTheaterActive,
       setLessonTheaterActive,
+      cloudNotifications,
+      markCloudNotificationRead,
+      dailyCheckInModalOpen,
+      setDailyCheckInModalOpen,
       navigate,
       openSubSkillLesson,
       openAiStudio,
@@ -848,12 +1276,14 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       switchPersona,
       resetCurrentProfile,
       enrollInPath,
+      selectCurriculumAndStart,
       completeLesson,
       toggleQuestRequirement,
       submitQuestProject,
       completeAssessment,
       toggleWeeklyDay,
       claimDailyReward,
+      repairMissedDay,
       claimSpecialReward,
       previewLevelUp,
       dismissLevelUp,
@@ -877,6 +1307,9 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       preferredLanguage,
       setPreferredLanguage,
       isLessonTheaterActive,
+      cloudNotifications,
+      markCloudNotificationRead,
+      dailyCheckInModalOpen,
       navigate,
       openSubSkillLesson,
       openAiStudio,
@@ -889,12 +1322,14 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       switchPersona,
       resetCurrentProfile,
       enrollInPath,
+      selectCurriculumAndStart,
       completeLesson,
       toggleQuestRequirement,
       submitQuestProject,
       completeAssessment,
       toggleWeeklyDay,
       claimDailyReward,
+      repairMissedDay,
       claimSpecialReward,
       previewLevelUp,
       dismissLevelUp,

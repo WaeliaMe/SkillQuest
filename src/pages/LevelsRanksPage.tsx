@@ -20,8 +20,11 @@ import {
 } from '../components/ui/AssetKitPrimitives';
 import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
+import { getUiCopy } from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
 import {
   getJourneyMilestones,
+  getLocalizedRankTier,
   getNextLevelRewards,
   RANK_TIER_DEFINITIONS,
   XP_PER_LEVEL,
@@ -85,11 +88,16 @@ export function LevelsRanksPage() {
   const {
     profile,
     levelInfo,
+    preferredLanguage,
     navigate,
     switchPersona,
     previewLevelUp,
     isSwitchingProfile,
   } = useSkillQuest();
+
+  const ui = getUiCopy(preferredLanguage);
+  const t = (map: { en: string; ar: string; fr: string; es: string; de: string; tr: string }) =>
+    translateTriOrMulti(preferredLanguage, map);
 
   const [inspectedTierId, setInspectedTierId] = useState<RankTierId>(levelInfo.rank.id);
 
@@ -98,22 +106,36 @@ export function LevelsRanksPage() {
   }, [levelInfo.rank.id]);
 
   // Sync inspected tier automatically when persona changes
-  const activeTierDef = useMemo(
+  const activeTierDefRaw = useMemo(
     () =>
-      RANK_TIER_DEFINITIONS.find((t) => t.id === inspectedTierId) ??
-      RANK_TIER_DEFINITIONS.find((t) => t.id === levelInfo.rank.id) ??
+      RANK_TIER_DEFINITIONS.find((tier) => tier.id === inspectedTierId) ??
+      RANK_TIER_DEFINITIONS.find((tier) => tier.id === levelInfo.rank.id) ??
       RANK_TIER_DEFINITIONS[0],
     [inspectedTierId, levelInfo.rank.id]
   );
 
+  const activeTierDef = useMemo(
+    () => getLocalizedRankTier(activeTierDefRaw, preferredLanguage),
+    [activeTierDefRaw, preferredLanguage]
+  );
+
+  const currentRankLocalized = useMemo(
+    () => getLocalizedRankTier(levelInfo.rank, preferredLanguage),
+    [levelInfo.rank, preferredLanguage]
+  );
+
   const journeyMilestones = useMemo(
-    () => getJourneyMilestones(levelInfo.level),
-    [levelInfo.level]
+    () =>
+      getJourneyMilestones(levelInfo.level).map((m) => ({
+        ...m,
+        tier: getLocalizedRankTier(m.tier, preferredLanguage),
+      })),
+    [levelInfo.level, preferredLanguage]
   );
 
   const nextLevelRewards = useMemo(
-    () => getNextLevelRewards(levelInfo.level + 1, profile),
-    [levelInfo.level, profile]
+    () => getNextLevelRewards(levelInfo.level + 1, profile, preferredLanguage),
+    [levelInfo.level, preferredLanguage, profile]
   );
 
   const levelsCompleted = Math.max(0, levelInfo.level - 1);
@@ -144,14 +166,29 @@ export function LevelsRanksPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
-                Level &amp; Ranks
+                {ui.nav.levels}
               </h1>
               <span className="text-xs text-[#9CA3AF]">
-                {profile.displayName.split(' ')[0]} · Demo Profile
+                {profile.displayName.split(' ')[0]} ·{' '}
+                {t({
+                  en: 'Demo Profile',
+                  ar: 'ملف تجريبي',
+                  fr: 'Profil démo',
+                  es: 'Perfil demo',
+                  de: 'Demoprofil',
+                  tr: 'Demo Profili',
+                })}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1">
-              Your journey from learner to career expert.
+              {t({
+                en: 'Your journey from learner to career expert.',
+                ar: 'رحلتك المتدرّجة من متعلّم مبتدئ إلى خبير مهني متمكّن.',
+                fr: 'Votre progression d’apprenant à expert métier.',
+                es: 'Tu camino de estudiante a experto profesional.',
+                de: 'Dein Weg vom Lernenden zum Branchenexperten.',
+                tr: 'Öğrencilikten kariyer uzmanlığına uzanan yolculuğun.',
+              })}
             </p>
           </div>
         </div>
@@ -159,7 +196,14 @@ export function LevelsRanksPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             role="group"
-            aria-label="Switch demo profile"
+            aria-label={t({
+              en: 'Switch demo profile',
+              ar: 'تبديل الملف التجريبي',
+              fr: 'Changer de profil démo',
+              es: 'Cambiar perfil demo',
+              de: 'Demoprofil wechseln',
+              tr: 'Demo profili değiştir',
+            })}
             className="inline-flex items-center p-1 rounded-xl border border-[#8B5CF6]/25 bg-[#0B0F1E]"
           >
             <button
@@ -174,7 +218,14 @@ export function LevelsRanksPage() {
                   : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
               }`}
             >
-              Experienced
+              {t({
+                en: 'Experienced',
+                ar: 'متقدّم',
+                fr: 'Expérimenté',
+                es: 'Con experiencia',
+                de: 'Erfahren',
+                tr: 'Deneyimli',
+              })}
             </button>
             <button
               type="button"
@@ -188,7 +239,14 @@ export function LevelsRanksPage() {
                   : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
               }`}
             >
-              Fresh Start
+              {t({
+                en: 'Fresh Start',
+                ar: 'بداية جديدة',
+                fr: 'Nouveau départ',
+                es: 'Inicio fresco',
+                de: 'Neustart',
+                tr: 'Yeni Başlangıç',
+              })}
             </button>
           </div>
 
@@ -198,7 +256,16 @@ export function LevelsRanksPage() {
             className="sq-glass-btn min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold text-[#DDD6FE] hover:text-white inline-flex items-center gap-2 whitespace-nowrap"
           >
             <Sparkles className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
-            <span>Preview Level-Up</span>
+            <span>
+              {t({
+                en: 'Preview Level-Up',
+                ar: 'معاينة الترقية',
+                fr: 'Aperçu montée de niveau',
+                es: 'Vista previa de nivel',
+                de: 'Level-Up Vorschau',
+                tr: 'Seviye Atlama Önizleme',
+              })}
+            </span>
           </button>
         </div>
       </div>
@@ -237,29 +304,36 @@ export function LevelsRanksPage() {
               </div>
 
               {/* Current Rank Details */}
-              <div className="flex-1 text-center md:text-left space-y-3 max-w-sm">
+              <div className="flex-1 text-center md:text-start space-y-3 max-w-sm">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#C4B5FD]">
-                  Current Rank
+                  {t({
+                    en: 'Current Rank',
+                    ar: 'الرتبة الحالية',
+                    fr: 'Rang actuel',
+                    es: 'Rango actual',
+                    de: 'Aktueller Rang',
+                    tr: 'Mevcut Rütbe',
+                  })}
                 </p>
                 <div className="flex items-center justify-center md:justify-start gap-3">
                   <RankTierEmblem tierId={levelInfo.rank.id} size="sm" />
                   <div>
                     <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#F3F4F6] leading-none">
-                      {levelInfo.rank.label}
+                      {currentRankLocalized.label}
                     </h2>
                     <p className="font-mono-num text-xs text-[#B6F36A] mt-1">
-                      {levelInfo.rank.rangeLabel} · {levelInfo.rank.subtitle}
+                      {currentRankLocalized.rangeLabel} · {currentRankLocalized.subtitle}
                     </p>
                   </div>
                 </div>
                 <p className="text-sm text-[#D1D5DB] leading-relaxed">
-                  {levelInfo.rank.description}
+                  {currentRankLocalized.description}
                 </p>
                 <div className="pt-1 flex flex-wrap items-center justify-center md:justify-start gap-2.5 text-xs text-[#9CA3AF]">
-                  <KitStatChip icon="verified-shield" label={levelInfo.rank.profileFrame} tone="purple" />
+                  <KitStatChip icon="verified-shield" label={currentRankLocalized.profileFrame} tone="purple" />
                   <KitStatChip
                     icon="sq-emblem-3d"
-                    label={`${profile.xp.toLocaleString()} Total XP`}
+                    label={`${profile.xp.toLocaleString()} ${ui.common.xp}`}
                     tone="lime"
                   />
                 </div>
@@ -271,10 +345,17 @@ export function LevelsRanksPage() {
           <div className="sq-card rounded-2xl p-5 sm:p-6 space-y-3.5 border-[#8B5CF6]/40">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
-                XP Progress to Level {levelInfo.level + 1}
+                {t({
+                  en: `XP Progress to Level ${levelInfo.level + 1}`,
+                  ar: `التقدّم نحو المستوى ${levelInfo.level + 1}`,
+                  fr: `Progression XP vers le niveau ${levelInfo.level + 1}`,
+                  es: `Progreso XP al Nivel ${levelInfo.level + 1}`,
+                  de: `XP-Fortschritt bis Level ${levelInfo.level + 1}`,
+                  tr: `Seviye ${levelInfo.level + 1} XP İlerlemesi`,
+                })}
               </h2>
               <span className="font-mono-num text-xs sm:text-sm font-bold text-[#F3F4F6] tabular-nums">
-                {levelInfo.xpIntoLevel.toLocaleString()} / {XP_PER_LEVEL.toLocaleString()} XP
+                {levelInfo.xpIntoLevel.toLocaleString()} / {XP_PER_LEVEL.toLocaleString()} {ui.common.xp}
               </span>
             </div>
 
@@ -304,8 +385,14 @@ export function LevelsRanksPage() {
               {/* Percentage indicator */}
               <div className="mt-2.5 flex items-center justify-between text-xs">
                 <span className="text-[#9CA3AF]">
-                  {levelInfo.xpNeededForNext.toLocaleString()} XP remaining to reach Level{' '}
-                  {levelInfo.level + 1}
+                  {t({
+                    en: `${levelInfo.xpNeededForNext.toLocaleString()} XP remaining to reach Level ${levelInfo.level + 1}`,
+                    ar: `يتبقّى ${levelInfo.xpNeededForNext.toLocaleString()} نقطة خبرة للوصول إلى المستوى ${levelInfo.level + 1}`,
+                    fr: `Plus que ${levelInfo.xpNeededForNext.toLocaleString()} XP pour atteindre le niveau ${levelInfo.level + 1}`,
+                    es: `Faltan ${levelInfo.xpNeededForNext.toLocaleString()} XP para alcanzar el Nivel ${levelInfo.level + 1}`,
+                    de: `Noch ${levelInfo.xpNeededForNext.toLocaleString()} XP bis Level ${levelInfo.level + 1}`,
+                    tr: `Seviye ${levelInfo.level + 1} için ${levelInfo.xpNeededForNext.toLocaleString()} XP kaldı`,
+                  })}
                 </span>
                 <span className="font-mono-num text-xs font-bold text-[#B6F36A] bg-[#0B1022] border border-[#B6F36A]/45 px-2.5 py-0.5 rounded-full tabular-nums">
                   {levelInfo.progressPercent}%
@@ -319,9 +406,18 @@ export function LevelsRanksPage() {
         <aside className="lg:col-span-4 sq-card rounded-3xl p-5 flex flex-col justify-between space-y-4 border-[#8B5CF6]/35">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-[#F3F4F6]">Your Journey</h2>
+              <h2 className="font-display text-lg font-bold text-[#F3F4F6]">
+                {t({
+                  en: 'Your Journey',
+                  ar: 'رحلتك الصاعدة',
+                  fr: 'Votre Parcours',
+                  es: 'Tu Camino',
+                  de: 'Deine Reise',
+                  tr: 'Yolculuğun',
+                })}
+              </h2>
               <span className="font-mono-num text-xs text-[#B6F36A]">
-                Lv. {levelInfo.level}
+                {ui.common.level} {levelInfo.level}
               </span>
             </div>
 
@@ -331,7 +427,7 @@ export function LevelsRanksPage() {
           <div className="relative space-y-2 pt-1">
             {/* Vertical connector line */}
             <div
-              className="pointer-events-none absolute left-[15px] top-4 bottom-4 w-px bg-gradient-to-b from-[#B6F36A]/50 via-[#8B5CF6]/45 to-white/10"
+              className="pointer-events-none absolute start-[15px] top-4 bottom-4 w-px bg-gradient-to-b from-[#B6F36A]/50 via-[#8B5CF6]/45 to-white/10"
               aria-hidden="true"
             />
 
@@ -345,7 +441,7 @@ export function LevelsRanksPage() {
                   key={tier.id}
                   type="button"
                   onClick={() => setInspectedTierId(tier.id)}
-                  className={`relative z-10 w-full min-h-[48px] px-2.5 py-2 rounded-xl flex items-center gap-3 text-left transition-all border ${
+                  className={`relative z-10 w-full min-h-[48px] px-2.5 py-2 rounded-xl flex items-center gap-3 text-start transition-all border ${
                     isCurrent
                       ? 'bg-[#8B5CF6]/20 border-[#A855F7]/70 shadow-[0_0_20px_-6px_rgba(139,92,246,0.65)]'
                       : isSelected
@@ -398,19 +494,41 @@ export function LevelsRanksPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#F3F4F6]">
-              Rank Tiers
+              {t({
+                en: 'Rank Tiers',
+                ar: 'مستويات الرتب',
+                fr: 'Niveaux de Rangs',
+                es: 'Niveles de Rango',
+                de: 'Rangstufen',
+                tr: 'Rütbe Kademeleri',
+              })}
             </h2>
             <p className="text-xs text-[#9CA3AF] mt-0.5">
-              Tap any tier to inspect its profile frame and progression perks.
+              {t({
+                en: 'Tap any tier to inspect its profile frame and progression perks.',
+                ar: 'اضغط على أي رتبة لمعاينة إطارها ومزايا الترقية الخاصة بها.',
+                fr: 'Touchez un rang pour inspecter son cadre de profil et ses avantages.',
+                es: 'Toca cualquier rango para inspeccionar su marco y ventajas.',
+                de: 'Tippe auf eine Stufe, um Profilrahmen und Vorteile zu prüfen.',
+                tr: 'Profil çerçevesini ve avantajlarını görmek için bir kademeye dokun.',
+              })}
             </p>
           </div>
           <span className="font-mono-num text-xs text-[#9CA3AF]">
-            {RANK_TIER_DEFINITIONS.length} Tiers · 50+ Levels
+            {t({
+              en: `${RANK_TIER_DEFINITIONS.length} Tiers · 50+ Levels`,
+              ar: `${RANK_TIER_DEFINITIONS.length} رتب · +50 مستوى`,
+              fr: `${RANK_TIER_DEFINITIONS.length} Rangs · 50+ Niveaux`,
+              es: `${RANK_TIER_DEFINITIONS.length} Rangos · 50+ Niveles`,
+              de: `${RANK_TIER_DEFINITIONS.length} Ränge · 50+ Level`,
+              tr: `${RANK_TIER_DEFINITIONS.length} Kademe · 50+ Seviye`,
+            })}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-          {RANK_TIER_DEFINITIONS.map((tier) => {
+          {RANK_TIER_DEFINITIONS.map((rawTier) => {
+            const tier = getLocalizedRankTier(rawTier, preferredLanguage);
             const isCurrent = levelInfo.rank.id === tier.id;
             const isUnlocked = levelInfo.level >= tier.minLevel;
             const isInspected = inspectedTierId === tier.id;
@@ -465,17 +583,35 @@ export function LevelsRanksPage() {
                   {isCurrent ? (
                     <span className="text-[#B6F36A] inline-flex items-center gap-1">
                       <Sparkles className="w-3 h-3" aria-hidden="true" />
-                      <span>Current Rank</span>
+                      <span>
+                        {t({
+                          en: 'Current Rank',
+                          ar: 'رتبتك الحالية',
+                          fr: 'Rang actuel',
+                          es: 'Rango actual',
+                          de: 'Aktueller Rang',
+                          tr: 'Mevcut Rütbe',
+                        })}
+                      </span>
                     </span>
                   ) : isUnlocked ? (
                     <span className="text-[#C4B5FD] inline-flex items-center gap-1">
                       <Check className="w-3 h-3 text-[#B6F36A]" aria-hidden="true" />
-                      <span>Unlocked</span>
+                      <span>{ui.common.unlocked}</span>
                     </span>
                   ) : (
                     <span className="text-[#9CA3AF] inline-flex items-center gap-1">
                       <Lock className="w-3 h-3" aria-hidden="true" />
-                      <span>Unlocks Lv. {tier.minLevel}</span>
+                      <span>
+                        {t({
+                          en: `Unlocks Lv. ${tier.minLevel}`,
+                          ar: `يُفتح عند Lv. ${tier.minLevel}`,
+                          fr: `Débloqué Niv. ${tier.minLevel}`,
+                          es: `Se abre Nv. ${tier.minLevel}`,
+                          de: `Ab Lv. ${tier.minLevel}`,
+                          tr: `Sv. ${tier.minLevel}'de Açılır`,
+                        })}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -490,10 +626,24 @@ export function LevelsRanksPage() {
             <RankTierEmblem tierId={activeTierDef.id} size="sm" />
             <div>
               <p className="text-xs font-semibold text-[#C4B5FD]">
-                {activeTierDef.label} Tier Perks ({activeTierDef.rangeLabel})
+                {t({
+                  en: `${activeTierDef.label} Tier Perks (${activeTierDef.rangeLabel})`,
+                  ar: `مزايا رتبة ${activeTierDef.label} (${activeTierDef.rangeLabel})`,
+                  fr: `Avantages ${activeTierDef.label} (${activeTierDef.rangeLabel})`,
+                  es: `Ventajas de ${activeTierDef.label} (${activeTierDef.rangeLabel})`,
+                  de: `Vorteile ${activeTierDef.label} (${activeTierDef.rangeLabel})`,
+                  tr: `${activeTierDef.label} Kademe Avantajları (${activeTierDef.rangeLabel})`,
+                })}
               </p>
               <p className="text-sm font-bold text-[#F3F4F6] mt-0.5">
-                Profile Frame: {activeTierDef.profileFrame}
+                {t({
+                  en: `Profile Frame: ${activeTierDef.profileFrame}`,
+                  ar: `إطار الملف الشخصي: ${activeTierDef.profileFrame}`,
+                  fr: `Cadre de profil : ${activeTierDef.profileFrame}`,
+                  es: `Marco de perfil: ${activeTierDef.profileFrame}`,
+                  de: `Profilrahmen: ${activeTierDef.profileFrame}`,
+                  tr: `Profil Çerçevesi: ${activeTierDef.profileFrame}`,
+                })}
               </p>
             </div>
           </div>
@@ -520,10 +670,24 @@ export function LevelsRanksPage() {
             <PlatformStage asset="trophy-laurel" size="sm" glow="gold" />
             <div>
               <h2 className="font-display text-lg font-bold text-[#F3F4F6]">
-                Next Level Rewards
+                {t({
+                  en: 'Next Level Rewards',
+                  ar: 'مكافآت المستوى القادم',
+                  fr: 'Récompenses du prochain niveau',
+                  es: 'Recompensas del siguiente nivel',
+                  de: 'Belohnungen nächstes Level',
+                  tr: 'Sonraki Seviye Ödülleri',
+                })}
               </h2>
               <p className="text-xs text-[#9CA3AF] mt-0.5">
-                Reach Level {levelInfo.level + 1} to unlock:
+                {t({
+                  en: `Reach Level ${levelInfo.level + 1} to unlock:`,
+                  ar: `بلوغ المستوى ${levelInfo.level + 1} يفتح لك:`,
+                  fr: `Atteignez le niveau ${levelInfo.level + 1} pour débloquer :`,
+                  es: `Alcanza el Nivel ${levelInfo.level + 1} para desbloquear:`,
+                  de: `Erreiche Level ${levelInfo.level + 1}, um freizuschalten:`,
+                  tr: `Seviye ${levelInfo.level + 1}'e ulaşarak aç:`,
+                })}
               </p>
             </div>
           </div>
@@ -596,15 +760,33 @@ export function LevelsRanksPage() {
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-[#F3F4F6] inline-flex items-center gap-2">
               <AssetIcon name="growth-chart" size="sm" glow="lime" />
-              <span>Level Stats</span>
+              <span>
+                {t({
+                  en: 'Level Stats',
+                  ar: 'إحصائيات المستوى',
+                  fr: 'Statistiques de niveau',
+                  es: 'Estadísticas de nivel',
+                  de: 'Level-Statistiken',
+                  tr: 'Seviye İstatistikleri',
+                })}
+              </span>
             </h2>
             <button
               type="button"
               onClick={() => navigate('quests')}
               className="text-xs font-semibold text-[#C4B5FD] hover:text-[#B6F36A] inline-flex items-center gap-1 transition-colors"
             >
-              <span>Earn XP</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {t({
+                  en: 'Earn XP',
+                  ar: 'اكسب خبرة',
+                  fr: 'Gagner des XP',
+                  es: 'Ganar XP',
+                  de: 'XP sammeln',
+                  tr: 'XP Kazan',
+                })}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
 
@@ -616,7 +798,14 @@ export function LevelsRanksPage() {
                   {levelsCompleted}
                 </p>
                 <p className="text-[11px] text-[#9CA3AF] leading-tight mt-0.5">
-                  Levels Completed
+                  {t({
+                    en: 'Levels Completed',
+                    ar: 'مستويات مكتملة',
+                    fr: 'Niveaux validés',
+                    es: 'Niveles completos',
+                    de: 'Abgeschl. Level',
+                    tr: 'Tamamlanan Seviye',
+                  })}
                 </p>
               </div>
             </div>
@@ -628,7 +817,14 @@ export function LevelsRanksPage() {
                   {profile.completedQuestIds.length}
                 </p>
                 <p className="text-[11px] text-[#9CA3AF] leading-tight mt-0.5">
-                  Quests Done
+                  {t({
+                    en: 'Quests Done',
+                    ar: 'مهام منجزة',
+                    fr: 'Quêtes réussies',
+                    es: 'Misiones listas',
+                    de: 'Erledigte Quests',
+                    tr: 'Biten Görev',
+                  })}
                 </p>
               </div>
             </div>
@@ -640,7 +836,14 @@ export function LevelsRanksPage() {
                   {profile.xp.toLocaleString()}
                 </p>
                 <p className="text-[11px] text-[#9CA3AF] leading-tight mt-0.5">
-                  Total XP
+                  {t({
+                    en: 'Total XP',
+                    ar: 'إجمالي الخبرة',
+                    fr: 'XP totaux',
+                    es: 'XP totales',
+                    de: 'Gesamt-XP',
+                    tr: 'Toplam XP',
+                  })}
                 </p>
               </div>
             </div>
@@ -648,10 +851,41 @@ export function LevelsRanksPage() {
 
           <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#9CA3AF]">
             <div className="flex items-center gap-2">
-              <KitStatChip icon="badge-ribbon" label={`${profile.unlockedAchievementIds.length} badges`} tone="purple" />
-              <KitStatChip icon="streak-flame" label={`${profile.streakDays}d streak`} tone="lime" />
+              <KitStatChip
+                icon="badge-ribbon"
+                label={t({
+                  en: `${profile.unlockedAchievementIds.length} badges`,
+                  ar: `${profile.unlockedAchievementIds.length} أوسمة`,
+                  fr: `${profile.unlockedAchievementIds.length} badges`,
+                  es: `${profile.unlockedAchievementIds.length} insignias`,
+                  de: `${profile.unlockedAchievementIds.length} Abzeichen`,
+                  tr: `${profile.unlockedAchievementIds.length} rozet`,
+                })}
+                tone="purple"
+              />
+              <KitStatChip
+                icon="streak-flame"
+                label={t({
+                  en: `${profile.streakDays}d streak`,
+                  ar: `${profile.streakDays} يوم تواصل`,
+                  fr: `${profile.streakDays}j série`,
+                  es: `${profile.streakDays}d racha`,
+                  de: `${profile.streakDays}T Serie`,
+                  tr: `${profile.streakDays}g seri`,
+                })}
+                tone="lime"
+              />
             </div>
-            <span>Local demo state</span>
+            <span>
+              {t({
+                en: 'Synced learner state',
+                ar: 'بيانات المتعلّم المتزامنة',
+                fr: 'Progression synchronisée',
+                es: 'Estado sincronizado',
+                de: 'Synchronisierter Stand',
+                tr: 'Eşitlenmiş profil durumu',
+              })}
+            </span>
           </div>
         </div>
       </div>

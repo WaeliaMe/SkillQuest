@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Bot, Mic, Sparkles } from 'lucide-react';
+import { translateTriOrMulti } from '../../lib/languages';
 import type { LearningLanguage } from '../../types/skillquest';
 
 export type TeacherCharacterState =
@@ -33,6 +34,9 @@ const STATE_META: Record<
     en: string;
     ar: string;
     fr: string;
+    es: string;
+    de: string;
+    tr: string;
     accent: string;
     sprite: string;
     haloClass: string;
@@ -42,6 +46,9 @@ const STATE_META: Record<
     en: 'AI Teacher Ready',
     ar: 'المعلّم الذكي جاهز',
     fr: 'Professeur IA prêt',
+    es: 'Profesor IA listo',
+    de: 'KI-Lehrer bereit',
+    tr: 'YZ Öğretmen Hazır',
     accent: '#C4B5FD',
     sprite: '/assets/robot/hero-pointing.png',
     haloClass: 'bg-[#8B5CF6]/25',
@@ -50,6 +57,9 @@ const STATE_META: Record<
     en: 'Teaching Live',
     ar: 'يشرح بالصوت',
     fr: 'Explication en direct',
+    es: 'Explicando en vivo',
+    de: 'Live-Erklärung',
+    tr: 'Canlı Anlatım',
     accent: '#B6F36A',
     sprite: '/assets/robot/hero-explaining.png',
     haloClass: 'bg-[#8B5CF6]/35',
@@ -58,6 +68,9 @@ const STATE_META: Record<
     en: 'Explaining Concept',
     ar: 'يوضّح الفكرة',
     fr: 'Explique le concept',
+    es: 'Explicando concepto',
+    de: 'Erklärt Konzept',
+    tr: 'Kavramı Açıklıyor',
     accent: '#B6F36A',
     sprite: '/assets/robot/pose-idea.png',
     haloClass: 'bg-[#38BDF8]/30',
@@ -66,6 +79,9 @@ const STATE_META: Record<
     en: 'Pointing to Diagram',
     ar: 'يشير إلى المخطط',
     fr: 'Montre le schéma',
+    es: 'Señalando el diagrama',
+    de: 'Zeigt auf das Diagramm',
+    tr: 'Şemayı Gösteriyor',
     accent: '#38BDF8',
     sprite: '/assets/robot/hero-pointing.png',
     haloClass: 'bg-[#38BDF8]/35',
@@ -74,6 +90,9 @@ const STATE_META: Record<
     en: 'Live Code Walkthrough',
     ar: 'يشرح الكود عملياً',
     fr: 'Démonstration de code',
+    es: 'Código paso a paso',
+    de: 'Live-Code-Erklärung',
+    tr: 'Canlı Kod Anlatımı',
     accent: '#38BDF8',
     sprite: '/assets/robot/pose-coding.png',
     haloClass: 'bg-[#38BDF8]/35',
@@ -82,6 +101,9 @@ const STATE_META: Record<
     en: 'Listening to You',
     ar: 'يستمع إليك',
     fr: 'À votre écoute',
+    es: 'Escuchándote',
+    de: 'Hört dir zu',
+    tr: 'Seni Dinliyor',
     accent: '#38BDF8',
     sprite: '/assets/robot/pose-listening.png',
     haloClass: 'bg-[#38BDF8]/30',
@@ -90,6 +112,9 @@ const STATE_META: Record<
     en: 'Thinking...',
     ar: 'يفكّر ويحضّر الشرح...',
     fr: 'Réflexion...',
+    es: 'Pensando...',
+    de: 'Denkt nach...',
+    tr: 'Düşünüyor...',
     accent: '#C4B5FD',
     sprite: '/assets/robot/pose-thinking.png',
     haloClass: 'bg-[#8B5CF6]/30',
@@ -98,6 +123,9 @@ const STATE_META: Record<
     en: 'Encouraging & Guiding',
     ar: 'يشجّعك ويصحّح المسار',
     fr: 'Encourage et guide',
+    es: 'Guiando y motivando',
+    de: 'Führt & motiviert',
+    tr: 'Yönlendiriyor',
     accent: '#FBBF24',
     sprite: '/assets/robot/pose-correcting.png',
     haloClass: 'bg-[#F59E0B]/25',
@@ -106,6 +134,9 @@ const STATE_META: Record<
     en: 'Great Mastery!',
     ar: 'أحسنت الإنجاز!',
     fr: 'Excellente maîtrise !',
+    es: '¡Gran dominio!',
+    de: 'Großartig gemeistert!',
+    tr: 'Harika Ustalık!',
     accent: '#B6F36A',
     sprite: '/assets/robot/pose-celebrating.png',
     haloClass: 'bg-[#B6F36A]/30',
@@ -127,14 +158,13 @@ export function AiTeacherCharacter({
   const prefersReducedMotion = useReducedMotion();
   const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({});
   const isAr = language === 'ar';
-  const isFr = language === 'fr';
   const resolvedScale: TeacherScaleMode = compact ? 'compact' : scaleMode ?? 'hero';
   const isCompactMode = resolvedScale === 'compact';
   const isHudMode = resolvedScale === 'hud';
   const isInlineMode =
     resolvedScale === 'inline-small' || resolvedScale === 'inline-medium';
   const meta = STATE_META[state] ?? STATE_META.idle;
-  const stateLabel = isAr ? meta.ar : isFr ? meta.fr : meta.en;
+  const stateLabel = meta[language] ?? meta.en;
 
   // When actively pointing at a specific visual node during explaining/speaking, show hero pointing pose
   const spriteSrc =
@@ -181,13 +211,14 @@ export function AiTeacherCharacter({
           type="button"
           onClick={onClick}
           aria-label={stateLabel}
-          title={
-            isAr
-              ? 'اسأل المدرس الذكي'
-              : isFr
-                ? 'Demander au Professeur IA'
-                : 'Ask AI Teacher'
-          }
+          title={translateTriOrMulti(language, {
+            en: 'Ask AI Teacher',
+            ar: 'اسأل المدرس الذكي',
+            fr: 'Demander au Professeur IA',
+            es: 'Preguntar al Profesor IA',
+            de: 'KI-Lehrer fragen',
+            tr: 'YZ Öğretmene Sor',
+          })}
           className={`relative shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-xl border border-[#A78BFA]/45 bg-[#101735] flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B6F36A] transition-colors ${
             onClick ? 'cursor-pointer hover:border-[#B6F36A]/75' : 'cursor-default'
           }`}
@@ -409,13 +440,14 @@ export function AiTeacherCharacter({
               <motion.img
                 key={spriteSrc}
                 src={spriteSrc}
-                alt={
-                  isAr
-                    ? `المدرّس الذكي - ${meta.ar}`
-                    : isFr
-                      ? `Professeur IA SkillQuest - ${meta.fr}`
-                      : `SkillQuest AI Robot Teacher - ${meta.en}`
-                }
+                alt={translateTriOrMulti(language, {
+                  en: `SkillQuest AI Robot Teacher - ${meta.en}`,
+                  ar: `المدرّس الذكي - ${meta.ar}`,
+                  fr: `Professeur IA SkillQuest - ${meta.fr}`,
+                  es: `Profesor IA SkillQuest - ${meta.es}`,
+                  de: `SkillQuest KI-Lehrer - ${meta.de}`,
+                  tr: `SkillQuest YZ Öğretmen - ${meta.tr}`,
+                })}
                 referrerPolicy="no-referrer"
                 onError={() => setFailedSrcs((prev) => ({ ...prev, [spriteSrc]: true }))}
                 initial={prefersReducedMotion ? false : { opacity: 0.35, scale: 0.95 }}
@@ -436,7 +468,7 @@ export function AiTeacherCharacter({
           {!isCompactMode && (isPointing || isSpeaking) && !prefersReducedMotion && (
             <motion.div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-2 top-[44%] flex items-center gap-1"
+              className="pointer-events-none absolute -end-2 top-[44%] flex items-center gap-1 rtl:rotate-180"
               animate={{ x: [0, 7, 0], opacity: [0.65, 1, 0.65] }}
               transition={{ duration: 1.3, repeat: Infinity, ease: 'easeInOut' }}
             >
@@ -466,11 +498,14 @@ export function AiTeacherCharacter({
                 dir={isAr ? 'rtl' : 'ltr'}
                 className="max-w-[230px] truncate text-[11px] font-medium text-[#B6F36A]"
               >
-                {isAr
-                  ? `يشير الآن: ${pointingTarget}`
-                  : isFr
-                    ? `Désigne : ${pointingTarget}`
-                    : `Pointing to: ${pointingTarget}`}
+                {translateTriOrMulti(language, {
+                  en: `Pointing to: ${pointingTarget}`,
+                  ar: `يشير الآن: ${pointingTarget}`,
+                  fr: `Désigne : ${pointingTarget}`,
+                  es: `Señalando: ${pointingTarget}`,
+                  de: `Zeigt auf: ${pointingTarget}`,
+                  tr: `Gösteriyor: ${pointingTarget}`,
+                })}
               </p>
             )}
           </div>

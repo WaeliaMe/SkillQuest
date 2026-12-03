@@ -20,6 +20,7 @@ import {
   Sparkles,
   Table2,
 } from 'lucide-react';
+import { translateTriOrMulti } from '../../lib/languages';
 import type {
   LearningBoardAnalogyBlock,
   LearningBoardData,
@@ -47,100 +48,173 @@ interface InteractiveLearningBoardProps {
 const BOARD_TYPE_META: Record<
   string,
   {
-    labelEn: string;
-    labelAr: string;
-    labelFr: string;
+    labels: Record<LearningLanguage, string>;
     Icon: React.ComponentType<{ className?: string }>;
   }
 > = {
   concept: {
-    labelEn: 'Concept Breakdown',
-    labelAr: 'تفصيل المفهوم',
-    labelFr: 'Analyse du concept',
+    labels: {
+      en: 'Concept Breakdown',
+      ar: 'تفصيل المفهوم',
+      fr: 'Analyse du concept',
+      es: 'Desglose del concepto',
+      de: 'Konzeptanalyse',
+      tr: 'Kavram Analizi',
+    },
     Icon: BookOpen,
   },
   flowchart: {
-    labelEn: 'Flowchart',
-    labelAr: 'مخطط انسيابي',
-    labelFr: 'Organigramme',
+    labels: {
+      en: 'Flowchart',
+      ar: 'مخطط انسيابي',
+      fr: 'Organigramme',
+      es: 'Diagrama de flujo',
+      de: 'Flussdiagramm',
+      tr: 'Akış Şeması',
+    },
     Icon: GitBranch,
   },
   process: {
-    labelEn: 'Process Diagram',
-    labelAr: 'مخطط العمليات',
-    labelFr: 'Schéma de processus',
+    labels: {
+      en: 'Process Diagram',
+      ar: 'مخطط العمليات',
+      fr: 'Schéma de processus',
+      es: 'Diagrama de proceso',
+      de: 'Prozessdiagramm',
+      tr: 'Süreç Diyagramı',
+    },
     Icon: Layers,
   },
   workflow: {
-    labelEn: 'Step-by-Step Workflow',
-    labelAr: 'سير العمل خطوة بخطوة',
-    labelFr: 'Flux étape par étape',
+    labels: {
+      en: 'Step-by-Step Workflow',
+      ar: 'سير العمل خطوة بخطوة',
+      fr: 'Flux étape par étape',
+      es: 'Flujo paso a paso',
+      de: 'Schritt-für-Schritt-Ablauf',
+      tr: 'Adım Adım İş Akışı',
+    },
     Icon: GitBranch,
   },
   decision: {
-    labelEn: 'Decision Flowchart',
-    labelAr: 'مخطط القرار المنطقي',
-    labelFr: 'Arbre de décision',
+    labels: {
+      en: 'Decision Flowchart',
+      ar: 'مخطط القرار المنطقي',
+      fr: 'Arbre de décision',
+      es: 'Árbol de decisión',
+      de: 'Entscheidungsbaum',
+      tr: 'Karar Şeması',
+    },
     Icon: GitFork,
   },
   timeline: {
-    labelEn: 'Timeline & Stages',
-    labelAr: 'الخط الزمني والمراحل',
-    labelFr: 'Chronologie & étapes',
+    labels: {
+      en: 'Timeline & Stages',
+      ar: 'الخط الزمني والمراحل',
+      fr: 'Chronologie & étapes',
+      es: 'Línea temporal y etapas',
+      de: 'Zeitachse & Phasen',
+      tr: 'Zaman Çizelgesi',
+    },
     Icon: CalendarClock,
   },
   concept_map: {
-    labelEn: 'Concept Map',
-    labelAr: 'خريطة المفاهيم',
-    labelFr: 'Carte conceptuelle',
+    labels: {
+      en: 'Concept Map',
+      ar: 'خريطة المفاهيم',
+      fr: 'Carte conceptuelle',
+      es: 'Mapa conceptual',
+      de: 'Konzeptkarte',
+      tr: 'Kavram Haritası',
+    },
     Icon: Network,
   },
   architecture: {
-    labelEn: 'System Architecture',
-    labelAr: 'بنية النظام',
-    labelFr: 'Architecture système',
+    labels: {
+      en: 'System Architecture',
+      ar: 'بنية النظام',
+      fr: 'Architecture système',
+      es: 'Arquitectura del sistema',
+      de: 'Systemarchitektur',
+      tr: 'Sistem Mimarisi',
+    },
     Icon: Server,
   },
   chart: {
-    labelEn: 'Data & Trend Chart',
-    labelAr: 'رسم بياني تحليلي',
-    labelFr: 'Graphique analytique',
+    labels: {
+      en: 'Data & Trend Chart',
+      ar: 'رسم بياني تحليلي',
+      fr: 'Graphique analytique',
+      es: 'Gráfico de datos y tendencias',
+      de: 'Daten- & Trenddiagramm',
+      tr: 'Veri ve Trend Grafiği',
+    },
     Icon: BarChart3,
   },
   pie: {
-    labelEn: 'Distribution & Breakdown',
-    labelAr: 'توزيع النسب والمكونات',
-    labelFr: 'Répartition & proportions',
+    labels: {
+      en: 'Distribution & Breakdown',
+      ar: 'توزيع النسب والمكونات',
+      fr: 'Répartition & proportions',
+      es: 'Distribución y desglose',
+      de: 'Verteilung & Anteile',
+      tr: 'Dağılım ve Oranlar',
+    },
     Icon: PieChart,
   },
   analogy: {
-    labelEn: 'Visual Analogy & Code',
-    labelAr: 'تشبيه بصري مع التطبيق',
-    labelFr: 'Analogie visuelle & code',
+    labels: {
+      en: 'Visual Analogy & Code',
+      ar: 'تشبيه بصري مع التطبيق',
+      fr: 'Analogie visuelle & code',
+      es: 'Analogía visual y código',
+      de: 'Visuelle Analogie & Code',
+      tr: 'Görsel Benzetme ve Kod',
+    },
     Icon: Layers,
   },
   comparison: {
-    labelEn: 'Comparison Table',
-    labelAr: 'جدول مقارنة',
-    labelFr: 'Tableau comparatif',
+    labels: {
+      en: 'Comparison Table',
+      ar: 'جدول مقارنة',
+      fr: 'Tableau comparatif',
+      es: 'Tabla comparativa',
+      de: 'Vergleichstabelle',
+      tr: 'Karşılaştırma Tablosu',
+    },
     Icon: Table2,
   },
   code: {
-    labelEn: 'Practical Code / Template',
-    labelAr: 'مثال عملي / كود',
-    labelFr: 'Code / Modèle pratique',
+    labels: {
+      en: 'Practical Code / Template',
+      ar: 'مثال عملي / كود',
+      fr: 'Code / Modèle pratique',
+      es: 'Código / Plantilla práctica',
+      de: 'Praxis-Code / Vorlage',
+      tr: 'Pratik Kod / Şablon',
+    },
     Icon: Code2,
   },
   instructions: {
-    labelEn: 'Practice Instructions',
-    labelAr: 'خطوات التطبيق',
-    labelFr: 'Instructions pratiques',
+    labels: {
+      en: 'Practice Instructions',
+      ar: 'خطوات التطبيق',
+      fr: 'Instructions pratiques',
+      es: 'Instrucciones prácticas',
+      de: 'Praxisanleitung',
+      tr: 'Uygulama Adımları',
+    },
     Icon: ListChecks,
   },
   summary: {
-    labelEn: 'Knowledge Summary',
-    labelAr: 'ملخص المعرفة',
-    labelFr: 'Synthèse des acquis',
+    labels: {
+      en: 'Knowledge Summary',
+      ar: 'ملخص المعرفة',
+      fr: 'Synthèse des acquis',
+      es: 'Resumen de conocimientos',
+      de: 'Wissenszusammenfassung',
+      tr: 'Bilgi Özeti',
+    },
     Icon: Sparkles,
   },
 };
@@ -281,9 +355,9 @@ export function InteractiveLearningBoard({
   const [copiedCode, setCopiedCode] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const isAr = language === 'ar';
-  const isFr = language === 'fr';
   const dir = isAr ? 'rtl' : 'ltr';
-  const tr = (en: string, ar: string, fr: string) => (isAr ? ar : isFr ? fr : en);
+  const t = <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }) =>
+    translateTriOrMulti(language, map);
 
   const meta = BOARD_TYPE_META[board.type] ?? BOARD_TYPE_META.concept;
   const TypeIcon = meta.Icon;
@@ -316,11 +390,14 @@ export function InteractiveLearningBoard({
     Boolean(board.codeExample && board.codeExample.code);
 
   const interactiveHint = onInspectElement
-    ? tr(
-        'Click any diagram node, slice, or keyword to explore it with your AI Teacher',
-        'اضغط على أي عنصر أو شريحة أو كلمة مفتاحية ليشرحها المعلّم بعمق',
-        'Cliquez sur un nœud, une part ou un mot-clé pour l’explorer avec le Professeur IA'
-      )
+    ? t({
+        en: 'Click any diagram node, slice, or keyword to explore it with your AI Teacher',
+        ar: 'اضغط على أي عنصر أو شريحة أو كلمة مفتاحية ليشرحها المعلّم بعمق',
+        fr: 'Cliquez sur un nœud, une part ou un mot-clé pour l’explorer avec le Professeur IA',
+        es: 'Haz clic en cualquier nodo, porción o palabra clave para explorarlo con tu Profesor IA',
+        de: 'Klicke auf einen Knoten, ein Segment oder ein Stichwort für eine Vertiefung mit dem KI-Lehrer',
+        tr: 'YZ Öğretmen ile keşfetmek için herhangi bir düğüm, dilim veya anahtar kelimeye tıkla',
+      })
     : null;
 
   const hasProgressiveSteps = totalVisualSteps > 1;
@@ -332,7 +409,14 @@ export function InteractiveLearningBoard({
   return (
     <section
       dir={dir}
-      aria-label="Interactive Educational Whiteboard"
+      aria-label={t({
+        en: 'Interactive Educational Whiteboard',
+        ar: 'لوحة الشرح التعليمية التفاعلية',
+        fr: 'Tableau blanc éducatif interactif',
+        es: 'Pizarra educativa interactiva',
+        de: 'Interaktives Lern-Whiteboard',
+        tr: 'Etkileşimli Eğitim Panosu',
+      })}
       className={
         embedded
           ? 'relative space-y-4 transition-all duration-300'
@@ -346,15 +430,29 @@ export function InteractiveLearningBoard({
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#C4B5FD]">
               <span className="inline-flex items-center gap-1.5 text-[#DDD6FE]">
                 <TypeIcon className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
-                <span>{tr(meta.labelEn, meta.labelAr, meta.labelFr)}</span>
+                <span>{meta.labels[language] ?? meta.labels.en}</span>
               </span>
               <span aria-hidden="true" className="text-[#9CA3AF]">
                 ·
               </span>
               <span className={isLiveAiBoard ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}>
                 {isLiveAiBoard
-                  ? tr('AI Whiteboard Live', 'لوحة الشرح التفاعلية', 'Tableau IA en direct')
-                  : tr('Lesson Blueprint', 'مخطط الدرس', 'Plan de la leçon')}
+                  ? t({
+                      en: 'AI Whiteboard Live',
+                      ar: 'لوحة الشرح التفاعلية',
+                      fr: 'Tableau IA en direct',
+                      es: 'Pizarra IA en vivo',
+                      de: 'KI-Whiteboard Live',
+                      tr: 'Canlı YZ Panosu',
+                    })
+                  : t({
+                      en: 'Lesson Blueprint',
+                      ar: 'مخطط الدرس',
+                      fr: 'Plan de la leçon',
+                      es: 'Plano de la lección',
+                      de: 'Lektionsplan',
+                      tr: 'Ders Planı',
+                    })}
               </span>
               {hasProgressiveSteps && !revealAll && (
                 <>
@@ -362,11 +460,14 @@ export function InteractiveLearningBoard({
                     ·
                   </span>
                   <span className="font-mono-num text-[#38BDF8]">
-                    {tr(
-                      `Step ${shownStepNum} of ${totalVisualSteps}`,
-                      `عرض ${shownStepNum} من ${totalVisualSteps}`,
-                      `Étape ${shownStepNum} sur ${totalVisualSteps}`
-                    )}
+                    {t({
+                      en: `Step ${shownStepNum} of ${totalVisualSteps}`,
+                      ar: `عرض ${shownStepNum} من ${totalVisualSteps}`,
+                      fr: `Étape ${shownStepNum} sur ${totalVisualSteps}`,
+                      es: `Paso ${shownStepNum} de ${totalVisualSteps}`,
+                      de: `Schritt ${shownStepNum} von ${totalVisualSteps}`,
+                      tr: `Adım ${shownStepNum} / ${totalVisualSteps}`,
+                    })}
                   </span>
                 </>
               )}
@@ -398,8 +499,22 @@ export function InteractiveLearningBoard({
                 <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
                   {revealAll
-                    ? tr('Progressive Sync', 'إظهار تدريجي', 'Affichage progressif')
-                    : tr('Reveal All', 'إظهار الكل', 'Tout afficher')}
+                    ? t({
+                        en: 'Progressive Sync',
+                        ar: 'إظهار تدريجي',
+                        fr: 'Affichage progressif',
+                        es: 'Sincronización progresiva',
+                        de: 'Schrittweise synchron',
+                        tr: 'Aşamalı Senkron',
+                      })
+                    : t({
+                        en: 'Reveal All',
+                        ar: 'إظهار الكل',
+                        fr: 'Tout afficher',
+                        es: 'Mostrar todo',
+                        de: 'Alles zeigen',
+                        tr: 'Tümünü Göster',
+                      })}
                 </span>
               </button>
             )}
@@ -409,16 +524,26 @@ export function InteractiveLearningBoard({
                 type="button"
                 onClick={() =>
                   onPracticePrompt(
-                    tr(
-                      `Give me a quick check question on "${board.title}"`,
-                      `اسألني سؤال تحقق سريع حول "${board.title}"`,
-                      `Pose-moi une question rapide de compréhension sur « ${board.title} »`
-                    )
+                    t({
+                      en: `Give me a quick check question on "${board.title}"`,
+                      ar: `اسألني سؤال تحقق سريع حول "${board.title}"`,
+                      fr: `Pose-moi une question rapide de compréhension sur « ${board.title} »`,
+                      es: `Hazme una pregunta rápida de comprobación sobre "${board.title}"`,
+                      de: `Stelle mir eine kurze Verständnisfrage zu „${board.title}“`,
+                      tr: `"${board.title}" hakkında hızlı bir kontrol sorusu sor`,
+                    })
                   )
                 }
                 className="sq-glass-btn min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#F3F4F6] hover:text-[#B6F36A] whitespace-nowrap"
               >
-                {tr('Test This Concept', 'اختبر فهمي', 'Tester ce concept')}
+                {t({
+                  en: 'Test This Concept',
+                  ar: 'اختبر فهمي',
+                  fr: 'Tester ce concept',
+                  es: 'Probar este concepto',
+                  de: 'Konzept testen',
+                  tr: 'Bu Kavramı Sına',
+                })}
               </button>
             )}
           </div>
@@ -428,16 +553,11 @@ export function InteractiveLearningBoard({
           <div className="flex items-center gap-2 text-xs text-[#C4B5FD]">
             <TypeIcon className="w-4 h-4 text-[#B6F36A] shrink-0" aria-hidden="true" />
             <span className="font-semibold text-[#DDD6FE]">
-              {tr(meta.labelEn, meta.labelAr, meta.labelFr)}
+              {meta.labels[language] ?? meta.labels.en}
             </span>
             {hasProgressiveSteps && !revealAll && (
               <span className="font-mono-num text-[11px] text-[#38BDF8]">
-                ·{' '}
-                {tr(
-                  `${shownStepNum}/${totalVisualSteps}`,
-                  `${shownStepNum}/${totalVisualSteps}`,
-                  `${shownStepNum}/${totalVisualSteps}`
-                )}
+                · {`${shownStepNum}/${totalVisualSteps}`}
               </span>
             )}
           </div>
@@ -454,8 +574,22 @@ export function InteractiveLearningBoard({
               <Eye className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 {revealAll
-                  ? tr('Progressive', 'تدريجي', 'Progressif')
-                  : tr('Show All', 'إظهار الكل', 'Tout')}
+                  ? t({
+                      en: 'Progressive',
+                      ar: 'تدريجي',
+                      fr: 'Progressif',
+                      es: 'Progresivo',
+                      de: 'Schrittweise',
+                      tr: 'Aşamalı',
+                    })
+                  : t({
+                      en: 'Show All',
+                      ar: 'إظهار الكل',
+                      fr: 'Tout',
+                      es: 'Todo',
+                      de: 'Alle',
+                      tr: 'Tümü',
+                    })}
               </span>
             </button>
           )}
@@ -466,7 +600,14 @@ export function InteractiveLearningBoard({
       {board.keywords && board.keywords.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold text-[#9CA3AF]">
-            {tr('Key Concepts:', 'مفاهيم مفتاحية:', 'Concepts clés :')}
+            {t({
+              en: 'Key Concepts:',
+              ar: 'مفاهيم مفتاحية:',
+              fr: 'Concepts clés :',
+              es: 'Conceptos clave:',
+              de: 'Schlüsselbegriffe:',
+              tr: 'Anahtar Kavramlar:',
+            })}
           </span>
           {board.keywords.map((kw, idx) => {
             const highlighted = activeElementIndex >= 0 && idx === activeElementIndex % board.keywords!.length;
@@ -551,7 +692,14 @@ export function InteractiveLearningBoard({
                         </div>
                         {active && (
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#B6F36A]/20 text-[#B6F36A]">
-                            {tr('Focus', 'الآن', 'Actif')}
+                            {t({
+                              en: 'Focus',
+                              ar: 'الآن',
+                              fr: 'Actif',
+                              es: 'Foco',
+                              de: 'Fokus',
+                              tr: 'Odak',
+                            })}
                           </span>
                         )}
                       </div>
@@ -560,16 +708,26 @@ export function InteractiveLearningBoard({
                         <p className="font-display text-sm sm:text-base font-bold text-[#F3F4F6] leading-snug">
                           {revealed
                             ? node.label
-                            : tr(`Step 0${idx + 1}`, `الخطوة 0${idx + 1}`, `Étape 0${idx + 1}`)}
+                            : t({
+                                en: `Step 0${idx + 1}`,
+                                ar: `الخطوة 0${idx + 1}`,
+                                fr: `Étape 0${idx + 1}`,
+                                es: `Paso 0${idx + 1}`,
+                                de: `Schritt 0${idx + 1}`,
+                                tr: `Adım 0${idx + 1}`,
+                              })}
                         </p>
                         <p className="text-xs text-[#D1D5DB] leading-relaxed">
                           {revealed
                             ? node.role
-                            : tr(
-                                'Reveals as narration continues...',
-                                'سيظهر أثناء مواصلة الشرح...',
-                                'Apparaît au fil de l’explication...'
-                              )}
+                            : t({
+                                en: 'Reveals as narration continues...',
+                                ar: 'سيظهر أثناء مواصلة الشرح...',
+                                fr: 'Apparaît au fil de l’explication...',
+                                es: 'Se revela al continuar la narración...',
+                                de: 'Erscheint während der Erklärung...',
+                                tr: 'Anlatım ilerledikçe görünür...',
+                              })}
                         </p>
                       </div>
                     </Tag>
@@ -730,16 +888,28 @@ export function InteractiveLearningBoard({
                     }`}
                   >
                     <p className="font-display text-xs sm:text-sm font-bold text-[#B6F36A]">
-                      {revealed ? branch.label : tr(`Concept 0${idx + 1}`, `فكرة 0${idx + 1}`, `Concept 0${idx + 1}`)}
+                      {revealed
+                        ? branch.label
+                        : t({
+                            en: `Concept 0${idx + 1}`,
+                            ar: `فكرة 0${idx + 1}`,
+                            fr: `Concept 0${idx + 1}`,
+                            es: `Concepto 0${idx + 1}`,
+                            de: `Konzept 0${idx + 1}`,
+                            tr: `Kavram 0${idx + 1}`,
+                          })}
                     </p>
                     <p className="text-xs sm:text-[13px] text-[#D1D5DB] leading-relaxed">
                       {revealed
                         ? branch.detail
-                        : tr(
-                            'Reveals as narration reaches this branch...',
-                            'يُكشف مع تقدّم الشرح الصوتي...',
-                            'Se dévoile pendant l’explication...'
-                          )}
+                        : t({
+                            en: 'Reveals as narration reaches this branch...',
+                            ar: 'يُكشف مع تقدّم الشرح الصوتي...',
+                            fr: 'Se dévoile pendant l’explication...',
+                            es: 'Se revela cuando la narración llega aquí...',
+                            de: 'Wird beim Erreichen dieses Zweigs sichtbar...',
+                            tr: 'Anlatım bu dala ulaştığında görünür...',
+                          })}
                     </p>
                   </Tag>
                 </motion.div>
@@ -788,7 +958,16 @@ export function InteractiveLearningBoard({
                       {revealed ? item.title : '...'}
                     </p>
                     <p className="text-xs text-[#D1D5DB] leading-relaxed">
-                      {revealed ? item.detail : tr('Pending narration...', 'قيد الكشف...', 'En attente...')}
+                      {revealed
+                        ? item.detail
+                        : t({
+                            en: 'Pending narration...',
+                            ar: 'قيد الكشف...',
+                            fr: 'En attente...',
+                            es: 'Narración pendiente...',
+                            de: 'Wartet auf Erklärung...',
+                            tr: 'Anlatım bekleniyor...',
+                          })}
                     </p>
                   </Tag>
                 </motion.div>
@@ -958,7 +1137,14 @@ export function InteractiveLearningBoard({
                     <p className="text-xs text-[#D1D5DB] leading-relaxed">
                       {revealed
                         ? layer.role
-                        : tr('Reveals during narration...', 'قيد الكشف...', 'Apparaît pendant la narration...')}
+                        : t({
+                            en: 'Reveals during narration...',
+                            ar: 'قيد الكشف...',
+                            fr: 'Apparaît pendant la narration...',
+                            es: 'Se revela durante la narración...',
+                            de: 'Erscheint während der Erklärung...',
+                            tr: 'Anlatım sırasında görünür...',
+                          })}
                     </p>
                   </Tag>
                 </motion.div>
@@ -1185,7 +1371,23 @@ export function InteractiveLearningBoard({
                     <Copy className="w-3.5 h-3.5" />
                   )}
                   <span>
-                    {copiedCode ? tr('Copied', 'تم النسخ', 'Copié') : tr('Copy', 'نسخ', 'Copier')}
+                    {copiedCode
+                      ? t({
+                          en: 'Copied',
+                          ar: 'تم النسخ',
+                          fr: 'Copié',
+                          es: 'Copiado',
+                          de: 'Kopiert',
+                          tr: 'Kopyalandı',
+                        })
+                      : t({
+                          en: 'Copy',
+                          ar: 'نسخ',
+                          fr: 'Copier',
+                          es: 'Copiar',
+                          de: 'Kopieren',
+                          tr: 'Kopyala',
+                        })}
                   </span>
                 </button>
               </div>
@@ -1289,7 +1491,14 @@ export function InteractiveLearningBoard({
                   textAnchor="middle"
                   className="fill-[#9CA3AF] text-[10px]"
                 >
-                  {tr('Parts', 'أجزاء', 'Parts')}
+                  {t({
+                    en: 'Parts',
+                    ar: 'أجزاء',
+                    fr: 'Parts',
+                    es: 'Partes',
+                    de: 'Teile',
+                    tr: 'Parçalar',
+                  })}
                 </text>
               </svg>
             </div>
@@ -1346,7 +1555,14 @@ export function InteractiveLearningBoard({
       {!embedded && (board.inShort || (board.keyTakeaways && board.keyTakeaways.length > 0)) && (
         <div className="rounded-2xl border border-[#B6F36A]/35 bg-gradient-to-r from-[#111E2B]/90 via-[#121636]/90 to-[#141A3B]/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
           <span className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-[#B6F36A] text-[#0B0F1E] text-xs font-extrabold whitespace-nowrap shrink-0 self-start sm:self-center">
-            {tr('In Short', 'ببساطة', 'En bref')}
+            {t({
+              en: 'In Short',
+              ar: 'ببساطة',
+              fr: 'En bref',
+              es: 'En resumen',
+              de: 'Kurz gesagt',
+              tr: 'Özetle',
+            })}
           </span>
           <p className="text-xs sm:text-sm text-[#E5E7EB] leading-relaxed">
             {board.inShort || board.keyTakeaways?.[0]}

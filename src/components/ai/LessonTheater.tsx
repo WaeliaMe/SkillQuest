@@ -58,8 +58,10 @@ import type {
   TeachingCycleStage,
   VideoLessonScene,
 } from '../../types/skillquest';
+import { SUPPORTED_LANGUAGES, translateTriOrMulti } from '../../lib/languages';
 import { XpProgressTrack } from '../gamification/XpProgressTrack';
 import { KitCircularProgress } from '../ui/AssetKitPrimitives';
+import { LanguageSelector } from '../ui/LanguageSelector';
 import { SkillQuestLogo } from '../ui/SkillQuestLogo';
 import { AiTeacherCharacter, TeacherCharacterState } from './AiTeacherCharacter';
 import { SyncedSubtitleBar } from './SyncedSubtitleBar';
@@ -82,66 +84,122 @@ type TheaterPhase = 'explain' | 'practice';
 
 const LEARNING_STEPS: {
   id: TeachingCycleStage;
-  enTitle: string;
-  arTitle: string;
-  frTitle: string;
-  enSub: string;
-  arSub: string;
-  frSub: string;
+  titles: Record<LearningLanguage, string>;
+  subs: Record<LearningLanguage, string>;
 }[] = [
   {
     id: 'understand',
-    enTitle: 'Understand',
-    arTitle: 'الفهم الأساسي',
-    frTitle: 'Comprendre',
-    enSub: 'Core mental model',
-    arSub: 'الفكرة الجوهرية للدرس',
-    frSub: 'Modèle mental clé',
+    titles: {
+      en: 'Understand',
+      ar: 'الفهم الأساسي',
+      fr: 'Comprendre',
+      es: 'Comprender',
+      de: 'Verstehen',
+      tr: 'Anla',
+    },
+    subs: {
+      en: 'Core mental model',
+      ar: 'الفكرة الجوهرية للدرس',
+      fr: 'Modèle mental clé',
+      es: 'Modelo mental clave',
+      de: 'Zentrales Denkmodell',
+      tr: 'Temel zihinsel model',
+    },
   },
   {
     id: 'explore',
-    enTitle: 'Explore',
-    arTitle: 'الاستكشاف البصري',
-    frTitle: 'Explorer',
-    enSub: 'Interactive scenes & visuals',
-    arSub: 'مشاهد ومخططات تفاعلية',
-    frSub: 'Scènes et schémas visuels',
+    titles: {
+      en: 'Explore',
+      ar: 'الاستكشاف البصري',
+      fr: 'Explorer',
+      es: 'Explorar',
+      de: 'Erkunden',
+      tr: 'Keşfet',
+    },
+    subs: {
+      en: 'Interactive scenes & visuals',
+      ar: 'مشاهد ومخططات تفاعلية',
+      fr: 'Scènes et schémas visuels',
+      es: 'Escenas y diagramas interactivos',
+      de: 'Interaktive Szenen & Grafiken',
+      tr: 'Etkileşimli sahneler ve görseller',
+    },
   },
   {
     id: 'practice',
-    enTitle: 'Practice',
-    arTitle: 'التطبيق العملي',
-    frTitle: 'Pratiquer',
-    enSub: 'Hands-on exercise',
-    arSub: 'تنفيذ التمرين التطبيقي',
-    frSub: 'Exercice guidé',
+    titles: {
+      en: 'Practice',
+      ar: 'التطبيق العملي',
+      fr: 'Pratiquer',
+      es: 'Practicar',
+      de: 'Üben',
+      tr: 'Uygula',
+    },
+    subs: {
+      en: 'Hands-on exercise',
+      ar: 'تنفيذ التمرين التطبيقي',
+      fr: 'Exercice guidé',
+      es: 'Ejercicio práctico',
+      de: 'Praktische Übung',
+      tr: 'Uygulamalı alıştırma',
+    },
   },
   {
     id: 'evaluate',
-    enTitle: 'Evaluate',
-    arTitle: 'التقييم الذكي',
-    frTitle: 'Évaluer',
-    enSub: 'Check your understanding',
-    arSub: 'مراجعة الإجابة وكشف الفجوات',
-    frSub: 'Vérifier vos acquis',
+    titles: {
+      en: 'Evaluate',
+      ar: 'التقييم الذكي',
+      fr: 'Évaluer',
+      es: 'Evaluar',
+      de: 'Bewerten',
+      tr: 'Değerlendir',
+    },
+    subs: {
+      en: 'Check your understanding',
+      ar: 'مراجعة الإجابة وكشف الفجوات',
+      fr: 'Vérifier vos acquis',
+      es: 'Comprueba tu comprensión',
+      de: 'Verständnis prüfen',
+      tr: 'Anlayışını kontrol et',
+    },
   },
   {
     id: 'apply',
-    enTitle: 'Apply',
-    arTitle: 'التثبيت والتوسع',
-    frTitle: 'Appliquer',
-    enSub: 'Refine & real-world transfer',
-    arSub: 'تطبيق عملي متقدم',
-    frSub: 'Cas concret réel',
+    titles: {
+      en: 'Apply',
+      ar: 'التثبيت والتوسع',
+      fr: 'Appliquer',
+      es: 'Aplicar',
+      de: 'Anwenden',
+      tr: 'Hayata Geçir',
+    },
+    subs: {
+      en: 'Refine & real-world transfer',
+      ar: 'تطبيق عملي متقدم',
+      fr: 'Cas concret réel',
+      es: 'Aplicación práctica real',
+      de: 'Verfeinern & Praxistransfer',
+      tr: 'Geliştir ve gerçek hayata aktar',
+    },
   },
   {
     id: 'reflect',
-    enTitle: 'Reflect',
-    arTitle: 'الإتمام والانتقال',
-    frTitle: 'Réfléchir',
-    enSub: 'Key takeaways & next step',
-    arSub: 'الخلاصة وفتح الدرس التالي',
-    frSub: 'Bilan et suite',
+    titles: {
+      en: 'Reflect',
+      ar: 'الإتمام والانتقال',
+      fr: 'Réfléchir',
+      es: 'Reflexionar',
+      de: 'Reflektieren',
+      tr: 'Yansıt',
+    },
+    subs: {
+      en: 'Key takeaways & next step',
+      ar: 'الخلاصة وفتح الدرس التالي',
+      fr: 'Bilan et suite',
+      es: 'Conclusiones y siguiente paso',
+      de: 'Kernaussagen & nächster Schritt',
+      tr: 'Temel çıkarımlar ve sonraki adım',
+    },
   },
 ];
 
@@ -190,11 +248,11 @@ export function LessonTheater({
   } = useSkillQuest();
 
   const isAr = preferredLanguage === 'ar';
-  const isFr = preferredLanguage === 'fr';
   const dir = isAr ? 'rtl' : 'ltr';
-  const tr = useCallback(
-    (en: string, ar: string, fr: string) => (isAr ? ar : isFr ? fr : en),
-    [isAr, isFr]
+  const t = useCallback(
+    <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }) =>
+      translateTriOrMulti(preferredLanguage, map),
+    [preferredLanguage]
   );
 
   const completedSet = useMemo(
@@ -220,6 +278,14 @@ export function LessonTheater({
 
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const askInputRef = useRef<HTMLInputElement | null>(null);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
+
+  const clearAutoAdvanceTimer = useCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  }, []);
 
   // Voice, Subtitle, Progressive Reveal & Character sync state
   const [autoVoice, setAutoVoice] = useState(true);
@@ -271,8 +337,8 @@ export function LessonTheater({
   const initKeyRef = useRef<string | null>(null);
 
   const curriculumBoard = useMemo(
-    () => buildLessonCurriculumBoard(subSkill, lesson),
-    [lesson, subSkill]
+    () => buildLessonCurriculumBoard(subSkill, lesson, preferredLanguage),
+    [lesson, preferredLanguage, subSkill]
   );
 
   const defaultScenes = useMemo(
@@ -394,39 +460,54 @@ export function LessonTheater({
 
   const characterCalloutText = useMemo(() => {
     if (isMicListening) {
-      return tr(
-        "I'm listening to your question...",
-        'أنا أستمع لسؤالك الآن...',
-        'Je vous écoute attentivement...'
-      );
+      return t({
+        en: "I'm listening to your question...",
+        ar: 'أنا أستمع لسؤالك الآن...',
+        fr: 'Je vous écoute attentivement...',
+        es: 'Estoy escuchando tu pregunta...',
+        de: 'Ich höre deiner Frage zu...',
+        tr: 'Sorunu dinliyorum...',
+      });
     }
     if (isTranscribing) {
-      return tr(
-        'Understanding your voice...',
-        'جاري فهم رسالتك الصوتية...',
-        'Analyse de votre message vocal...'
-      );
+      return t({
+        en: 'Understanding your voice...',
+        ar: 'جاري فهم رسالتك الصوتية...',
+        fr: 'Analyse de votre message vocal...',
+        es: 'Procesando tu voz...',
+        de: 'Deine Sprache wird verarbeitet...',
+        tr: 'Sesin çözümleniyor...',
+      });
     }
     if (isLoading || evalLoading) {
-      return tr(
-        'Preparing next visual scenes...',
-        'أجهّز المشاهد والشرح التفاعلي...',
-        'Préparation des scènes visuelles...'
-      );
+      return t({
+        en: 'Preparing next visual scenes...',
+        ar: 'أجهّز المشاهد والشرح التفاعلي...',
+        fr: 'Préparation des scènes visuelles...',
+        es: 'Preparando las próximas escenas visuales...',
+        de: 'Nächste visuelle Szenen werden vorbereitet...',
+        tr: 'Sonraki görsel sahneler hazırlanıyor...',
+      });
     }
     if (evalResult?.passed) {
-      return tr(
-        'Awesome mastery! Ready for the next lesson.',
-        'أحسنت! يمكنك الآن الانتقال للدرس التالي.',
-        'Bravo ! Votre maîtrise est validée.'
-      );
+      return t({
+        en: 'Awesome mastery! Ready for the next lesson.',
+        ar: 'أحسنت! يمكنك الآن الانتقال للدرس التالي.',
+        fr: 'Bravo ! Votre maîtrise est validée.',
+        es: '¡Excelente dominio! Listo para la siguiente lección.',
+        de: 'Hervorragend gemeistert! Bereit für die nächste Lektion.',
+        tr: 'Harika hakimiyet! Sonraki derse hazırsın.',
+      });
     }
     if (evalResult && !evalResult.passed) {
-      return tr(
-        "Let's clarify that step together and retry.",
-        'لنراجع هذه النقطة معاً ثم نعيد المحاولة.',
-        'Revoyons ce point ensemble.'
-      );
+      return t({
+        en: "Let's clarify that step together and retry.",
+        ar: 'لنراجع هذه النقطة معاً ثم نعيد المحاولة.',
+        fr: 'Revoyons ce point ensemble.',
+        es: 'Aclaremos ese paso juntos e intentemos de nuevo.',
+        de: 'Lass uns diesen Schritt gemeinsam klären und es erneut versuchen.',
+        tr: 'Bu adımı birlikte netleştirip tekrar deneyelim.',
+      });
     }
     if (activeScene?.title) {
       return activeScene.title;
@@ -440,7 +521,7 @@ export function LessonTheater({
     isMicListening,
     isTranscribing,
     lesson.title,
-    tr,
+    t,
   ]);
 
   const teacherState: TeacherCharacterState = useMemo(() => {
@@ -586,9 +667,16 @@ export function LessonTheater({
 
   useEffect(() => {
     return () => {
+      clearAutoAdvanceTimer();
       stopMicIfActive();
     };
-  }, [stopMicIfActive]);
+  }, [clearAutoAdvanceTimer, stopMicIfActive]);
+
+  useEffect(() => {
+    if (!autoVoice || phase !== 'explain') {
+      clearAutoAdvanceTimer();
+    }
+  }, [autoVoice, clearAutoAdvanceTimer, phase]);
 
   const startLiveMicWaveformFromStream = useCallback((stream: MediaStream) => {
     try {
@@ -631,6 +719,7 @@ export function LessonTheater({
       if (!trimmed) return;
 
       const lang = options?.langOverride ?? preferredLanguage;
+      clearAutoAdvanceTimer();
       setErrorBanner(null);
       setActiveWordIndex(-1);
       setMicNotice(null);
@@ -711,11 +800,14 @@ export function LessonTheater({
           setErrorBanner(err.message);
         } else {
           setErrorBanner(
-            lang === 'ar'
-              ? 'تعذّر الاتصال بالمدرّس الذكي حالياً.'
-              : lang === 'fr'
-                ? 'Impossible de joindre le Professeur IA pour le moment.'
-                : 'Unable to reach the AI Mentor service right now.'
+            translateTriOrMulti(lang, {
+              en: 'Unable to reach the AI Mentor service right now.',
+              ar: 'تعذّر الاتصال بالمدرّس الذكي حالياً.',
+              fr: 'Impossible de joindre le Professeur IA pour le moment.',
+              es: 'No se pudo conectar con el Profesor IA en este momento.',
+              de: 'Der KI-Lehrer ist momentan nicht erreichbar.',
+              tr: 'Şu anda Yapay Zeka Öğretmenine ulaşılamıyor.',
+            })
           );
         }
       } finally {
@@ -727,6 +819,7 @@ export function LessonTheater({
     },
     [
       applyTutorMemoryUpdate,
+      clearAutoAdvanceTimer,
       learningMemory,
       lesson,
       levelInfo.level,
@@ -777,12 +870,14 @@ export function LessonTheater({
         if (cancelled) return;
         if (info.available) {
           const firstName = profile.displayName.split(' ')[0] || 'Learner';
-          const introPrompt =
-            preferredLanguage === 'ar'
-              ? `رحّب بالمتعلم ${firstName} في الدرس ${lesson.order}: "${lesson.title}" ضمن مهارة ${subSkill.name} (${moduleTitle})، وقسّم الشرح إلى مشاهد فيديو تعليمية متسلسلة مع رسوم ومخطط بصري واضح.`
-              : preferredLanguage === 'fr'
-                ? `Souhaite la bienvenue à ${firstName} dans la leçon ${lesson.order} : « ${lesson.title} » (${subSkill.name}), et structure l’explication en scènes vidéo progressives avec schéma visuel.`
-                : `Welcome ${firstName} to Lesson ${lesson.order}: "${lesson.title}" in ${subSkill.name} (${moduleTitle}), structured into progressive explainer video scenes with clear visual diagrams.`;
+          const introPrompt = translateTriOrMulti(preferredLanguage, {
+            en: `Welcome ${firstName} to Lesson ${lesson.order}: "${lesson.title}" in ${subSkill.name} (${moduleTitle}), structured into progressive explainer video scenes with clear visual diagrams.`,
+            ar: `رحّب بالمتعلم ${firstName} في الدرس ${lesson.order}: "${lesson.title}" ضمن مهارة ${subSkill.name} (${moduleTitle})، وقسّم الشرح إلى مشاهد فيديو تعليمية متسلسلة مع رسوم ومخطط بصري واضح.`,
+            fr: `Souhaite la bienvenue à ${firstName} dans la leçon ${lesson.order} : « ${lesson.title} » (${subSkill.name}), et structure l’explication en scènes vidéo progressives avec schéma visuel.`,
+            es: `Da la bienvenida a ${firstName} a la lección ${lesson.order}: "${lesson.title}" en ${subSkill.name} (${moduleTitle}), estructurada en escenas explicativas progresivas con diagramas visuales claros.`,
+            de: `Begrüße ${firstName} zu Lektion ${lesson.order}: "${lesson.title}" in ${subSkill.name} (${moduleTitle}), gegliedert in fortschreitende Erklärszenen mit klaren visuellen Diagrammen.`,
+            tr: `${firstName} kullanıcısını ${subSkill.name} (${moduleTitle}) içindeki Ders ${lesson.order}: "${lesson.title}" dersine karşıla ve açıklamayı net görsel diyagramlarla aşamalı sahnelere böl.`,
+          });
           void sendToTeacher(introPrompt, 'introduce-lesson', {
             isAutoIntro: true,
             langOverride: preferredLanguage,
@@ -871,19 +966,25 @@ export function LessonTheater({
             recognitionRef.current = null;
             if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
               setMicNotice(
-                tr(
-                  'Microphone permission denied. Allow mic access or type your question.',
-                  'يرجى السماح بصلاحية الميكروفون للتحدث مع المدرس.',
-                  'Accès au microphone refusé.'
-                )
+                t({
+                  en: 'Microphone permission denied. Allow mic access or type your question.',
+                  ar: 'يرجى السماح بصلاحية الميكروفون للتحدث مع المدرس.',
+                  fr: 'Accès au microphone refusé.',
+                  es: 'Permiso de micrófono denegado. Permite el acceso o escribe tu pregunta.',
+                  de: 'Mikrofonzugriff verweigert. Bitte erlauben oder Frage eintippen.',
+                  tr: 'Mikrofon izni reddedildi. Erişime izin verin veya sorunuzu yazın.',
+                })
               );
             } else if (ev.error && ev.error !== 'aborted') {
               setMicNotice(
-                tr(
-                  'Could not hear clearly. Try speaking again or type your question.',
-                  'لم يتم التقاط صوت واضح. جرّب مجدداً أو اكتب سؤالك.',
-                  'Audio peu clair. Réessayez ou tapez votre question.'
-                )
+                t({
+                  en: 'Could not hear clearly. Try speaking again or type your question.',
+                  ar: 'لم يتم التقاط صوت واضح. جرّب مجدداً أو اكتب سؤالك.',
+                  fr: 'Audio peu clair. Réessayez ou tapez votre question.',
+                  es: 'No se escuchó con claridad. Habla de nuevo o escribe tu pregunta.',
+                  de: 'Audio unklar. Bitte erneut sprechen oder Frage eintippen.',
+                  tr: 'Net duyulamadı. Tekrar konuşun veya sorunuzu yazın.',
+                })
               );
             }
           };
@@ -960,11 +1061,14 @@ export function LessonTheater({
             }
           } catch {
             setMicNotice(
-              tr(
-                'Could not transcribe voice clip. Try typing your question.',
-                'تعذّر تحويل الصوت إلى نص. يمكنك كتابة سؤالك أدناه.',
-                'Transcription impossible. Saisissez votre question ci-dessous.'
-              )
+              t({
+                en: 'Could not transcribe voice clip. Try typing your question.',
+                ar: 'تعذّر تحويل الصوت إلى نص. يمكنك كتابة سؤالك أدناه.',
+                fr: 'Transcription impossible. Saisissez votre question ci-dessous.',
+                es: 'No se pudo transcribir el audio. Escribe tu pregunta abajo.',
+                de: 'Sprachaufnahme konnte nicht transkribiert werden. Frage unten eintippen.',
+                tr: 'Ses kaydı yazıya dökülemedi. Sorunuzu aşağıya yazın.',
+              })
             );
           } finally {
             setIsTranscribing(false);
@@ -980,21 +1084,29 @@ export function LessonTheater({
     }
 
     setMicNotice(
-      tr(
-        'Microphone is unavailable in this browser — type your question below.',
-        'الميكروفون غير متاح في هذا المتصفح — يمكنك كتابة سؤالك أدناه.',
-        'Le microphone n’est pas disponible — saisissez votre question ci-dessous.'
-      )
+      t({
+        en: 'Microphone is unavailable in this browser — type your question below.',
+        ar: 'الميكروفون غير متاح في هذا المتصفح — يمكنك كتابة سؤالك أدناه.',
+        fr: 'Le microphone n’est pas disponible — saisissez votre question ci-dessous.',
+        es: 'El micrófono no está disponible en este navegador — escribe tu pregunta abajo.',
+        de: 'Mikrofon in diesem Browser nicht verfügbar — Frage unten eintippen.',
+        tr: 'Bu tarayıcıda mikrofon kullanılamıyor — sorunuzu aşağıya yazın.',
+      })
     );
   };
 
-  const handleSelectScene = useCallback((idx: number) => {
-    unlockAudioPlayback();
-    setActiveSceneIndex(idx);
-    setAutoPlayNonce((n) => n + 1);
-  }, []);
+  const handleSelectScene = useCallback(
+    (idx: number) => {
+      clearAutoAdvanceTimer();
+      unlockAudioPlayback();
+      setActiveSceneIndex(idx);
+      setAutoPlayNonce((n) => n + 1);
+    },
+    [clearAutoAdvanceTimer]
+  );
 
   const handleUnderstoodNextScene = useCallback(() => {
+    clearAutoAdvanceTimer();
     unlockAudioPlayback();
     if (activeSceneIndex + 1 < activeScenes.length) {
       setCycleStage('explore');
@@ -1004,14 +1116,16 @@ export function LessonTheater({
       setCycleStage('practice');
       setPhase('practice');
     }
-  }, [activeSceneIndex, activeScenes.length]);
+  }, [activeSceneIndex, activeScenes.length, clearAutoAdvanceTimer]);
 
   const handleSceneAudioFinished = useCallback(() => {
     setPlaybackRatio(1);
     setHasFinishedPlayback(true);
-    // Auto-advance seamlessly to the next video scene while playing
-    if (autoVoice && activeSceneIndex + 1 < activeScenes.length) {
-      window.setTimeout(() => {
+    clearAutoAdvanceTimer();
+    // Auto-advance strictly after current scene narration finishes cleanly in explain mode
+    if (autoVoice && phase === 'explain' && activeSceneIndex + 1 < activeScenes.length) {
+      autoAdvanceTimerRef.current = window.setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
         setCycleStage('explore');
         setActiveSceneIndex((prev) =>
           prev + 1 < activeScenes.length ? prev + 1 : prev
@@ -1019,15 +1133,18 @@ export function LessonTheater({
         setAutoPlayNonce((n) => n + 1);
       }, 650);
     }
-  }, [activeSceneIndex, activeScenes.length, autoVoice]);
+  }, [activeSceneIndex, activeScenes.length, autoVoice, clearAutoAdvanceTimer, phase]);
 
   const handleInspectVisualElement = (label: string, detail?: string) => {
     setActiveInspectLabel(label);
-    const prompt = tr(
-      `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} from this diagram with a clear practical example.`,
-      `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} في هذا المخطط بمثال عملي مبسط.`,
-      `Zoome sur « ${label} »${detail ? ` (${detail})` : ''} dans ce schéma et explique-le avec un exemple concret.`
-    );
+    const prompt = t({
+      en: `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} from this diagram with a clear practical example.`,
+      ar: `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} في هذا المخطط بمثال عملي مبسط.`,
+      fr: `Zoome sur « ${label} »${detail ? ` (${detail})` : ''} dans ce schéma et explique-le avec un exemple concret.`,
+      es: `Profundiza y explica "${label}"${detail ? ` (${detail})` : ''} de este diagrama con un ejemplo práctico claro.`,
+      de: `Erkläre „${label}“${detail ? ` (${detail})` : ''} aus diesem Diagramm anhand eines klaren Praxisbeispiels.`,
+      tr: `Bu şemadaki "${label}"${detail ? ` (${detail})` : ''} öğesini net bir pratik örnekle açıkla.`,
+    });
     void sendToTeacher(prompt, 'explain-this');
   };
 
@@ -1041,34 +1158,49 @@ export function LessonTheater({
     ];
     const nextKind = cycleOrder[diagramCycleIdx % cycleOrder.length];
     setDiagramCycleIdx((prev) => prev + 1);
-    const kindPrompts: Record<typeof nextKind, { en: string; ar: string; fr: string }> = {
+    const kindPrompts: Record<typeof nextKind, Record<LearningLanguage, string>> = {
       flowchart: {
         en: `Draw a clear step-by-step flowchart showing how "${lesson.title}" works.`,
         ar: `أنشئ مخططاً انسيابياً واضحاً يوضح آلية عمل "${lesson.title}" خطوة بخطوة.`,
         fr: `Trace un organigramme illustrant « ${lesson.title} ».`,
+        es: `Dibuja un diagrama de flujo paso a paso que muestre cómo funciona "${lesson.title}".`,
+        de: `Zeichne ein klares Schritt-für-Schritt-Flussdiagramm für „${lesson.title}“.`,
+        tr: `"${lesson.title}" konusunun nasıl çalıştığını gösteren adım adım bir akış şeması çiz.`,
       },
       decision: {
         en: `Build a branching decision tree (Start -> Condition? -> Yes/No -> Result) for "${lesson.title}".`,
         ar: `أنشئ شجرة قرار منطقية توضح أهم القرارات في "${lesson.title}".`,
         fr: `Construis un arbre de décision pour « ${lesson.title} ».`,
+        es: `Crea un árbol de decisiones para "${lesson.title}".`,
+        de: `Erstelle einen Entscheidungsbaum für „${lesson.title}“.`,
+        tr: `"${lesson.title}" için dallanan bir karar ağacı oluştur.`,
       },
       concept_map: {
         en: `Build a visual concept map connecting the key ideas in "${lesson.title}".`,
         ar: `أنشئ خريطة مفاهيم تربط الأفكار الأساسية في "${lesson.title}".`,
         fr: `Crée une carte conceptuelle pour « ${lesson.title} ».`,
+        es: `Construye un mapa conceptual conectando las ideas clave de "${lesson.title}".`,
+        de: `Erstelle eine Konzeptkarte der wichtigsten Ideen in „${lesson.title}“.`,
+        tr: `"${lesson.title}" içindeki temel fikirleri bağlayan bir kavram haritası oluştur.`,
       },
       timeline: {
         en: `Show a milestone timeline of stages for "${lesson.title}".`,
         ar: `اعرض خطاً زمنياً لمراحل وتطور "${lesson.title}".`,
         fr: `Affiche une chronologie pour « ${lesson.title} ».`,
+        es: `Muestra una línea temporal con las etapas de "${lesson.title}".`,
+        de: `Zeige eine Meilenstein-Zeitachse für „${lesson.title}“.`,
+        tr: `"${lesson.title}" için aşamalı bir zaman çizelgesi göster.`,
       },
       chart: {
         en: `Create a quantitative bar and trend chart visualizing "${lesson.title}".`,
         ar: `أنشئ رسماً بيانياً مقارناً مع خط اتجاه يوضح "${lesson.title}".`,
         fr: `Génère un graphique en barres avec courbe de tendance pour « ${lesson.title} ».`,
+        es: `Crea un gráfico de barras y tendencia visualizando "${lesson.title}".`,
+        de: `Erstelle ein Balken- und Trenddiagramm zur Visualisierung von „${lesson.title}“.`,
+        tr: `"${lesson.title}" konusunu görselleştiren nicel bir çubuk ve trend grafiği oluştur.`,
       },
     };
-    void sendToTeacher(kindPrompts[nextKind][preferredLanguage], 'explain-this');
+    void sendToTeacher(translateTriOrMulti(preferredLanguage, kindPrompts[nextKind]), 'explain-this');
   };
 
   const isQuizCorrect = quizChecked && selectedQuizOption === lesson.quiz.correctIndex;
@@ -1077,11 +1209,14 @@ export function LessonTheater({
     const trimmed = practiceNotes.trim();
     if (trimmed.length < 10) {
       setEvalError(
-        tr(
-          'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.',
-          'اكتب إجابتك الفعلية للتمرين (10 أحرف على الأقل) قبل إرسالها للمراجعة.',
-          'Rédigez une vraie réponse pratique (au moins 10 caractères) avant l’évaluation IA.'
-        )
+        t({
+          en: 'Write a real exercise response (at least 10 characters) before submitting for AI evaluation.',
+          ar: 'اكتب إجابتك الفعلية للتمرين (10 أحرف على الأقل) قبل إرسالها للمراجعة.',
+          fr: 'Rédigez une vraie réponse pratique (au moins 10 caractères) avant l’évaluation IA.',
+          es: 'Escribe una respuesta práctica real (al menos 10 caracteres) antes de enviarla a evaluación.',
+          de: 'Schreibe eine echte Übungsantwort (mindestens 10 Zeichen) vor dem Absenden.',
+          tr: 'YZ değerlendirmesine göndermeden önce gerçek bir yanıt yaz (en az 10 karakter).',
+        })
       );
       return;
     }
@@ -1129,11 +1264,14 @@ export function LessonTheater({
         setEvalError(err.message);
       } else {
         setEvalError(
-          tr(
-            'Unable to evaluate your submission right now.',
-            'تعذّر تقييم الإجابة الآن. حاول مجدداً.',
-            'Impossible d’évaluer votre réponse pour le moment.'
-          )
+          t({
+            en: 'Unable to evaluate your submission right now.',
+            ar: 'تعذّر تقييم الإجابة الآن. حاول مجدداً.',
+            fr: 'Impossible d’évaluer votre réponse pour le moment.',
+            es: 'No se pudo evaluar tu entrega en este momento.',
+            de: 'Deine Einreichung konnte gerade nicht bewertet werden.',
+            tr: 'Gönderiniz şu anda değerlendirilemiyor.',
+          })
         );
       }
     } finally {
@@ -1146,11 +1284,14 @@ export function LessonTheater({
       ? `${evalResult.mistakes.join(' | ')} — ${evalResult.improvementGuidance}`
       : lesson.conceptSummary;
 
-    const prompt = tr(
-      `I struggled with this exercise (${gapContext}). Re-explain the concept simply with a visual comparison showing how to fix it.`,
-      `واجهت صعوبة في التمرين (${gapContext}). أعد شرح المفهوم بأسلوب أبسط مع مخطط يوضح التصحيح.`,
-      `J’ai eu des difficultés sur cet exercice (${gapContext}). Réexplique le concept simplement avec un schéma comparatif.`
-    );
+    const prompt = t({
+      en: `I struggled with this exercise (${gapContext}). Re-explain the concept simply with a visual comparison showing how to fix it.`,
+      ar: `واجهت صعوبة في التمرين (${gapContext}). أعد شرح المفهوم بأسلوب أبسط مع مخطط يوضح التصحيح.`,
+      fr: `J’ai eu des difficultés sur cet exercice (${gapContext}). Réexplique le concept simplement avec un schéma comparatif.`,
+      es: `Tuve dificultades con este ejercicio (${gapContext}). Reexplica el concepto de forma sencilla con una comparación visual.`,
+      de: `Ich hatte Schwierigkeiten bei dieser Übung (${gapContext}). Erkläre das Konzept einfacher mit einem visuellen Vergleich.`,
+      tr: `Bu alıştırmada zorlandım (${gapContext}). Kavramı nasıl düzelteceğimi gösteren görsel bir karşılaştırmayla yeniden açıkla.`,
+    });
 
     setPhase('explain');
     void sendToTeacher(prompt, 're-explain-gap');
@@ -1161,16 +1302,22 @@ export function LessonTheater({
   const handleCompleteAndAdvance = () => {
     if (!isNextUnlocked) {
       showToast(
-        tr(
-          'Pass the practice evaluation first',
-          'أكمل التقييم أولاً',
-          'Validez d’abord l’évaluation pratique'
-        ),
-        tr(
-          'Submit your exercise response for AI review to unlock the next lesson.',
-          'أرسل إجابتك للمدرس الذكي للحصول على التقييم وفتح الدرس التالي.',
-          'Soumettez votre réponse à l’IA pour débloquer la leçon suivante.'
-        ),
+        t({
+          en: 'Pass the practice evaluation first',
+          ar: 'أكمل التقييم أولاً',
+          fr: 'Validez d’abord l’évaluation pratique',
+          es: 'Aprueba primero la evaluación práctica',
+          de: 'Bestehe zuerst die Praxisbewertung',
+          tr: 'Önce uygulama değerlendirmesini geç',
+        }),
+        t({
+          en: 'Submit your exercise response for AI review to unlock the next lesson.',
+          ar: 'أرسل إجابتك للمدرس الذكي للحصول على التقييم وفتح الدرس التالي.',
+          fr: 'Soumettez votre réponse à l’IA pour débloquer la leçon suivante.',
+          es: 'Envía tu respuesta para revisión con IA y desbloquea la siguiente lección.',
+          de: 'Reiche deine Übungsantwort zur KI-Prüfung ein, um die nächste Lektion freizuschalten.',
+          tr: 'Sonraki dersin kilidini açmak için yanıtını YZ incelemesine gönder.',
+        }),
         'warning'
       );
       return;
@@ -1197,7 +1344,14 @@ export function LessonTheater({
       <button
         type="button"
         onClick={() => setAskDrawerOpen((prev) => !prev)}
-        title={tr('Ask AI Teacher', 'اسأل المدرس', 'Demander au prof')}
+        title={t({
+          en: 'Ask AI Teacher',
+          ar: 'اسأل المدرس',
+          fr: 'Demander au prof',
+          es: 'Preguntar al profesor',
+          de: 'KI-Lehrer fragen',
+          tr: 'Öğretmene Sor',
+        })}
         className={`min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
           askDrawerOpen || isMicListening
             ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#E0F2FE]'
@@ -1205,7 +1359,16 @@ export function LessonTheater({
         }`}
       >
         <MessageSquare className="w-4 h-4 text-[#C4B5FD] shrink-0" aria-hidden="true" />
-        <span>{tr('Ask Teacher', 'اسأل المدرس', 'Question')}</span>
+        <span>
+          {t({
+            en: 'Ask Teacher',
+            ar: 'اسأل المدرس',
+            fr: 'Question',
+            es: 'Preguntar',
+            de: 'Fragen',
+            tr: 'Sor',
+          })}
+        </span>
       </button>
 
       <button
@@ -1214,19 +1377,38 @@ export function LessonTheater({
         onClick={() => {
           unlockAudioPlayback();
           void sendToTeacher(
-            tr(
-              `Give me a concrete real-world example demonstrating "${lesson.title}".`,
-              `أعطني مثالاً عملياً واقعياً يوضح "${lesson.title}".`,
-              `Donne-moi un exemple concret illustrant « ${lesson.title} ».`
-            ),
+            t({
+              en: `Give me a concrete real-world example demonstrating "${lesson.title}".`,
+              ar: `أعطني مثالاً عملياً واقعياً يوضح "${lesson.title}".`,
+              fr: `Donne-moi un exemple concret illustrant « ${lesson.title} ».`,
+              es: `Dame un ejemplo concreto del mundo real que demuestre "${lesson.title}".`,
+              de: `Gib mir ein konkretes Praxisbeispiel für „${lesson.title}“.`,
+              tr: `"${lesson.title}" konusunu gösteren somut bir gerçek dünya örneği ver.`,
+            }),
             'teach-me'
           );
         }}
-        title={tr('Real Example', 'أعطني مثالاً', 'Exemple concret')}
+        title={t({
+          en: 'Real Example',
+          ar: 'أعطني مثالاً',
+          fr: 'Exemple concret',
+          es: 'Ejemplo real',
+          de: 'Praxisbeispiel',
+          tr: 'Gerçek Örnek',
+        })}
         className="min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
       >
         <Code2 className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-        <span>{tr('Example', 'مثال عملي', 'Exemple')}</span>
+        <span>
+          {t({
+            en: 'Example',
+            ar: 'مثال عملي',
+            fr: 'Exemple',
+            es: 'Ejemplo',
+            de: 'Beispiel',
+            tr: 'Örnek',
+          })}
+        </span>
       </button>
 
       <button
@@ -1235,19 +1417,38 @@ export function LessonTheater({
         onClick={() => {
           unlockAudioPlayback();
           void sendToTeacher(
-            tr(
-              `Explain "${lesson.title}" much more simply using an everyday analogy.`,
-              `اشرح "${lesson.title}" بأسلوب أبسط وتشبيه يومي واضح.`,
-              `Explique « ${lesson.title} » plus simplement avec une analogie.`
-            ),
+            t({
+              en: `Explain "${lesson.title}" much more simply using an everyday analogy.`,
+              ar: `اشرح "${lesson.title}" بأسلوب أبسط وتشبيه يومي واضح.`,
+              fr: `Explique « ${lesson.title} » plus simplement avec une analogie.`,
+              es: `Explica "${lesson.title}" de forma más sencilla con una analogía cotidiana.`,
+              de: `Erkläre „${lesson.title}“ viel einfacher mit einer Alltagsanalogie.`,
+              tr: `"${lesson.title}" konusunu günlük bir benzetmeyle çok daha basit açıkla.`,
+            }),
             'explain-this'
           );
         }}
-        title={tr('Explain Simpler', 'اشرح أبسط', 'Plus simple')}
+        title={t({
+          en: 'Explain Simpler',
+          ar: 'اشرح أبسط',
+          fr: 'Plus simple',
+          es: 'Explicar sencillo',
+          de: 'Einfacher erklären',
+          tr: 'Basitçe Açıkla',
+        })}
         className="min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1 rounded-xl border border-[#8B5CF6]/40 bg-[#121936] hover:border-[#B6F36A]/60 text-[11px] font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50"
       >
         <Sparkles className="w-4 h-4 text-[#E879F9] shrink-0" aria-hidden="true" />
-        <span>{tr('Simpler', 'اشرح أبسط', 'Simple')}</span>
+        <span>
+          {t({
+            en: 'Simpler',
+            ar: 'اشرح أبسط',
+            fr: 'Simple',
+            es: 'Sencillo',
+            de: 'Einfacher',
+            tr: 'Basitçe',
+          })}
+        </span>
       </button>
 
       {/* Overflow Menu for Test Me & New Diagram */}
@@ -1256,7 +1457,14 @@ export function LessonTheater({
           type="button"
           onClick={() => setMoreActionsOpen((prev) => !prev)}
           aria-expanded={moreActionsOpen}
-          aria-label={tr('More learning actions', 'أدوات إضافية', 'Plus d’actions')}
+          aria-label={t({
+            en: 'More learning actions',
+            ar: 'أدوات إضافية',
+            fr: 'Plus d’actions',
+            es: 'Más acciones de estudio',
+            de: 'Weitere Lernaktionen',
+            tr: 'Diğer öğrenme işlemleri',
+          })}
           className="min-h-[42px] sm:min-h-[38px] min-w-[42px] sm:min-w-[38px] px-2 py-1.5 rounded-xl border border-white/10 bg-[#121936] hover:border-[#8B5CF6]/60 text-[#DDD6FE] inline-flex items-center justify-center transition-colors"
         >
           <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
@@ -1278,7 +1486,16 @@ export function LessonTheater({
               className="w-full min-h-[38px] px-3 py-1.5 rounded-xl text-start text-xs font-semibold text-[#E5E7EB] hover:bg-[#8B5CF6]/20 hover:text-[#B6F36A] flex items-center gap-2"
             >
               <Layers className="w-3.5 h-3.5 text-[#C4B5FD]" />
-              <span>{tr('New Diagram', 'مخطط آخر', 'Autre schéma')}</span>
+              <span>
+                {t({
+                  en: 'New Diagram',
+                  ar: 'مخطط آخر',
+                  fr: 'Autre schéma',
+                  es: 'Nuevo diagrama',
+                  de: 'Neues Diagramm',
+                  tr: 'Yeni Şema',
+                })}
+              </span>
             </button>
             <button
               type="button"
@@ -1286,18 +1503,30 @@ export function LessonTheater({
               onClick={() => {
                 setMoreActionsOpen(false);
                 void sendToTeacher(
-                  tr(
-                    `Test my understanding of "${lesson.title}" with one short question.`,
-                    `اختبر فهمي بسؤال قصير حول "${lesson.title}".`,
-                    `Teste ma compréhension de « ${lesson.title} » avec une question.`
-                  ),
+                  t({
+                    en: `Test my understanding of "${lesson.title}" with one short question.`,
+                    ar: `اختبر فهمي بسؤال قصير حول "${lesson.title}".`,
+                    fr: `Teste ma compréhension de « ${lesson.title} » avec une question.`,
+                    es: `Evalúa mi comprensión de "${lesson.title}" con una pregunta corta.`,
+                    de: `Teste mein Verständnis von „${lesson.title}“ mit einer kurzen Frage.`,
+                    tr: `"${lesson.title}" konusunu kısa bir soruyla test et.`,
+                  }),
                   'test-knowledge'
                 );
               }}
               className="w-full min-h-[38px] px-3 py-1.5 rounded-xl text-start text-xs font-semibold text-[#D9F99D] hover:bg-[#B6F36A]/15 flex items-center gap-2"
             >
               <Target className="w-3.5 h-3.5 text-[#B6F36A]" />
-              <span>{tr('Test Me', 'اختبر فهمي', 'Tester')}</span>
+              <span>
+                {t({
+                  en: 'Test Me',
+                  ar: 'اختبر فهمي',
+                  fr: 'Tester',
+                  es: 'Evalúame',
+                  de: 'Teste mich',
+                  tr: 'Beni Test Et',
+                })}
+              </span>
             </button>
           </div>
         )}
@@ -1308,7 +1537,14 @@ export function LessonTheater({
         type="button"
         disabled={activeSceneIndex <= 0}
         onClick={() => handleSelectScene(Math.max(0, activeSceneIndex - 1))}
-        aria-label={tr('Previous scene', 'المشهد السابق', 'Scène précédente')}
+        aria-label={t({
+          en: 'Previous scene',
+          ar: 'المشهد السابق',
+          fr: 'Scène précédente',
+          es: 'Escena anterior',
+          de: 'Vorherige Szene',
+          tr: 'Önceki sahne',
+        })}
         className="min-h-[42px] sm:min-h-[38px] min-w-[40px] px-2.5 py-1.5 rounded-full border border-white/15 bg-[#121936] hover:border-[#8B5CF6]/60 text-[#E5E7EB] disabled:opacity-35 inline-flex items-center justify-center transition-colors"
       >
         <ChevronLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
@@ -1322,8 +1558,22 @@ export function LessonTheater({
       >
         <span>
           {isFinalScene
-            ? tr('Practice', 'ابدأ التمرين', 'Pratique')
-            : tr('Next', 'التالي', 'Suivant')}
+            ? t({
+                en: 'Practice',
+                ar: 'ابدأ التمرين',
+                fr: 'Pratique',
+                es: 'Practicar',
+                de: 'Üben',
+                tr: 'Alıştırma',
+              })
+            : t({
+                en: 'Next',
+                ar: 'التالي',
+                fr: 'Suivant',
+                es: 'Siguiente',
+                de: 'Weiter',
+                tr: 'İleri',
+              })}
         </span>
         <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
       </button>
@@ -1351,11 +1601,27 @@ export function LessonTheater({
           <button
             type="button"
             onClick={onExitToSyllabus}
-            aria-label={tr('Back to syllabus', 'العودة للمنهج', 'Retour au programme')}
+            aria-label={t({
+              en: 'Back to syllabus',
+              ar: 'العودة للمنهج',
+              fr: 'Retour au programme',
+              es: 'Volver al temario',
+              de: 'Zurück zum Lehrplan',
+              tr: 'Müfredata dön',
+            })}
             className="sq-glass-btn min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold text-[#E5E7EB] hover:text-[#B6F36A] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <ArrowLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
-            <span className="hidden md:inline">{tr('Syllabus', 'المنهج', 'Programme')}</span>
+            <span className="hidden md:inline">
+              {t({
+                en: 'Syllabus',
+                ar: 'المنهج',
+                fr: 'Programme',
+                es: 'Temario',
+                de: 'Lehrplan',
+                tr: 'Müfredat',
+              })}
+            </span>
           </button>
 
           <span className="hidden lg:inline-flex items-center shrink-0">
@@ -1370,7 +1636,15 @@ export function LessonTheater({
               {lesson.title}
             </span>
             <span className="font-mono-num text-[11px] font-bold text-[#B6F36A] whitespace-nowrap shrink-0">
-              · {tr(`L${lesson.order}`, `د${lesson.order}`, `L${lesson.order}`)}
+              ·{' '}
+              {t({
+                en: `L${lesson.order}`,
+                ar: `د${lesson.order}`,
+                fr: `L${lesson.order}`,
+                es: `L${lesson.order}`,
+                de: `L${lesson.order}`,
+                tr: `D${lesson.order}`,
+              })}
             </span>
           </div>
         </div>
@@ -1379,7 +1653,14 @@ export function LessonTheater({
           {/* Compact Stage Switcher: Lesson | Practice */}
           <div
             role="tablist"
-            aria-label="Lesson Theater Stage"
+            aria-label={t({
+              en: 'Lesson Theater Stage',
+              ar: 'مرحلة قاعة الدرس',
+              fr: 'Phase de la classe',
+              es: 'Etapa de la lección',
+              de: 'Unterrichtsphase',
+              tr: 'Ders Aşaması',
+            })}
             className="inline-flex items-center rounded-full border border-white/10 bg-[#080C1B] p-0.5 gap-0.5"
           >
             <button
@@ -1394,7 +1675,16 @@ export function LessonTheater({
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{tr('Lesson', 'الدرس', 'Cours')}</span>
+              <span className="hidden sm:inline">
+                {t({
+                  en: 'Lesson',
+                  ar: 'الدرس',
+                  fr: 'Cours',
+                  es: 'Lección',
+                  de: 'Lektion',
+                  tr: 'Ders',
+                })}
+              </span>
             </button>
             <button
               type="button"
@@ -1411,16 +1701,34 @@ export function LessonTheater({
               }`}
             >
               <Target className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tr('Practice', 'التمرين', 'Pratique')}</span>
+              <span>
+                {t({
+                  en: 'Practice',
+                  ar: 'التمرين',
+                  fr: 'Pratique',
+                  es: 'Práctica',
+                  de: 'Praxis',
+                  tr: 'Alıştırma',
+                })}
+              </span>
             </button>
           </div>
+
+          <LanguageSelector compact />
 
           {/* Tools & Progress Drawer Trigger */}
           <button
             type="button"
             onClick={() => setToolsDrawerOpen((prev) => !prev)}
             aria-expanded={toolsDrawerOpen}
-            title={tr('Lesson steps & settings', 'المراحل والإعدادات', 'Étapes & outils')}
+            title={t({
+              en: 'Lesson steps & settings',
+              ar: 'المراحل والإعدادات',
+              fr: 'Étapes & outils',
+              es: 'Pasos y ajustes',
+              de: 'Schritte & Einstellungen',
+              tr: 'Adımlar ve ayarlar',
+            })}
             className={`min-h-[34px] px-2.5 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               toolsDrawerOpen
                 ? 'border-[#B6F36A]/65 bg-[#B6F36A]/15 text-[#B6F36A]'
@@ -1429,7 +1737,14 @@ export function LessonTheater({
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden md:inline">
-              {tr('Steps & Tools', 'المراحل والأدوات', 'Outils')}
+              {t({
+                en: 'Steps & Tools',
+                ar: 'المراحل والأدوات',
+                fr: 'Outils',
+                es: 'Pasos y Herramientas',
+                de: 'Schritte & Tools',
+                tr: 'Adımlar ve Araçlar',
+              })}
             </span>
           </button>
 
@@ -1438,8 +1753,33 @@ export function LessonTheater({
             <button
               type="button"
               onClick={() => void handleToggleFullscreen()}
-              aria-label={isFullscreenActive ? 'Exit fullscreen classroom' : 'Fullscreen classroom'}
-              title={tr('Fullscreen', 'ملء الشاشة', 'Plein écran')}
+              aria-label={
+                isFullscreenActive
+                  ? t({
+                      en: 'Exit fullscreen classroom',
+                      ar: 'الخروج من ملء الشاشة',
+                      fr: 'Quitter le plein écran',
+                      es: 'Salir de pantalla completa',
+                      de: 'Vollbild beenden',
+                      tr: 'Tam ekrandan çık',
+                    })
+                  : t({
+                      en: 'Fullscreen classroom',
+                      ar: 'ملء شاشة الفصل',
+                      fr: 'Plein écran',
+                      es: 'Pantalla completa',
+                      de: 'Vollbildmodus',
+                      tr: 'Tam ekran sınıf',
+                    })
+              }
+              title={t({
+                en: 'Fullscreen',
+                ar: 'ملء الشاشة',
+                fr: 'Plein écran',
+                es: 'Pantalla completa',
+                de: 'Vollbild',
+                tr: 'Tam Ekran',
+              })}
               className={`min-h-[34px] min-w-[34px] rounded-full border inline-flex items-center justify-center transition-colors ${
                 isFullscreenActive
                   ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
@@ -1467,7 +1807,14 @@ export function LessonTheater({
         {phase === 'explain' ? (
           <section
             ref={visualStageRef}
-            aria-label="Full-Screen AI Presentation Stage"
+            aria-label={t({
+              en: 'Full-Screen AI Presentation Stage',
+              ar: 'منصة العرض التعليمي الكاملة',
+              fr: 'Scène de présentation IA plein écran',
+              es: 'Escenario de presentación IA',
+              de: 'Vollbild-KI-Präsentationsbühne',
+              tr: 'Tam Ekran YZ Sunum Sahnesi',
+            })}
             className={
               isCssFullscreen || isNativeFullscreen
                 ? 'fixed inset-0 z-50 bg-[#060916] p-1.5 sm:p-2.5 flex flex-col gap-1.5 sm:gap-2 overflow-hidden'
@@ -1481,11 +1828,27 @@ export function LessonTheater({
                 <button
                   type="button"
                   onClick={() => void handleToggleFullscreen()}
-                  aria-label={tr('Exit fullscreen', 'تصغير الشاشة', 'Quitter plein écran')}
+                  aria-label={t({
+                    en: 'Exit fullscreen',
+                    ar: 'تصغير الشاشة',
+                    fr: 'Quitter plein écran',
+                    es: 'Salir de pantalla completa',
+                    de: 'Vollbild verlassen',
+                    tr: 'Tam ekrandan çık',
+                  })}
                   className="min-h-[32px] px-3 py-1 rounded-full border border-white/15 bg-[#0E142D]/95 text-[#DDD6FE] hover:border-[#B6F36A]/60 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{tr('Exit Fullscreen', 'تصغير الشاشة', 'Réduire')}</span>
+                  <span>
+                    {t({
+                      en: 'Exit Fullscreen',
+                      ar: 'تصغير الشاشة',
+                      fr: 'Réduire',
+                      es: 'Salir',
+                      de: 'Verkleinern',
+                      tr: 'Küçült',
+                    })}
+                  </span>
                 </button>
               </div>
             )}
@@ -1503,18 +1866,28 @@ export function LessonTheater({
                   type="button"
                   onClick={() =>
                     void sendToTeacher(
-                      tr(
-                        `Introduce Lesson "${lesson.title}" clearly.`,
-                        `اشرح لي الدرس "${lesson.title}" بوضوح.`,
-                        `Présente clairement la leçon « ${lesson.title} ».`
-                      ),
+                      t({
+                        en: `Introduce Lesson "${lesson.title}" clearly.`,
+                        ar: `اشرح لي الدرس "${lesson.title}" بوضوح.`,
+                        fr: `Présente clairement la leçon « ${lesson.title} ».`,
+                        es: `Presenta la lección "${lesson.title}" con claridad.`,
+                        de: `Stelle die Lektion „${lesson.title}“ klar vor.`,
+                        tr: `"${lesson.title}" dersini net bir şekilde tanıt.`,
+                      }),
                       'introduce-lesson',
                       { isAutoIntro: assistantMessages.length === 0 }
                     )
                   }
                   className="text-[11px] font-semibold text-[#B6F36A] hover:underline shrink-0"
                 >
-                  {tr('Retry', 'إعادة المحاولة', 'Réessayer')}
+                  {t({
+                    en: 'Retry',
+                    ar: 'إعادة المحاولة',
+                    fr: 'Réessayer',
+                    es: 'Reintentar',
+                    de: 'Erneut',
+                    tr: 'Tekrar Dene',
+                  })}
                 </button>
               </div>
             )}
@@ -1526,11 +1899,14 @@ export function LessonTheater({
               >
                 <Compass className="w-3.5 h-3.5 animate-spin text-[#B6F36A] shrink-0" aria-hidden="true" />
                 <span>
-                  {tr(
-                    'Preparing live AI presentation & voice narration...',
-                    'جاري تحضير شرائح العرض التفاعلية وصوت المدرس الذكي...',
-                    'Préparation des diapositives IA et de la narration vocale...'
-                  )}
+                  {t({
+                    en: 'Preparing live AI presentation & voice narration...',
+                    ar: 'جاري تحضير شرائح العرض التفاعلية وصوت المدرس الذكي...',
+                    fr: 'Préparation des diapositives IA et de la narration vocale...',
+                    es: 'Preparando la presentación interactiva y narración por voz...',
+                    de: 'Interaktive KI-Präsentation & Sprachausgabe werden vorbereitet...',
+                    tr: 'Canlı YZ sunumu ve sesli anlatım hazırlanıyor...',
+                  })}
                 </span>
               </div>
             )}
@@ -1618,7 +1994,12 @@ export function LessonTheater({
                 }
               }}
               onPlaybackFinished={handleSceneAudioFinished}
-              onPlaybackStatusChange={setVoiceStatus}
+              onPlaybackStatusChange={(nextStatus) => {
+                setVoiceStatus(nextStatus);
+                if (nextStatus === 'paused' || nextStatus === 'loading' || nextStatus === 'blocked') {
+                  clearAutoAdvanceTimer();
+                }
+              }}
               rightActions={renderBottomDockActions()}
             />
             </div>
@@ -1627,20 +2008,41 @@ export function LessonTheater({
             {askDrawerOpen && (
               <div
                 role="dialog"
-                aria-label={tr('Ask AI Teacher', 'اسأل المدرس الذكي', 'Demander au Professeur IA')}
+                aria-label={t({
+                  en: 'Ask AI Teacher',
+                  ar: 'اسأل المدرس الذكي',
+                  fr: 'Demander au Professeur IA',
+                  es: 'Preguntar al Profesor IA',
+                  de: 'KI-Lehrer fragen',
+                  tr: 'YZ Öğretmene Sor',
+                })}
                 className="fixed inset-x-3 bottom-4 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:w-[460px] z-[90] rounded-3xl border border-[#8B5CF6]/55 bg-[#0B1026]/98 p-4 shadow-[0_24px_64px_-12px_rgba(139,92,246,0.75)] backdrop-blur-xl space-y-3"
               >
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
                   <div className="flex items-center gap-2">
                     <UiKitIcon name="icon-brain" size="sm" glow="purple" />
                     <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
-                      {tr('Ask Your AI Teacher', 'اسأل مدرسك الذكي', 'Posez votre question')}
+                      {t({
+                        en: 'Ask Your AI Teacher',
+                        ar: 'اسأل مدرسك الذكي',
+                        fr: 'Posez votre question',
+                        es: 'Pregunta a tu Profesor IA',
+                        de: 'Frage deinen KI-Lehrer',
+                        tr: 'YZ Öğretmenine Sor',
+                      })}
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAskDrawerOpen(false)}
-                    aria-label={tr('Close', 'إغلاق', 'Fermer')}
+                    aria-label={t({
+                      en: 'Close',
+                      ar: 'إغلاق',
+                      fr: 'Fermer',
+                      es: 'Cerrar',
+                      de: 'Schließen',
+                      tr: 'Kapat',
+                    })}
                     className="w-8 h-8 rounded-full border border-white/10 bg-[#121936] text-[#9CA3AF] hover:text-white flex items-center justify-center"
                   >
                     <X className="w-4 h-4" />
@@ -1660,8 +2062,22 @@ export function LessonTheater({
                       >
                         <p className="text-[10px] font-semibold mb-0.5 text-[#C4B5FD]">
                           {msg.role === 'user'
-                            ? tr('You', 'أنت', 'Vous')
-                            : tr('AI Teacher', 'المدرس الذكي', 'Professeur IA')}
+                            ? t({
+                                en: 'You',
+                                ar: 'أنت',
+                                fr: 'Vous',
+                                es: 'Tú',
+                                de: 'Du',
+                                tr: 'Sen',
+                              })
+                            : t({
+                                en: 'AI Teacher',
+                                ar: 'المدرس الذكي',
+                                fr: 'Professeur IA',
+                                es: 'Profesor IA',
+                                de: 'KI-Lehrer',
+                                tr: 'YZ Öğretmen',
+                              })}
                         </p>
                         <p className="line-clamp-4 whitespace-pre-line">{msg.content}</p>
                       </div>
@@ -1669,7 +2085,16 @@ export function LessonTheater({
                     {isLoading && (
                       <div className="rounded-2xl px-3 py-2 text-xs border border-[#8B5CF6]/35 bg-[#12183A]/80 text-[#DDD6FE] inline-flex items-center gap-2">
                         <Compass className="w-3.5 h-3.5 animate-spin text-[#B6F36A]" aria-hidden="true" />
-                        <span>{tr('Thinking & updating stage...', 'جاري التحضير وتحديث الشرح...', 'Réflexion en cours...')}</span>
+                        <span>
+                          {t({
+                            en: 'Thinking & updating stage...',
+                            ar: 'جاري التحضير وتحديث الشرح...',
+                            fr: 'Réflexion en cours...',
+                            es: 'Pensando y actualizando el escenario...',
+                            de: 'Denke nach & aktualisiere Bühne...',
+                            tr: 'Düşünülüyor ve sahne güncelleniyor...',
+                          })}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1689,8 +2114,22 @@ export function LessonTheater({
                     onClick={() => void handleToggleMic()}
                     aria-label={
                       isMicListening
-                        ? tr('Stop microphone', 'إيقاف الميكروفون', 'Arrêter le micro')
-                        : tr('Ask AI Teacher by voice', 'اسأل المدرس بالصوت', 'Poser une question à l’oral')
+                        ? t({
+                            en: 'Stop microphone',
+                            ar: 'إيقاف الميكروفون',
+                            fr: 'Arrêter le micro',
+                            es: 'Detener micrófono',
+                            de: 'Mikrofon stoppen',
+                            tr: 'Mikrofonu durdur',
+                          })
+                        : t({
+                            en: 'Ask AI Teacher by voice',
+                            ar: 'اسأل المدرس بالصوت',
+                            fr: 'Poser une question à l’oral',
+                            es: 'Preguntar por voz al Profesor IA',
+                            de: 'KI-Lehrer per Sprache fragen',
+                            tr: 'YZ Öğretmene sesle sor',
+                          })
                     }
                     className={`min-h-[44px] min-w-[44px] px-3 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                       isMicListening
@@ -1722,7 +2161,14 @@ export function LessonTheater({
                         ))}
                       </div>
                       <span className="text-[11px] font-semibold text-[#7DD3FC] whitespace-nowrap">
-                        {tr('Listening...', 'يستمع...', 'Écoute...')}
+                        {t({
+                          en: 'Listening...',
+                          ar: 'يستمع...',
+                          fr: 'Écoute...',
+                          es: 'Escuchando...',
+                          de: 'Hört zu...',
+                          tr: 'Dinleniyor...',
+                        })}
                       </span>
                     </div>
                   )}
@@ -1734,23 +2180,54 @@ export function LessonTheater({
                     onChange={(e) => setInputValue(e.target.value)}
                     placeholder={
                       isMicListening
-                        ? tr('Listening... speak your question', 'جاري الاستماع إلى صوتك...', 'Écoute...')
+                        ? t({
+                            en: 'Listening... speak your question',
+                            ar: 'جاري الاستماع إلى صوتك...',
+                            fr: 'Écoute...',
+                            es: 'Escuchando... di tu pregunta',
+                            de: 'Höre zu... sprich deine Frage',
+                            tr: 'Dinleniyor... sorunu söyle',
+                          })
                         : isTranscribing
-                          ? tr('Transcribing voice...', 'جاري تحويل صوتك...', 'Transcription...')
-                          : tr(
-                              `Ask about "${lesson.title}"...`,
-                              `اسأل عن أي جزء من "${lesson.title}"...`,
-                              `Question sur « ${lesson.title} »...`
-                            )
+                          ? t({
+                              en: 'Transcribing voice...',
+                              ar: 'جاري تحويل صوتك...',
+                              fr: 'Transcription...',
+                              es: 'Transcribiendo voz...',
+                              de: 'Sprache wird transkribiert...',
+                              tr: 'Ses yazıya dökülüyor...',
+                            })
+                          : t({
+                              en: `Ask about "${lesson.title}"...`,
+                              ar: `اسأل عن أي جزء من "${lesson.title}"...`,
+                              fr: `Question sur « ${lesson.title} »...`,
+                              es: `Pregunta sobre "${lesson.title}"...`,
+                              de: `Frage zu „${lesson.title}“...`,
+                              tr: `"${lesson.title}" hakkında sor...`,
+                            })
                     }
-                    aria-label="Ask your AI Teacher"
+                    aria-label={t({
+                      en: 'Ask your AI Teacher',
+                      ar: 'اسأل مدرسك الذكي',
+                      fr: 'Posez votre question',
+                      es: 'Pregunta a tu Profesor IA',
+                      de: 'Frage deinen KI-Lehrer',
+                      tr: 'YZ Öğretmenine sor',
+                    })}
                     className="flex-1 min-w-[160px] min-h-[44px] px-4 rounded-full border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
                   />
 
                   <button
                     type="submit"
                     disabled={!inputValue.trim() || isLoading || isTranscribing}
-                    aria-label="Send question"
+                    aria-label={t({
+                      en: 'Send question',
+                      ar: 'إرسال السؤال',
+                      fr: 'Envoyer la question',
+                      es: 'Enviar pregunta',
+                      de: 'Frage senden',
+                      tr: 'Soruyu gönder',
+                    })}
                     className="sq-btn-primary min-h-[44px] min-w-[44px] px-4 rounded-full text-white flex items-center justify-center disabled:opacity-45 shrink-0"
                   >
                     <Send className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
@@ -1770,11 +2247,14 @@ export function LessonTheater({
                   <UiKitIcon name="icon-dumbbell" size="lg" glow="lime" />
                   <div className="min-w-0">
                     <p className="font-mono-num text-[11px] font-semibold text-[#B6F36A]">
-                      {tr(
-                        'Stage 2 · Practical Application',
-                        'المرحلة الثانية · التطبيق والتقييم',
-                        'Étape 2 · Application pratique'
-                      )}
+                      {t({
+                        en: 'Stage 2 · Practical Application',
+                        ar: 'المرحلة الثانية · التطبيق والتقييم',
+                        fr: 'Étape 2 · Application pratique',
+                        es: 'Etapa 2 · Aplicación práctica',
+                        de: 'Phase 2 · Praktische Anwendung',
+                        tr: '2. Aşama · Pratik Uygulama',
+                      })}
                     </p>
                     <h2 className="font-display text-lg sm:text-xl font-bold text-[#F3F4F6]">
                       {lesson.exercise.title}
@@ -1790,8 +2270,22 @@ export function LessonTheater({
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
                     {showExerciseHint
-                      ? tr('Hide Hint', 'إخفاء التلميح', 'Masquer l’indice')
-                      : tr('Show Hint', 'عرض تلميح', 'Afficher un indice')}
+                      ? t({
+                          en: 'Hide Hint',
+                          ar: 'إخفاء التلميح',
+                          fr: 'Masquer l’indice',
+                          es: 'Ocultar pista',
+                          de: 'Hinweis ausblenden',
+                          tr: 'İpucunu Gizle',
+                        })
+                      : t({
+                          en: 'Show Hint',
+                          ar: 'عرض تلميح',
+                          fr: 'Afficher un indice',
+                          es: 'Mostrar pista',
+                          de: 'Hinweis zeigen',
+                          tr: 'İpucu Göster',
+                        })}
                   </span>
                 </button>
               </div>
@@ -1801,7 +2295,14 @@ export function LessonTheater({
               {showExerciseHint && (
                 <div className="rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-3.5 py-2.5 text-xs text-[#DDD6FE]">
                   <span className="font-semibold text-[#B6F36A]">
-                    {tr('Hint: ', 'تلميح: ', 'Indice : ')}
+                    {t({
+                      en: 'Hint: ',
+                      ar: 'تلميح: ',
+                      fr: 'Indice : ',
+                      es: 'Pista: ',
+                      de: 'Hinweis: ',
+                      tr: 'İpucu: ',
+                    })}
                   </span>
                   {lesson.exercise.hint}
                 </div>
@@ -1840,11 +2341,14 @@ export function LessonTheater({
 
               <div className="rounded-xl border border-white/10 bg-[#080C1B]/90 p-4 space-y-3">
                 <p className="text-xs font-semibold text-[#C4B5FD]">
-                  {tr(
-                    'Quick Comprehension Check:',
-                    'تحقق سريع من الفهم:',
-                    'Vérification rapide :'
-                  )}
+                  {t({
+                    en: 'Quick Comprehension Check:',
+                    ar: 'تحقق سريع من الفهم:',
+                    fr: 'Vérification rapide :',
+                    es: 'Comprobación rápida de comprensión:',
+                    de: 'Kurze Verständnisprüfung:',
+                    tr: 'Hızlı Anlama Kontrolü:',
+                  })}
                 </p>
                 <p className="text-sm font-medium text-[#F3F4F6]">{lesson.quiz.question}</p>
                 <div className="space-y-1.5">
@@ -1890,22 +2394,28 @@ export function LessonTheater({
                   htmlFor="theater-exercise-answer"
                   className="block text-xs font-semibold text-[#DDD6FE]"
                 >
-                  {tr(
-                    'Write your practical solution here for AI Teacher review:',
-                    'اكتب إجابتك العملية هنا ليراجعها المعلّم الذكي:',
-                    'Rédigez votre réponse pratique ici pour l’évaluation du Professeur IA :'
-                  )}
+                  {t({
+                    en: 'Write your practical solution here for AI Teacher review:',
+                    ar: 'اكتب إجابتك العملية هنا ليراجعها المعلّم الذكي:',
+                    fr: 'Rédigez votre réponse pratique ici pour l’évaluation du Professeur IA :',
+                    es: 'Escribe tu solución práctica aquí para revisión del Profesor IA:',
+                    de: 'Schreibe deine Praxislösung hier für die KI-Lehrerprüfung:',
+                    tr: 'YZ Öğretmen incelemesi için pratik çözümünü buraya yaz:',
+                  })}
                 </label>
                 <textarea
                   id="theater-exercise-answer"
                   rows={5}
                   value={practiceNotes}
                   onChange={(e) => setPracticeNotes(e.target.value)}
-                  placeholder={tr(
-                    'Write your problem breakdown, solution steps, or code...',
-                    'اكتب خطوات الحل، المثال، أو الكود الخاص بك...',
-                    'Décrivez votre raisonnement, vos étapes ou votre code...'
-                  )}
+                  placeholder={t({
+                    en: 'Write your problem breakdown, solution steps, or code...',
+                    ar: 'اكتب خطوات الحل، المثال، أو الكود الخاص بك...',
+                    fr: 'Décrivez votre raisonnement, vos étapes ou votre code...',
+                    es: 'Escribe tu desglose del problema, pasos de solución o código...',
+                    de: 'Schreibe deine Problemanalyse, Lösungsschritte oder Code...',
+                    tr: 'Problem analizini, çözüm adımlarını veya kodunu yaz...',
+                  })}
                   className="w-full p-3.5 rounded-xl border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/60 focus:outline-none focus:border-[#8B5CF6]"
                 />
               </div>
@@ -1928,11 +2438,14 @@ export function LessonTheater({
                 >
                   <ArrowLeft className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
                   <span>
-                    {tr(
-                      'Back to Visual Stage',
-                      'رجوع لعرض الدرس',
-                      'Retour à la classe visuelle'
-                    )}
+                    {t({
+                      en: 'Back to Visual Stage',
+                      ar: 'رجوع لعرض الدرس',
+                      fr: 'Retour à la classe visuelle',
+                      es: 'Volver al escenario visual',
+                      de: 'Zurück zur visuellen Bühne',
+                      tr: 'Görsel Sahneye Dön',
+                    })}
                   </span>
                 </button>
 
@@ -1949,16 +2462,22 @@ export function LessonTheater({
                   )}
                   <span>
                     {evalLoading
-                      ? tr(
-                          'Reviewing Your Answer...',
-                          'جاري مراجعة إجابتك...',
-                          'Analyse de votre réponse...'
-                        )
-                      : tr(
-                          'Submit for AI Review',
-                          'أرسل الإجابة للتقييم',
-                          'Soumettre à l’évaluation IA'
-                        )}
+                      ? t({
+                          en: 'Reviewing Your Answer...',
+                          ar: 'جاري مراجعة إجابتك...',
+                          fr: 'Analyse de votre réponse...',
+                          es: 'Revisando tu respuesta...',
+                          de: 'Deine Antwort wird geprüft...',
+                          tr: 'Yanıtın İnceleniyor...',
+                        })
+                      : t({
+                          en: 'Submit for AI Review',
+                          ar: 'أرسل الإجابة للتقييم',
+                          fr: 'Soumettre à l’évaluation IA',
+                          es: 'Enviar para revisión IA',
+                          de: 'Zur KI-Prüfung absenden',
+                          tr: 'YZ İncelemesine Gönder',
+                        })}
                   </span>
                 </button>
               </div>
@@ -1983,14 +2502,24 @@ export function LessonTheater({
                   />
                   <div className="min-w-0">
                     <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
-                      {tr('AI Teacher Verdict', 'قرار المعلّم الذكي', 'Verdict du Professeur IA')}
+                      {t({
+                        en: 'AI Teacher Verdict',
+                        ar: 'قرار المعلّم الذكي',
+                        fr: 'Verdict du Professeur IA',
+                        es: 'Veredicto del Profesor IA',
+                        de: 'KI-Lehrer-Urteil',
+                        tr: 'YZ Öğretmen Değerlendirmesi',
+                      })}
                     </h3>
                     <p className="text-[11px] text-[#9CA3AF]">
-                      {tr(
-                        'Honest answer check before advancing',
-                        'تقييم حقيقي لإجابتك قبل الانتقال',
-                        'Vérification réelle avant de continuer'
-                      )}
+                      {t({
+                        en: 'Honest answer check before advancing',
+                        ar: 'تقييم حقيقي لإجابتك قبل الانتقال',
+                        fr: 'Vérification réelle avant de continuer',
+                        es: 'Comprobación honesta antes de avanzar',
+                        de: 'Echte Antwortprüfung vor dem Weitergehen',
+                        tr: 'İlerlemeden önce gerçek yanıt kontrolü',
+                      })}
                     </p>
                   </div>
                 </div>
@@ -2014,15 +2543,25 @@ export function LessonTheater({
                       name="medal-gold"
                       size="xl"
                       glow="gold"
-                      alt={tr('Gold mastery medal', 'وسام الإتقان الذهبي', 'Médaille d’or')}
+                      alt={t({
+                        en: 'Gold mastery medal',
+                        ar: 'وسام الإتقان الذهبي',
+                        fr: 'Médaille d’or',
+                        es: 'Medalla de oro al dominio',
+                        de: 'Goldene Meistermedaille',
+                        tr: 'Altın ustalık madalyası',
+                      })}
                     />
                     <div className="space-y-1.5 min-w-0">
                       <p className="font-display text-xs sm:text-sm font-extrabold text-[#FEF3C7]">
-                        {tr(
-                          'Mastery Reward Unlocked!',
-                          'تم فتح مكافأة الإتقان!',
-                          'Récompense de maîtrise débloquée !'
-                        )}
+                        {t({
+                          en: 'Mastery Reward Unlocked!',
+                          ar: 'تم فتح مكافأة الإتقان!',
+                          fr: 'Récompense de maîtrise débloquée !',
+                          es: '¡Recompensa de dominio desbloqueada!',
+                          de: 'Meisterschafts-Belohnung freigeschaltet!',
+                          tr: 'Ustalık Ödülü Açıldı!',
+                        })}
                       </p>
                       <UiKitStarRating
                         score={evalResult?.score ?? profile.lessonQuizScores?.[lesson.id] ?? 100}
@@ -2044,11 +2583,14 @@ export function LessonTheater({
 
               {!evalResult && !evalLoading && (
                 <p className="text-xs text-[#9CA3AF] leading-relaxed">
-                  {tr(
-                    'Write your exercise solution and click Submit for AI Review. Your AI Teacher analyzes your real answer, explains mistakes, and unlocks the next lesson upon passing.',
-                    'اكتب حل التمرين في المساحة المجاورة ثم أرسله. سيحلل المعلّم الذكي إجابتك، يوضح الأخطاء إن وجدت، ويفتح الدرس التالي عند النجاح.',
-                    'Rédigez votre solution et cliquez sur Soumettre. Votre Professeur IA analyse votre vraie réponse, explique les erreurs et débloque la suite.'
-                  )}
+                  {t({
+                    en: 'Write your exercise solution and click Submit for AI Review. Your AI Teacher analyzes your real answer, explains mistakes, and unlocks the next lesson upon passing.',
+                    ar: 'اكتب حل التمرين في المساحة المجاورة ثم أرسله. سيحلل المعلّم الذكي إجابتك، يوضح الأخطاء إن وجدت، ويفتح الدرس التالي عند النجاح.',
+                    fr: 'Rédigez votre solution et cliquez sur Soumettre. Votre Professeur IA analyse votre vraie réponse, explique les erreurs et débloque la suite.',
+                    es: 'Escribe tu solución y haz clic en Enviar. Tu Profesor IA analizará tu respuesta real, explicará errores y desbloqueará la siguiente lección al aprobar.',
+                    de: 'Schreibe deine Lösung und klicke auf Absenden. Dein KI-Lehrer analysiert deine echte Antwort, erklärt Fehler und schaltet die nächste Lektion frei.',
+                    tr: 'Alıştırma çözümünü yaz ve İncelemeye Gönder’e tıkla. YZ Öğretmenin yanıtını analiz eder, hataları açıklar ve geçince sonraki dersi açar.',
+                  })}
                 </p>
               )}
 
@@ -2069,16 +2611,22 @@ export function LessonTheater({
                       )}
                       <span>
                         {evalResult.passed
-                          ? tr(
-                              'Ready to Advance!',
-                              'مستعد للانتقال للدرس التالي!',
-                              'Prêt pour la suite !'
-                            )
-                          : tr(
-                              'Needs Clarification Before Advancing',
-                              'تحتاج إلى توضيح وتحسين قبل الانتقال',
-                              'À clarifier avant de continuer'
-                            )}
+                          ? t({
+                              en: 'Ready to Advance!',
+                              ar: 'مستعد للانتقال للدرس التالي!',
+                              fr: 'Prêt pour la suite !',
+                              es: '¡Listo para avanzar!',
+                              de: 'Bereit für den nächsten Schritt!',
+                              tr: 'İlerlemeye Hazırsın!',
+                            })
+                          : t({
+                              en: 'Needs Clarification Before Advancing',
+                              ar: 'تحتاج إلى توضيح وتحسين قبل الانتقال',
+                              fr: 'À clarifier avant de continuer',
+                              es: 'Requiere aclaración antes de avanzar',
+                              de: 'Vor dem Weitergehen noch klären',
+                              tr: 'İlerlemeden Önce Netleştirme Gerekli',
+                            })}
                       </span>
                     </p>
                     <p className="text-[#E5E7EB] leading-relaxed">{evalResult.summary}</p>
@@ -2095,7 +2643,14 @@ export function LessonTheater({
                   {evalResult.strengths.length > 0 && (
                     <div className="rounded-xl border border-white/10 bg-[#0B1022] p-3 space-y-1">
                       <p className="font-semibold text-[#B6F36A]">
-                        {tr('What You Got Right:', 'نقاط القوة:', 'Points forts :')}
+                        {t({
+                          en: 'What You Got Right:',
+                          ar: 'نقاط القوة:',
+                          fr: 'Points forts :',
+                          es: 'Lo que acertaste:',
+                          de: 'Das war richtig:',
+                          tr: 'Doğru Yaptıkların:',
+                        })}
                       </p>
                       <ul className="space-y-1 text-[#E5E7EB]">
                         {evalResult.strengths.map((s, idx) => (
@@ -2108,11 +2663,14 @@ export function LessonTheater({
                   {evalResult.mistakes.length > 0 && (
                     <div className="rounded-xl border border-amber-400/30 bg-[#181426] p-3 space-y-1">
                       <p className="font-semibold text-amber-300">
-                        {tr(
-                          'Mistakes & Gaps Found:',
-                          'الأخطاء أو النقاط الناقصة:',
-                          'Points à corriger :'
-                        )}
+                        {t({
+                          en: 'Mistakes & Gaps Found:',
+                          ar: 'الأخطاء أو النقاط الناقصة:',
+                          fr: 'Points à corriger :',
+                          es: 'Errores y brechas detectadas:',
+                          de: 'Gefundene Fehler & Lücken:',
+                          tr: 'Bulunan Hatalar ve Eksikler:',
+                        })}
                       </p>
                       <ul className="space-y-1 text-amber-100/90">
                         {evalResult.mistakes.map((m, idx) => (
@@ -2124,7 +2682,14 @@ export function LessonTheater({
 
                   <div className="rounded-xl border border-white/10 bg-[#0B1022] p-3 space-y-1">
                     <p className="font-semibold text-[#C4B5FD]">
-                      {tr('Guidance to Improve:', 'كيف تحسّن إجابتك:', 'Conseils d’amélioration :')}
+                      {t({
+                        en: 'Guidance to Improve:',
+                        ar: 'كيف تحسّن إجابتك:',
+                        fr: 'Conseils d’amélioration :',
+                        es: 'Guía para mejorar:',
+                        de: 'Tipps zur Verbesserung:',
+                        tr: 'Gelişim Rehberi:',
+                      })}
                     </p>
                     <p className="text-[#D1D5DB] leading-relaxed">
                       {evalResult.improvementGuidance}
@@ -2139,11 +2704,14 @@ export function LessonTheater({
                     >
                       <RotateCcw className="w-3.5 h-3.5 text-[#B6F36A]" />
                       <span>
-                        {tr(
-                          'Re-explain Missed Concept (Visual + Voice)',
-                          'أعد شرح النقطة الغامضة بالصوت والرسم',
-                          'Réexpliquer le point manqué (Visuel + Voix)'
-                        )}
+                        {t({
+                          en: 'Re-explain Missed Concept (Visual + Voice)',
+                          ar: 'أعد شرح النقطة الغامضة بالصوت والرسم',
+                          fr: 'Réexpliquer le point manqué (Visuel + Voix)',
+                          es: 'Reexplicar concepto (Visual + Voz)',
+                          de: 'Konzept erneut erklären (Visuell + Sprache)',
+                          tr: 'Kaçırılan Kavramı Yeniden Anlat (Görsel + Ses)',
+                        })}
                       </span>
                     </button>
                   )}
@@ -2168,21 +2736,30 @@ export function LessonTheater({
                   <span>
                     {nextLesson
                       ? isLessonCompleted
-                        ? tr(
-                            `Next: Lesson ${nextLesson.order}`,
-                            `الانتقال للدرس ${nextLesson.order}`,
-                            `Suivant : Leçon ${nextLesson.order}`
-                          )
-                        : tr(
-                            `Complete (+${lesson.xpReward} XP) & Next Lesson`,
-                            `اعتماد الدرس (+${lesson.xpReward} XP) والانتقال للتالي`,
-                            `Valider (+${lesson.xpReward} XP) & Leçon suivante`
-                          )
-                      : tr(
-                          `Complete Lesson (+${lesson.xpReward} XP)`,
-                          `إتمام المسار (+${lesson.xpReward} XP)`,
-                          `Terminer la leçon (+${lesson.xpReward} XP)`
-                        )}
+                        ? t({
+                            en: `Next: Lesson ${nextLesson.order}`,
+                            ar: `الانتقال للدرس ${nextLesson.order}`,
+                            fr: `Suivant : Leçon ${nextLesson.order}`,
+                            es: `Siguiente: Lección ${nextLesson.order}`,
+                            de: `Weiter: Lektion ${nextLesson.order}`,
+                            tr: `Sonraki: Ders ${nextLesson.order}`,
+                          })
+                        : t({
+                            en: `Complete (+${lesson.xpReward} XP) & Next Lesson`,
+                            ar: `اعتماد الدرس (+${lesson.xpReward} XP) والانتقال للتالي`,
+                            fr: `Valider (+${lesson.xpReward} XP) & Leçon suivante`,
+                            es: `Completar (+${lesson.xpReward} XP) y Siguiente`,
+                            de: `Abschließen (+${lesson.xpReward} XP) & Nächste`,
+                            tr: `Tamamla (+${lesson.xpReward} XP) & Sonraki Ders`,
+                          })
+                      : t({
+                          en: `Complete Lesson (+${lesson.xpReward} XP)`,
+                          ar: `إتمام المسار (+${lesson.xpReward} XP)`,
+                          fr: `Terminer la leçon (+${lesson.xpReward} XP)`,
+                          es: `Completar lección (+${lesson.xpReward} XP)`,
+                          de: `Lektion abschließen (+${lesson.xpReward} XP)`,
+                          tr: `Dersi Tamamla (+${lesson.xpReward} XP)`,
+                        })}
                   </span>
                   <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
                 </button>
@@ -2196,20 +2773,41 @@ export function LessonTheater({
       {askDrawerOpen && phase !== 'explain' && (
         <div
           role="dialog"
-          aria-label={tr('Ask AI Teacher', 'اسأل المدرس الذكي', 'Demander au Professeur IA')}
+          aria-label={t({
+            en: 'Ask AI Teacher',
+            ar: 'اسأل المدرس الذكي',
+            fr: 'Demander au Professeur IA',
+            es: 'Preguntar al Profesor IA',
+            de: 'KI-Lehrer fragen',
+            tr: 'YZ Öğretmene Sor',
+          })}
           className="fixed inset-x-3 bottom-4 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:w-[460px] z-[90] rounded-3xl border border-[#8B5CF6]/55 bg-[#0B1026]/98 p-4 shadow-[0_24px_64px_-12px_rgba(139,92,246,0.75)] backdrop-blur-xl space-y-3"
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
             <div className="flex items-center gap-2">
               <UiKitIcon name="icon-brain" size="sm" glow="purple" />
               <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
-                {tr('Ask Your AI Teacher', 'اسأل مدرسك الذكي', 'Posez votre question')}
+                {t({
+                  en: 'Ask Your AI Teacher',
+                  ar: 'اسأل مدرسك الذكي',
+                  fr: 'Posez votre question',
+                  es: 'Pregunta a tu Profesor IA',
+                  de: 'Frage deinen KI-Lehrer',
+                  tr: 'YZ Öğretmenine Sor',
+                })}
               </h3>
             </div>
             <button
               type="button"
               onClick={() => setAskDrawerOpen(false)}
-              aria-label={tr('Close', 'إغلاق', 'Fermer')}
+              aria-label={t({
+                en: 'Close',
+                ar: 'إغلاق',
+                fr: 'Fermer',
+                es: 'Cerrar',
+                de: 'Schließen',
+                tr: 'Kapat',
+              })}
               className="w-8 h-8 rounded-full border border-white/10 bg-[#121936] text-[#9CA3AF] hover:text-white flex items-center justify-center"
             >
               <X className="w-4 h-4" />
@@ -2230,19 +2828,36 @@ export function LessonTheater({
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder={tr(
-                `Ask about "${lesson.title}"...`,
-                `اسأل عن أي جزء من "${lesson.title}"...`,
-                `Question sur « ${lesson.title} »...`
-              )}
-              aria-label="Ask your AI Teacher"
+              placeholder={t({
+                en: `Ask about "${lesson.title}"...`,
+                ar: `اسأل عن أي جزء من "${lesson.title}"...`,
+                fr: `Question sur « ${lesson.title} »...`,
+                es: `Pregunta sobre "${lesson.title}"...`,
+                de: `Frage zu „${lesson.title}“...`,
+                tr: `"${lesson.title}" hakkında sor...`,
+              })}
+              aria-label={t({
+                en: 'Ask your AI Teacher',
+                ar: 'اسأل مدرسك الذكي',
+                fr: 'Posez votre question',
+                es: 'Pregunta a tu Profesor IA',
+                de: 'Frage deinen KI-Lehrer',
+                tr: 'YZ Öğretmenine sor',
+              })}
               className="flex-1 min-w-[160px] min-h-[44px] px-4 rounded-full border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
             />
 
             <button
               type="submit"
               disabled={!inputValue.trim() || isLoading || isTranscribing}
-              aria-label="Send question"
+              aria-label={t({
+                en: 'Send question',
+                ar: 'إرسال السؤال',
+                fr: 'Envoyer la question',
+                es: 'Enviar pregunta',
+                de: 'Frage senden',
+                tr: 'Soruyu gönder',
+              })}
               className="sq-btn-primary min-h-[44px] min-w-[44px] px-4 rounded-full text-white flex items-center justify-center disabled:opacity-45 shrink-0"
             >
               <Send className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
@@ -2255,7 +2870,14 @@ export function LessonTheater({
       {toolsDrawerOpen && (
         <div
           role="dialog"
-          aria-label={tr('Lesson steps and tools', 'مراحل الدرس والأدوات', 'Étapes et outils')}
+          aria-label={t({
+            en: 'Lesson steps and tools',
+            ar: 'مراحل الدرس والأدوات',
+            fr: 'Étapes et outils',
+            es: 'Pasos y herramientas',
+            de: 'Schritte und Werkzeuge',
+            tr: 'Ders adımları ve araçlar',
+          })}
           className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex justify-end"
           onClick={() => setToolsDrawerOpen(false)}
         >
@@ -2267,13 +2889,27 @@ export function LessonTheater({
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-[#B6F36A]" />
                 <h2 className="font-display text-base font-bold text-[#F3F4F6]">
-                  {tr('Steps & Classroom Tools', 'مراحل التعلّم والأدوات', 'Étapes & Outils')}
+                  {t({
+                    en: 'Steps & Classroom Tools',
+                    ar: 'مراحل التعلّم والأدوات',
+                    fr: 'Étapes & Outils',
+                    es: 'Pasos y Herramientas',
+                    de: 'Schritte & Werkzeuge',
+                    tr: 'Adımlar ve Araçlar',
+                  })}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setToolsDrawerOpen(false)}
-                aria-label={tr('Close drawer', 'إغلاق', 'Fermer')}
+                aria-label={t({
+                  en: 'Close drawer',
+                  ar: 'إغلاق',
+                  fr: 'Fermer',
+                  es: 'Cerrar panel',
+                  de: 'Schließen',
+                  tr: 'Paneli kapat',
+                })}
                 className="w-8 h-8 rounded-full border border-white/10 bg-[#121936] text-[#9CA3AF] hover:text-white flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
@@ -2283,27 +2919,41 @@ export function LessonTheater({
             {/* Language + Auto-Voice Controls */}
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-[#C4B5FD]">
-                {tr('Language & Voice', 'اللغة والصوت التلقائي', 'Langue & Voix')}
+                {t({
+                  en: 'Language & Voice',
+                  ar: 'اللغة والصوت التلقائي',
+                  fr: 'Langue & Voix',
+                  es: 'Idioma y Voz',
+                  de: 'Sprache & Stimme',
+                  tr: 'Dil ve Ses',
+                })}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
                   role="group"
-                  aria-label={tr('Lesson language', 'لغة الدرس', 'Langue de la leçon')}
-                  className="inline-flex items-center rounded-full border border-[#8B5CF6]/35 bg-[#080C1B] p-1 gap-1"
+                  aria-label={t({
+                    en: 'Lesson language',
+                    ar: 'لغة الدرس',
+                    fr: 'Langue de la leçon',
+                    es: 'Idioma de la lección',
+                    de: 'Unterrichtssprache',
+                    tr: 'Ders dili',
+                  })}
+                  className="inline-flex flex-wrap items-center rounded-2xl border border-[#8B5CF6]/35 bg-[#080C1B] p-1 gap-1"
                 >
-                  <Languages className="w-3.5 h-3.5 text-[#C4B5FD] mx-1" aria-hidden="true" />
-                  {(['en', 'ar', 'fr'] as const).map((langOpt) => (
+                  <Languages className="w-3.5 h-3.5 text-[#C4B5FD] mx-1 shrink-0" aria-hidden="true" />
+                  {SUPPORTED_LANGUAGES.map((langOpt) => (
                     <button
-                      key={langOpt}
+                      key={langOpt.code}
                       type="button"
-                      onClick={() => setPreferredLanguage(langOpt)}
+                      onClick={() => setPreferredLanguage(langOpt.code)}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all whitespace-nowrap ${
-                        preferredLanguage === langOpt
+                        preferredLanguage === langOpt.code
                           ? 'bg-[#B6F36A] text-[#0B0F1E]'
                           : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
                       }`}
                     >
-                      {langOpt === 'ar' ? 'العربية' : langOpt === 'fr' ? 'FR' : 'EN'}
+                      {langOpt.nativeLabel}
                     </button>
                   ))}
                 </div>
@@ -2327,8 +2977,22 @@ export function LessonTheater({
                   )}
                   <span>
                     {autoVoice
-                      ? tr('Auto Voice On', 'صوت تلقائي', 'Voix auto')
-                      : tr('Muted', 'صامت', 'Muet')}
+                      ? t({
+                          en: 'Auto Voice On',
+                          ar: 'صوت تلقائي',
+                          fr: 'Voix auto',
+                          es: 'Voz automática',
+                          de: 'Sprache an',
+                          tr: 'Otomatik Ses',
+                        })
+                      : t({
+                          en: 'Muted',
+                          ar: 'صامت',
+                          fr: 'Muet',
+                          es: 'Silenciado',
+                          de: 'Stumm',
+                          tr: 'Sessiz',
+                        })}
                   </span>
                 </button>
               </div>
@@ -2340,11 +3004,14 @@ export function LessonTheater({
                 <KitCircularProgress percent={lessonProgressPct} size={52} strokeWidth={5} />
                 <div className="min-w-0 space-y-1">
                   <p className="font-mono-num text-xs text-[#C4B5FD]">
-                    {tr(
-                      `Lesson ${lesson.order} of ${totalLessonsCount}`,
-                      `الدرس ${lesson.order} من ${totalLessonsCount}`,
-                      `Leçon ${lesson.order} sur ${totalLessonsCount}`
-                    )}
+                    {t({
+                      en: `Lesson ${lesson.order} of ${totalLessonsCount}`,
+                      ar: `الدرس ${lesson.order} من ${totalLessonsCount}`,
+                      fr: `Leçon ${lesson.order} sur ${totalLessonsCount}`,
+                      es: `Lección ${lesson.order} de ${totalLessonsCount}`,
+                      de: `Lektion ${lesson.order} von ${totalLessonsCount}`,
+                      tr: `Ders ${lesson.order} / ${totalLessonsCount}`,
+                    })}
                   </p>
                   <p className="text-xs font-semibold text-[#F3F4F6] truncate">{lesson.title}</p>
                 </div>
@@ -2358,7 +3025,14 @@ export function LessonTheater({
                       {profile.streakDays}
                     </p>
                     <p className="text-[10px] text-[#9CA3AF] truncate">
-                      {tr('Streak', 'سلسلة', 'Série')}
+                      {t({
+                        en: 'Streak',
+                        ar: 'سلسلة',
+                        fr: 'Série',
+                        es: 'Racha',
+                        de: 'Serie',
+                        tr: 'Seri',
+                      })}
                     </p>
                   </div>
                 </div>
@@ -2378,7 +3052,14 @@ export function LessonTheater({
                       Lv.{levelInfo.level}
                     </p>
                     <p className="text-[10px] text-[#9CA3AF] truncate">
-                      {tr('Rank', 'المستوى', 'Niveau')}
+                      {t({
+                        en: 'Rank',
+                        ar: 'المستوى',
+                        fr: 'Niveau',
+                        es: 'Rango',
+                        de: 'Rang',
+                        tr: 'Rütbe',
+                      })}
                     </p>
                   </div>
                 </div>
@@ -2387,7 +3068,14 @@ export function LessonTheater({
               <XpProgressTrack
                 variant="xp"
                 percent={lessonProgressPct}
-                currentValueLabel={`${(profile.completedLessonIds ?? []).length} ${tr('completed', 'مكتمل', 'terminées')}`}
+                currentValueLabel={`${(profile.completedLessonIds ?? []).length} ${t({
+                  en: 'completed',
+                  ar: 'مكتمل',
+                  fr: 'terminées',
+                  es: 'completadas',
+                  de: 'abgeschlossen',
+                  tr: 'tamamlandı',
+                })}`}
                 targetValueLabel={`+${lesson.xpReward} XP`}
               />
             </section>
@@ -2396,7 +3084,14 @@ export function LessonTheater({
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-sm font-bold text-[#F3F4F6]">
-                  {tr('Learning Steps', 'مراحل التعلّم', 'Étapes d’apprentissage')}
+                  {t({
+                    en: 'Learning Steps',
+                    ar: 'مراحل التعلّم',
+                    fr: 'Étapes d’apprentissage',
+                    es: 'Pasos de aprendizaje',
+                    de: 'Lernschritte',
+                    tr: 'Öğrenme Adımları',
+                  })}
                 </h3>
                 <button
                   type="button"
@@ -2406,7 +3101,14 @@ export function LessonTheater({
                   }}
                   className="text-[11px] font-semibold text-[#C4B5FD] hover:text-[#B6F36A] whitespace-nowrap"
                 >
-                  {tr('AI Studio ↗', 'الاستوديو ↗', 'Studio IA ↗')}
+                  {t({
+                    en: 'AI Studio ↗',
+                    ar: 'الاستوديو ↗',
+                    fr: 'Studio IA ↗',
+                    es: 'Estudio IA ↗',
+                    de: 'KI-Studio ↗',
+                    tr: 'YZ Stüdyo ↗',
+                  })}
                 </button>
               </div>
 
@@ -2457,10 +3159,10 @@ export function LessonTheater({
                             isActive || isDone ? 'text-[#F3F4F6]' : 'text-[#9CA3AF]'
                           }`}
                         >
-                          {tr(step.enTitle, step.arTitle, step.frTitle)}
+                          {step.titles[preferredLanguage] ?? step.titles.en}
                         </p>
                         <p className="text-[11px] text-[#9CA3AF] truncate">
-                          {tr(step.enSub, step.arSub, step.frSub)}
+                          {step.subs[preferredLanguage] ?? step.subs.en}
                         </p>
                       </div>
                     </button>
@@ -2474,17 +3176,38 @@ export function LessonTheater({
               learningMemory.understoodTopics.length > 0) && (
               <section className="rounded-2xl border border-white/10 bg-[#0E1530]/85 p-3.5 space-y-2 text-xs">
                 <p className="font-semibold text-[#DDD6FE]">
-                  {tr('Teacher Memory', 'ذاكرة المعلّم', 'Mémoire du tuteur')}
+                  {t({
+                    en: 'Teacher Memory',
+                    ar: 'ذاكرة المعلّم',
+                    fr: 'Mémoire du tuteur',
+                    es: 'Memoria del profesor',
+                    de: 'Lehrer-Speicher',
+                    tr: 'Öğretmen Hafızası',
+                  })}
                 </p>
                 {learningMemory.needsReviewTopics[0] && (
                   <p className="text-[#FDE68A] leading-snug">
-                    {tr('Needs review: ', 'يحتاج مراجعة: ', 'À revoir : ')}
+                    {t({
+                      en: 'Needs review: ',
+                      ar: 'يحتاج مراجعة: ',
+                      fr: 'À revoir : ',
+                      es: 'Por repasar: ',
+                      de: 'Wiederholen: ',
+                      tr: 'Tekrar gerekli: ',
+                    })}
                     {learningMemory.needsReviewTopics[0]}
                   </p>
                 )}
                 {learningMemory.understoodTopics[0] && (
                   <p className="text-[#B6F36A] leading-snug">
-                    {tr('Understood: ', 'مفهوم متقن: ', 'Acquis : ')}
+                    {t({
+                      en: 'Understood: ',
+                      ar: 'مفهوم متقن: ',
+                      fr: 'Acquis : ',
+                      es: 'Comprendido: ',
+                      de: 'Verstanden: ',
+                      tr: 'Kavrandı: ',
+                    })}
                     {learningMemory.understoodTopics[0]}
                   </p>
                 )}

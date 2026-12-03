@@ -1,5 +1,8 @@
 import React, { useId } from 'react';
-import { getRankTierInfo, XP_PER_LEVEL } from '../../data/catalog';
+import { useSkillQuest } from '../../context/SkillQuestContext';
+import { getLocalizedRankTier, getRankTierInfo, XP_PER_LEVEL } from '../../data/catalog';
+import { getUiCopy } from '../../lib/i18n';
+import { translateTriOrMulti } from '../../lib/languages';
 import { RankTierId } from '../../types/skillquest';
 import { getRankBadgeImagePath } from '../ui/AssetKitPrimitives';
 import { XpProgressTrack } from './XpProgressTrack';
@@ -130,7 +133,9 @@ export function LevelEmblem({
   className = '',
 }: LevelEmblemProps) {
   const uid = useId().replace(/:/g, '');
-  const rank = getRankTierInfo(level);
+  const { preferredLanguage } = useSkillQuest();
+  const copy = getUiCopy(preferredLanguage);
+  const rank = getLocalizedRankTier(getRankTierInfo(level), preferredLanguage);
   const palette = TIER_PALETTES[rank.id];
   const isHero = size === 'hero';
 
@@ -156,7 +161,7 @@ export function LevelEmblem({
     <div
       className={`relative inline-flex flex-col items-center justify-center shrink-0 select-none ${dimensions} ${className}`}
       style={{ filter: `drop-shadow(0 10px 24px ${palette.glow})` }}
-      aria-label={`Level ${level} ${rank.label} Emblem`}
+      aria-label={`${copy.common.level} ${level} ${rank.label}`}
     >
       <svg
         viewBox={isHero ? '0 0 180 160' : '0 0 100 100'}
@@ -191,11 +196,9 @@ export function LevelEmblem({
 
         {isHero ? (
           <>
-            {/* Floating crystal shards */}
             <path d="M18 92l-8-14 6-11 7 15-5 10z" fill="#A78BFA" fillOpacity="0.85" stroke="#EDE9FE" strokeWidth="1" />
             <path d="M162 92l8-14-6-11-7 15 5 10z" fill="#A78BFA" fillOpacity="0.85" stroke="#EDE9FE" strokeWidth="1" />
 
-            {/* Left & Right Layered Metallic Wings */}
             <path
               d="M52 54L18 36l9 18-13-4 14 17-12 2 18 14-8 6 24 6z"
               fill={`url(#wing-${uid})`}
@@ -213,7 +216,6 @@ export function LevelEmblem({
               strokeLinejoin="round"
             />
 
-            {/* Crown Apex */}
             <path
               d="M66 35l5-17 11 9 8-15 8 15 11-9 5 17H66z"
               fill={rank.id === 'expert' || rank.id === 'master' ? `url(#hero-gold-${uid})` : '#C084FC'}
@@ -223,7 +225,6 @@ export function LevelEmblem({
             />
             <circle cx="90" cy="12" r="3" fill="#B6F36A" />
 
-            {/* Outer Gold + Purple Faceted Shield */}
             <path
               d="M90 30l42 15v35c0 27-17 45-42 57-25-12-42-30-42-57V45l42-15z"
               fill={`url(#core-${uid})`}
@@ -242,7 +243,6 @@ export function LevelEmblem({
               d="M90 38l33 12-33 34-33-34 33-12z"
               fill={`url(#sheen-${uid})`}
             />
-            {/* Bottom crystal jewel */}
             <path d="M90 128l7 8-7 9-7-9 7-8z" fill={palette.accent} stroke="#FEF08A" strokeWidth="1.2" />
           </>
         ) : (
@@ -317,7 +317,7 @@ export function LevelEmblem({
       >
         {(showLabel || isHero) && (
           <span className="font-display text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-[#DDD6FE]/90 mb-0.5">
-            Level
+            {copy.common.level}
           </span>
         )}
         <span
@@ -349,7 +349,9 @@ export function LevelRankCard({
   onActionClick,
   actionLabel,
 }: LevelRankCardProps) {
-  const rank = getRankTierInfo(level);
+  const { preferredLanguage } = useSkillQuest();
+  const copy = getUiCopy(preferredLanguage);
+  const rank = getLocalizedRankTier(getRankTierInfo(level), preferredLanguage);
   const palette = TIER_PALETTES[rank.id];
 
   return (
@@ -368,15 +370,15 @@ export function LevelRankCard({
                 <span
                   className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-md border ${palette.badgeClass}`}
                 >
-                  {rank.label} Rank
+                  {rank.label}
                 </span>
                 <span className="text-[11px] font-mono-num text-[#9CA3AF]">{rank.rangeLabel}</span>
               </div>
               <p className="text-lg font-bold text-[#F3F4F6] mt-1">
-                Level {level} · {rank.subtitle}
+                {copy.common.level} {level} · {rank.subtitle}
               </p>
-              <p className="text-xs text-[#9CA3AF] font-mono-num mt-0.5">
-                {xp.toLocaleString()} Total XP
+              <p className="text-xs text-[#9CA3AF] font-mono-num mt-0.5 tabular-nums">
+                {xp.toLocaleString()} {copy.common.xp}
               </p>
             </div>
           </div>
@@ -398,16 +400,16 @@ export function LevelRankCard({
                 <span
                   className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-md border ${palette.badgeClass}`}
                 >
-                  {rank.label} Rank
+                  {rank.label}
                 </span>
                 <span className="text-xs font-mono-num text-[#9CA3AF]">
                   {rank.rangeLabel} · {rank.subtitle}
                 </span>
               </div>
               <h2 className="text-xl font-bold text-[#F3F4F6] mt-1.5">
-                Level {level}{' '}
-                <span className="text-[#9CA3AF] font-normal text-sm">
-                  ({xp.toLocaleString()} Total XP)
+                {copy.common.level} {level}{' '}
+                <span className="text-[#9CA3AF] font-normal text-sm tabular-nums">
+                  ({xp.toLocaleString()} {copy.common.xp})
                 </span>
               </h2>
             </div>
@@ -427,8 +429,22 @@ export function LevelRankCard({
             variant="xp"
             percent={progressPercent}
             currentValueLabel={`${xpIntoLevel.toLocaleString()} XP`}
-            targetValueLabel={`${XP_PER_LEVEL.toLocaleString()} XP to Lv. ${level + 1}`}
-            helperLabel={`${xpNeededForNext.toLocaleString()} XP needed to reach Level ${level + 1}`}
+            targetValueLabel={translateTriOrMulti(preferredLanguage, {
+              en: `${XP_PER_LEVEL.toLocaleString()} XP to Lv. ${level + 1}`,
+              ar: `${XP_PER_LEVEL.toLocaleString()} XP للمستوى ${level + 1}`,
+              fr: `${XP_PER_LEVEL.toLocaleString()} XP pour Nv. ${level + 1}`,
+              es: `${XP_PER_LEVEL.toLocaleString()} XP al Nv. ${level + 1}`,
+              de: `${XP_PER_LEVEL.toLocaleString()} XP bis Lv. ${level + 1}`,
+              tr: `Sv. ${level + 1} için ${XP_PER_LEVEL.toLocaleString()} XP`,
+            })}
+            helperLabel={translateTriOrMulti(preferredLanguage, {
+              en: `${xpNeededForNext.toLocaleString()} XP needed to reach Level ${level + 1}`,
+              ar: `تحتاج إلى ${xpNeededForNext.toLocaleString()} نقطة خبرة للوصول إلى المستوى ${level + 1}`,
+              fr: `${xpNeededForNext.toLocaleString()} XP requis pour le niveau ${level + 1}`,
+              es: `Faltan ${xpNeededForNext.toLocaleString()} XP para el Nivel ${level + 1}`,
+              de: `Noch ${xpNeededForNext.toLocaleString()} XP bis Level ${level + 1}`,
+              tr: `Seviye ${level + 1} için ${xpNeededForNext.toLocaleString()} XP gerekli`,
+            })}
           />
         </div>
       </div>

@@ -24,7 +24,7 @@ export function ToastBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:w-96 z-50 rounded-2xl border border-white/15 bg-[#182235]/95 backdrop-blur-md p-4 shadow-xl shadow-black/40 transition-all duration-200"
+      className="fixed bottom-20 md:bottom-6 end-4 start-4 md:start-auto md:w-96 z-50 rounded-2xl border border-white/15 bg-[#182235]/95 backdrop-blur-md p-4 shadow-xl shadow-black/40 transition-all duration-200"
     >
       <div className="flex items-start gap-3">
         <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${iconColor}`} aria-hidden="true" />
@@ -38,7 +38,7 @@ export function ToastBanner() {
           type="button"
           onClick={dismissToast}
           aria-label="Dismiss notification"
-          className="min-w-[36px] min-h-[36px] -mr-1 -mt-1 flex items-center justify-center rounded-lg text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5 transition-colors"
+          className="min-w-[36px] min-h-[36px] -me-1 -mt-1 flex items-center justify-center rounded-lg text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>

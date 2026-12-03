@@ -11,6 +11,7 @@ import {
 import {
   BadgeArtworkSvg,
   RARITY_THEMES,
+  translateRarity,
 } from '../components/gamification/AchievementBadge';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
@@ -26,39 +27,68 @@ import { useSkillQuest } from '../context/SkillQuestContext';
 import {
   ACHIEVEMENTS,
   getAchievementProgress,
+  getLocalizedAchievement,
   SPECIAL_REWARD_MILESTONES,
 } from '../data/catalog';
-import { Achievement, AchievementCategory, BadgeRarity } from '../types/skillquest';
+import { getUiCopy } from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
+import {
+  Achievement,
+  AchievementCategory,
+  BadgeRarity,
+  LearningLanguage,
+} from '../types/skillquest';
 
 const CATEGORY_TABS: {
   id: 'All' | AchievementCategory;
-  label: string;
+  labels: Record<LearningLanguage, string>;
   asset: AssetIconName;
 }[] = [
-  { id: 'All', label: 'All', asset: 'sq-emblem-3d' },
-  { id: 'Learning', label: 'Learning', asset: 'learn-books' },
-  { id: 'Quests', label: 'Quests', asset: 'target' },
-  { id: 'Projects', label: 'Projects', asset: 'project-layers' },
-  { id: 'Skills', label: 'Skills', asset: 'growth-chart' },
-  { id: 'Streak', label: 'Streak', asset: 'streak-flame' },
-  { id: 'Career', label: 'Career', asset: 'briefcase' },
+  {
+    id: 'All',
+    labels: { en: 'All', ar: 'الكل', fr: 'Tout', es: 'Todo', de: 'Alle', tr: 'Tümü' },
+    asset: 'sq-emblem-3d',
+  },
+  {
+    id: 'Learning',
+    labels: { en: 'Learning', ar: 'التعلّم', fr: 'Apprentissage', es: 'Aprendizaje', de: 'Lernen', tr: 'Öğrenme' },
+    asset: 'learn-books',
+  },
+  {
+    id: 'Quests',
+    labels: { en: 'Quests', ar: 'المهام', fr: 'Quêtes', es: 'Misiones', de: 'Quests', tr: 'Görevler' },
+    asset: 'target',
+  },
+  {
+    id: 'Projects',
+    labels: { en: 'Projects', ar: 'المشاريع', fr: 'Projets', es: 'Proyectos', de: 'Projekte', tr: 'Projeler' },
+    asset: 'project-layers',
+  },
+  {
+    id: 'Skills',
+    labels: { en: 'Skills', ar: 'المهارات', fr: 'Compétences', es: 'Habilidades', de: 'Skills', tr: 'Beceriler' },
+    asset: 'growth-chart',
+  },
+  {
+    id: 'Streak',
+    labels: { en: 'Streak', ar: 'السلسلة', fr: 'Série', es: 'Racha', de: 'Serie', tr: 'Seri' },
+    asset: 'streak-flame',
+  },
+  {
+    id: 'Career',
+    labels: { en: 'Career', ar: 'المسار المهني', fr: 'Carrière', es: 'Carrera', de: 'Karriere', tr: 'Kariyer' },
+    asset: 'briefcase',
+  },
 ];
 
 const RARITIES: BadgeRarity[] = ['Legendary', 'Epic', 'Rare', 'Common'];
 
-const ROUTE_ACTION_LABELS: Record<string, string> = {
-  assessment: 'Open Skill Assessment',
-  quests: 'Browse Quests',
-  explore: 'Explore Learning Paths',
-  'my-learning': 'View My Learning',
-  portfolio: 'Open Portfolio',
-  'skill-map': 'Open My Skill Map',
-  dashboard: 'Go to Dashboard',
-  profile: 'View Profile',
-};
-
 export function AchievementsPage() {
-  const { profile, claimSpecialReward, navigate } = useSkillQuest();
+  const { profile, claimSpecialReward, navigate, preferredLanguage } = useSkillQuest();
+  const ui = getUiCopy(preferredLanguage);
+  const t = <T,>(map: Record<LearningLanguage, T>): T =>
+    translateTriOrMulti(preferredLanguage, map);
+
   const [statusFilter, setStatusFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
   const [rarityFilter, setRarityFilter] = useState<BadgeRarity | 'All'>('All');
   const [categoryFilter, setCategoryFilter] = useState<'All' | AchievementCategory>('All');
@@ -68,6 +98,25 @@ export function AchievementsPage() {
   const totalCount = ACHIEVEMENTS.length;
   const lockedCount = totalCount - unlockedCount;
   const overallPercent = Math.round((unlockedCount / Math.max(1, totalCount)) * 100);
+
+  const categoryLabelMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    CATEGORY_TABS.forEach((tab) => {
+      map[tab.id] = translateTriOrMulti(preferredLanguage, tab.labels);
+    });
+    return map;
+  }, [preferredLanguage]);
+
+  const routeActionLabels: Record<string, string> = {
+    assessment: ui.nav.assessment,
+    quests: ui.nav.quests,
+    explore: ui.nav.exploreSkills,
+    'my-learning': ui.nav.myLearning,
+    portfolio: ui.nav.portfolio,
+    'skill-map': ui.nav.skillMap,
+    dashboard: ui.nav.dashboard,
+    profile: ui.nav.profile,
+  };
 
   const rarityCounts = useMemo(() => {
     const counts: Record<BadgeRarity, number> = {
@@ -116,13 +165,16 @@ export function AchievementsPage() {
     unlockedCount >= nextMilestone.threshold &&
     claimedMilestones.includes(nextMilestone.threshold);
 
+  const localizedSelected = selectedAchievement
+    ? getLocalizedAchievement(selectedAchievement, preferredLanguage)
+    : null;
   const selectedProgress = selectedAchievement
     ? getAchievementProgress(selectedAchievement, profile)
     : null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
-      {/* Achievements Hero Banner with Landscape-Only Aurora Horizon */}
+      {/* Achievements Hero Banner */}
       <section className="relative rounded-3xl overflow-hidden border border-[#FBBF24]/25 bg-[#080D1F] p-5 sm:p-6 md:p-7 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
         <SectionBackdrop section="achievements" variant="banner" />
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
@@ -132,18 +184,31 @@ export function AchievementsPage() {
             </GamificationIconContainer>
             <div>
               <p className="text-xs font-semibold text-[#FDE68A] mb-0.5">
-                Hall of Mastery · {profile.displayName.split(' ')[0]}
+                {t({
+                  en: `Hall of Mastery · ${profile.displayName.split(' ')[0]}`,
+                  ar: `قاعة الإتقان · ${profile.displayName.split(' ')[0]}`,
+                  fr: `Temple de maîtrise · ${profile.displayName.split(' ')[0]}`,
+                  es: `Salón de maestría · ${profile.displayName.split(' ')[0]}`,
+                  de: `Halle der Meisterschaft · ${profile.displayName.split(' ')[0]}`,
+                  tr: `Ustalık Salonu · ${profile.displayName.split(' ')[0]}`,
+                })}
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
-                Achievements
+                {ui.nav.achievements}
               </h1>
               <p className="text-xs sm:text-sm text-[#D1D5DB] mt-1">
-                Collect badges, prove your progress, and unlock exclusive rewards.
+                {t({
+                  en: 'Collect badges, prove your progress, and unlock exclusive rewards.',
+                  ar: 'اجمع الأوسمة، وأثبت تقدمك، وافتح المكافآت الحصرية.',
+                  fr: 'Collectionnez des badges, prouvez vos progrès et débloquez des récompenses.',
+                  es: 'Colecciona insignias, demuestra tu progreso y desbloquea recompensas.',
+                  de: 'Sammle Abzeichen, beweise deinen Fortschritt und schalte Belohnungen frei.',
+                  tr: 'Rozet topla, ilerlemeni kanıtla ve özel ödüllerin kilidini aç.',
+                })}
               </p>
             </div>
           </div>
 
-          {/* Achievement Progress Card with Optimized Trophy WebP */}
           <div className="lg:col-span-6 rounded-2xl border border-[#FBBF24]/30 bg-[#070B18]/80 backdrop-blur-md p-4 sm:p-5 flex items-center gap-4 relative overflow-hidden">
             <div className="relative z-10 w-20 h-18 sm:w-24 sm:h-20 flex items-center justify-center shrink-0">
               <div
@@ -165,10 +230,17 @@ export function AchievementsPage() {
               <div className="flex items-baseline justify-between gap-2 mb-1.5">
                 <div>
                   <h2 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6]">
-                    Achievement Progress
+                    {t({
+                      en: 'Achievement Progress',
+                      ar: 'تقدّم الأوسمة والإنجازات',
+                      fr: 'Progression des succès',
+                      es: 'Progreso de logros',
+                      de: 'Erfolgsfortschritt',
+                      tr: 'Başarım İlerlemesi',
+                    })}
                   </h2>
                   <p className="font-mono-num text-xs text-[#D1D5DB] mt-0.5 tabular-nums">
-                    {unlockedCount} / {totalCount} Unlocked
+                    {unlockedCount} / {totalCount} {ui.common.unlocked}
                   </p>
                 </div>
                 <span className="font-mono-num text-base sm:text-lg font-extrabold text-[#B6F36A] tabular-nums">
@@ -181,18 +253,28 @@ export function AchievementsPage() {
         </div>
       </section>
 
-      {/* Main Split: Left Filters + Next Reward | Right Category Strip + Badge Grid */}
+      {/* Main Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT RAIL */}
         <aside className="lg:col-span-3 space-y-5">
-          {/* Status & Rarity Filter Panel */}
           <div className="sq-kit-card rounded-2xl p-4 space-y-4">
             <div className="space-y-1.5" role="group" aria-label="Filter by badge unlock status">
               {(
                 [
-                  { id: 'all', label: 'All Badges', count: totalCount, icon: Sparkles },
-                  { id: 'unlocked', label: 'Unlocked', count: unlockedCount, icon: CheckCircle2 },
-                  { id: 'locked', label: 'Locked', count: lockedCount, icon: Lock },
+                  {
+                    id: 'all',
+                    label: t({
+                      en: 'All Badges',
+                      ar: 'جميع الأوسمة',
+                      fr: 'Tous les badges',
+                      es: 'Todas las insignias',
+                      de: 'Alle Abzeichen',
+                      tr: 'Tüm Rozetler',
+                    }),
+                    count: totalCount,
+                    icon: Sparkles,
+                  },
+                  { id: 'unlocked', label: ui.common.unlocked, count: unlockedCount, icon: CheckCircle2 },
+                  { id: 'locked', label: ui.common.locked, count: lockedCount, icon: Lock },
                 ] as const
               ).map((row) => {
                 const Icon = row.icon;
@@ -226,7 +308,14 @@ export function AchievementsPage() {
 
             <div className="pt-3 border-t border-white/10">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] px-2 mb-2">
-                By Rarity
+                {t({
+                  en: 'By Rarity',
+                  ar: 'حسب الندرة',
+                  fr: 'Par rareté',
+                  es: 'Por rareza',
+                  de: 'Nach Seltenheit',
+                  tr: 'Nadirliğe Göre',
+                })}
               </p>
               <div className="space-y-1" role="group" aria-label="Filter by rarity">
                 {RARITIES.map((rarity) => {
@@ -252,7 +341,7 @@ export function AchievementsPage() {
                           }}
                           aria-hidden="true"
                         />
-                        <span>{rarity}</span>
+                        <span>{translateRarity(rarity, preferredLanguage)}</span>
                       </span>
                       <span className="font-mono-num text-xs text-[#9CA3AF]">
                         {rarityCounts[rarity]}
@@ -264,7 +353,7 @@ export function AchievementsPage() {
             </div>
           </div>
 
-          {/* Next Reward Panel with Mystery Box Illustration */}
+          {/* Next Reward Panel */}
           <div className="sq-card-gold rounded-2xl p-5 text-center relative overflow-hidden">
             <div
               className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-36 h-36 rounded-full bg-[#F59E0B]/22 blur-2xl"
@@ -284,19 +373,45 @@ export function AchievementsPage() {
               </div>
               <div>
                 <h2 className="font-display text-base font-bold text-[#F3F4F6]">
-                  Next Reward
+                  {t({
+                    en: 'Next Reward',
+                    ar: 'المكافأة القادمة',
+                    fr: 'Prochaine récompense',
+                    es: 'Próxima recompensa',
+                    de: 'Nächste Belohnung',
+                    tr: 'Sonraki Ödül',
+                  })}
                 </h2>
                 <p className="text-xs font-semibold text-[#DDD6FE] mt-0.5">
-                  {nextMilestone.title} (+{nextMilestone.xpReward} XP)
+                  {nextMilestone.title} (+{nextMilestone.xpReward} {ui.common.xp})
                 </p>
                 <p className="text-xs text-[#9CA3AF] mt-1 leading-relaxed">
                   {claimableMilestone
-                    ? 'Milestone reached! Claim your special XP reward now.'
+                    ? t({
+                        en: 'Milestone reached! Claim your special XP reward now.',
+                        ar: 'وصلت إلى الهدف! استلم مكافأة نقاط الخبرة الخاصة الآن.',
+                        fr: 'Palier atteint ! Réclamez votre récompense XP maintenant.',
+                        es: '¡Meta alcanzada! Reclama tu recompensa especial de XP ahora.',
+                        de: 'Meilenstein erreicht! Hol dir jetzt deine XP-Belohnung.',
+                        tr: 'Hedefe ulaşıldı! Özel XP ödülünü şimdi al.',
+                      })
                     : allRewardsClaimed
-                    ? 'All badge milestone rewards claimed!'
-                    : `Unlock ${remainingToReward} more badge${
-                        remainingToReward === 1 ? '' : 's'
-                      } to claim a Special Reward!`}
+                    ? t({
+                        en: 'All badge milestone rewards claimed!',
+                        ar: 'تم استلام جميع مكافآت معالم الأوسمة!',
+                        fr: 'Toutes les récompenses de paliers ont été réclamées !',
+                        es: '¡Todas las recompensas de hitos reclamadas!',
+                        de: 'Alle Abzeichen-Belohnungen abgeholt!',
+                        tr: 'Tüm rozet dönüm noktası ödülleri alındı!',
+                      })
+                    : t({
+                        en: `Unlock ${remainingToReward} more badge${remainingToReward === 1 ? '' : 's'} to claim a Special Reward!`,
+                        ar: `افتح ${remainingToReward} أوسمة إضافية لاستلام المكافأة الخاصة!`,
+                        fr: `Débloquez encore ${remainingToReward} badge(s) pour réclamer une récompense !`,
+                        es: `¡Desbloquea ${remainingToReward} insignia(s) más para reclamar una recompensa!`,
+                        de: `Schalte noch ${remainingToReward} Abzeichen für die Sonderbelohnung frei!`,
+                        tr: `Özel ödül için ${remainingToReward} rozet daha aç!`,
+                      })}
                 </p>
               </div>
 
@@ -304,7 +419,14 @@ export function AchievementsPage() {
                 <XpProgressTrack
                   variant="compact"
                   percent={rewardProgressPct}
-                  currentValueLabel="Milestone"
+                  currentValueLabel={t({
+                    en: 'Milestone',
+                    ar: 'المعلم',
+                    fr: 'Palier',
+                    es: 'Hito',
+                    de: 'Meilenstein',
+                    tr: 'Hedef',
+                  })}
                   targetValueLabel={`${Math.min(unlockedCount, nextMilestone.threshold)} / ${
                     nextMilestone.threshold
                   }`}
@@ -318,16 +440,24 @@ export function AchievementsPage() {
                   className="sq-btn-primary w-full min-h-[42px] px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2"
                 >
                   <Gift className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
-                  <span>Claim +{claimableMilestone.xpReward} XP</span>
+                  <span>
+                    {t({
+                      en: `Claim +${claimableMilestone.xpReward} XP`,
+                      ar: `استلام +${claimableMilestone.xpReward} XP`,
+                      fr: `Réclamer +${claimableMilestone.xpReward} XP`,
+                      es: `Reclamar +${claimableMilestone.xpReward} XP`,
+                      de: `+${claimableMilestone.xpReward} XP abholen`,
+                      tr: `+${claimableMilestone.xpReward} XP Al`,
+                    })}
+                  </span>
                 </button>
               )}
             </div>
           </div>
         </aside>
 
-        {/* RIGHT MAIN AREA */}
         <div className="lg:col-span-9 space-y-5">
-          {/* Category Filter Bar with Extracted 3D Icons */}
+          {/* Category Filter Bar */}
           <div
             role="group"
             aria-label="Filter badges by category"
@@ -347,7 +477,7 @@ export function AchievementsPage() {
                   }`}
                 >
                   <AssetIcon name={tab.asset} size="xs" glow={active ? 'lime' : 'purple'} />
-                  <span>{tab.label}</span>
+                  <span>{translateTriOrMulti(preferredLanguage, tab.labels)}</span>
                 </button>
               );
             })}
@@ -358,9 +488,30 @@ export function AchievementsPage() {
             <EmptyState
               icon={Sparkles}
               illustration="/assets/illustrations/ill-checklist-verified.webp"
-              title="No badges match these filters"
-              description="Reset your status, rarity, or category filters to explore every collectible badge."
-              actionLabel="Show All Badges"
+              title={t({
+                en: 'No badges match these filters',
+                ar: 'لا توجد أوسمة مطابقة للفلاتر المختارة',
+                fr: 'Aucun badge ne correspond à ces filtres',
+                es: 'Ninguna insignia coincide con estos filtros',
+                de: 'Keine Abzeichen für diese Filter gefunden',
+                tr: 'Bu filtrelere uyan rozet yok',
+              })}
+              description={t({
+                en: 'Reset your status, rarity, or category filters to explore every collectible badge.',
+                ar: 'أعد ضبط فلاتر الحالة أو الندرة أو الفئة لعرض جميع الأوسمة.',
+                fr: 'Réinitialisez vos filtres pour explorer tous les badges.',
+                es: 'Restablece los filtros para explorar todas las insignias.',
+                de: 'Setze die Filter zurück, um alle sammelbaren Abzeichen anzuzeigen.',
+                tr: 'Tüm rozetleri görmek için durum, nadirlik ve kategori filtrelerini sıfırla.',
+              })}
+              actionLabel={t({
+                en: 'Show All Badges',
+                ar: 'عرض كل الأوسمة',
+                fr: 'Afficher tous les badges',
+                es: 'Mostrar todas las insignias',
+                de: 'Alle Abzeichen anzeigen',
+                tr: 'Tüm Rozetleri Göster',
+              })}
               onAction={() => {
                 setStatusFilter('all');
                 setRarityFilter('All');
@@ -369,16 +520,17 @@ export function AchievementsPage() {
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {filteredAchievements.map((ach) => {
-                const progress = getAchievementProgress(ach, profile);
+              {filteredAchievements.map((rawAch) => {
+                const ach = getLocalizedAchievement(rawAch, preferredLanguage);
+                const progress = getAchievementProgress(rawAch, profile);
                 const theme = RARITY_THEMES[ach.rarity];
 
                 return (
                   <button
                     key={ach.id}
                     type="button"
-                    onClick={() => setSelectedAchievement(ach)}
-                    className={`group text-left rounded-2xl border p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden transition-all duration-200 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-[#8B5CF6] ${
+                    onClick={() => setSelectedAchievement(rawAch)}
+                    className={`group text-start rounded-2xl border p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden transition-all duration-200 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-[#8B5CF6] ${
                       progress.unlocked
                         ? `bg-gradient-to-b ${theme.cardBg} ${theme.cardBorder} shadow-[0_14px_30px_-14px_rgba(0,0,0,0.85)]`
                         : 'bg-gradient-to-b from-[#131932]/90 to-[#0B0F1E]/95 border-white/10 hover:border-[#8B5CF6]/45'
@@ -392,29 +544,27 @@ export function AchievementsPage() {
                       />
                     )}
 
-                    {/* Top-Right Status Seal */}
                     <div className="relative z-10 flex items-center justify-between w-full mb-2">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                        {ach.category}
+                        {categoryLabelMap[ach.category] ?? ach.category}
                       </span>
                       {progress.unlocked ? (
                         <span
                           className="w-6 h-6 rounded-full bg-[#B6F36A] text-[#0B0F1E] flex items-center justify-center shadow-[0_0_12px_rgba(182,243,106,0.75)]"
-                          aria-label="Unlocked"
+                          aria-label={ui.common.unlocked}
                         >
                           <Check className="w-3.5 h-3.5 stroke-[3]" />
                         </span>
                       ) : (
                         <span
                           className="w-6 h-6 rounded-full bg-[#1C233D] border border-white/15 text-[#9CA3AF] flex items-center justify-center"
-                          aria-label="Locked"
+                          aria-label={ui.common.locked}
                         >
                           <Lock className="w-3 h-3" />
                         </span>
                       )}
                     </div>
 
-                    {/* Centered Collectible Artwork + Rarity Tag + Copy */}
                     <div className="relative z-10 flex flex-col items-center text-center my-2">
                       <div className="transition-transform duration-300 group-hover:scale-105">
                         <BadgeArtworkSvg
@@ -432,7 +582,7 @@ export function AchievementsPage() {
                             : 'bg-white/5 text-[#9CA3AF] border-white/15'
                         }`}
                       >
-                        {ach.rarity}
+                        {translateRarity(ach.rarity, preferredLanguage)}
                       </span>
 
                       <h3 className="font-display text-sm sm:text-base font-bold text-[#F3F4F6] mt-2.5 leading-snug">
@@ -443,12 +593,11 @@ export function AchievementsPage() {
                       </p>
                     </div>
 
-                    {/* Bottom Reward (Unlocked) or Progress Bar (Locked) */}
                     <div className="relative z-10 mt-4 pt-3 border-t border-white/10 w-full flex justify-center">
                       {progress.unlocked ? (
                         <KitStatChip
                           icon="sq-emblem-3d"
-                          label={`+${ach.xpBonus} XP`}
+                          label={`+${ach.xpBonus} ${ui.common.xp}`}
                           tone="lime"
                         />
                       ) : (
@@ -470,8 +619,8 @@ export function AchievementsPage() {
         </div>
       </div>
 
-      {/* Detailed Collectible Badge Modal with 3D Pedestal Showcase */}
-      {selectedAchievement && selectedProgress && (
+      {/* Detailed Collectible Badge Modal */}
+      {selectedAchievement && localizedSelected && selectedProgress && (
         <div
           role="dialog"
           aria-modal="true"
@@ -492,12 +641,13 @@ export function AchievementsPage() {
                     RARITY_THEMES[selectedAchievement.rarity].tagClass
                   }`}
                 >
-                  {selectedAchievement.rarity} · {selectedAchievement.category}
+                  {translateRarity(selectedAchievement.rarity, preferredLanguage)} ·{' '}
+                  {categoryLabelMap[selectedAchievement.category] ?? selectedAchievement.category}
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelectedAchievement(null)}
-                  aria-label="Close badge details"
+                  aria-label={ui.common.close}
                   className="w-9 h-9 rounded-xl border border-white/10 bg-[#0D1322]/80 flex items-center justify-center text-[#9CA3AF] hover:text-white"
                 >
                   <X className="w-4 h-4" />
@@ -521,24 +671,42 @@ export function AchievementsPage() {
                   id="badge-modal-title"
                   className="font-display text-xl sm:text-2xl font-extrabold text-[#F3F4F6] mt-4"
                 >
-                  {selectedAchievement.title}
+                  {localizedSelected.title}
                 </h2>
                 <p className="text-sm text-[#D1D5DB] mt-2 leading-relaxed">
-                  {selectedAchievement.description}
+                  {localizedSelected.description}
                 </p>
 
-                <div className="w-full mt-5 rounded-2xl border border-white/10 bg-[#0C1122]/90 p-4 space-y-3 text-left">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#9CA3AF]">Unlock Requirement</span>
+                <div className="w-full mt-5 rounded-2xl border border-white/10 bg-[#0C1122]/90 p-4 space-y-3 text-start">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#9CA3AF]">
+                      {t({
+                        en: 'Unlock Requirement',
+                        ar: 'شرط الفتح',
+                        fr: 'Condition',
+                        es: 'Requisito',
+                        de: 'Voraussetzung',
+                        tr: 'Açma Koşulu',
+                      })}
+                    </span>
                     <span className="font-semibold text-[#F3F4F6]">
-                      {selectedAchievement.criteriaLabel}
+                      {localizedSelected.criteriaLabel}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#9CA3AF]">Completion Reward</span>
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#9CA3AF]">
+                      {t({
+                        en: 'Completion Reward',
+                        ar: 'مكافأة الإنجاز',
+                        fr: 'Récompense',
+                        es: 'Recompensa',
+                        de: 'Belohnung',
+                        tr: 'Ödül',
+                      })}
+                    </span>
                     <KitStatChip
                       icon="sq-emblem-3d"
-                      label={`+${selectedAchievement.xpBonus} XP`}
+                      label={`+${selectedAchievement.xpBonus} ${ui.common.xp}`}
                       tone="lime"
                     />
                   </div>
@@ -546,7 +714,7 @@ export function AchievementsPage() {
                     variant="compact"
                     percent={selectedProgress.percent}
                     currentValueLabel={
-                      selectedProgress.unlocked ? 'Unlocked' : 'In Progress'
+                      selectedProgress.unlocked ? ui.common.unlocked : ui.common.inProgress
                     }
                     targetValueLabel={`${selectedProgress.current} / ${selectedProgress.target}`}
                   />
@@ -558,7 +726,7 @@ export function AchievementsPage() {
                     onClick={() => setSelectedAchievement(null)}
                     className="sq-glass-btn flex-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold text-[#F3F4F6]"
                   >
-                    Close
+                    {ui.common.close}
                   </button>
                   <button
                     type="button"
@@ -569,10 +737,8 @@ export function AchievementsPage() {
                     }}
                     className="sq-btn-primary flex-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                   >
-                    <span>
-                      {ROUTE_ACTION_LABELS[selectedAchievement.actionRoute] ?? 'Open'}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{routeActionLabels[selectedAchievement.actionRoute] ?? ui.nav.dashboard}</span>
+                    <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -583,3 +749,4 @@ export function AchievementsPage() {
     </div>
   );
 }
+

@@ -1,39 +1,37 @@
 import React from 'react';
 import { Award, Briefcase, Compass, Crown, GraduationCap, Radar, Sparkles, User } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
+import { getUiCopy } from '../../lib/i18n';
 import type { ViewRoute } from '../../types/skillquest';
 
-const LEARN_GROUP_ITEMS: {
-  id: ViewRoute;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'explore', label: 'Explore Skills', Icon: Compass },
-  { id: 'my-learning', label: 'My Learning', Icon: GraduationCap },
-  { id: 'skill-map', label: 'Skill Map', Icon: Radar },
-  { id: 'assessment', label: 'Skill Assessment', Icon: Sparkles },
-];
-
-const PROGRESS_GROUP_ITEMS: {
-  id: ViewRoute;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'portfolio', label: 'Portfolio', Icon: Briefcase },
-  { id: 'achievements', label: 'Achievements', Icon: Award },
-  { id: 'levels', label: 'Level & Ranks', Icon: Crown },
-  { id: 'profile', label: 'Profile', Icon: User },
-];
-
 export function WorkspaceSectionNav({ group }: { group: 'learn' | 'progress' }) {
-  const { currentView, navigate } = useSkillQuest();
-  const items = group === 'learn' ? LEARN_GROUP_ITEMS : PROGRESS_GROUP_ITEMS;
+  const { currentView, navigate, preferredLanguage } = useSkillQuest();
+  const copy = getUiCopy(preferredLanguage);
+
+  const items: {
+    id: ViewRoute;
+    label: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }[] =
+    group === 'learn'
+      ? [
+          { id: 'explore', label: copy.nav.exploreSkills, Icon: Compass },
+          { id: 'my-learning', label: copy.nav.myLearning, Icon: GraduationCap },
+          { id: 'skill-map', label: copy.nav.skillMap, Icon: Radar },
+          { id: 'assessment', label: copy.nav.assessment, Icon: Sparkles },
+        ]
+      : [
+          { id: 'portfolio', label: copy.nav.portfolio, Icon: Briefcase },
+          { id: 'achievements', label: copy.nav.achievements, Icon: Award },
+          { id: 'levels', label: copy.nav.levels, Icon: Crown },
+          { id: 'profile', label: copy.nav.profile, Icon: User },
+        ];
 
   return (
     <div className="max-w-full overflow-x-auto pb-1">
       <div
         role="navigation"
-        aria-label={group === 'learn' ? 'Learning tools' : 'Progress and portfolio sections'}
+        aria-label={group === 'learn' ? copy.nav.learningTools : copy.nav.progressIdentity}
         className="inline-flex items-center gap-1.5 p-1 rounded-2xl sq-tab-group"
       >
         {items.map(({ id, label, Icon }) => {

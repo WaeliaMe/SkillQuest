@@ -1,5 +1,9 @@
 import React from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { useSkillQuest } from '../../context/SkillQuestContext';
+import { getLocalizedQuest } from '../../data/catalog';
+import { getUiCopy } from '../../lib/i18n';
+import { translateTriOrMulti } from '../../lib/languages';
 import { Quest } from '../../types/skillquest';
 import {
   AssetIcon,
@@ -23,8 +27,11 @@ export function QuestCard({
   checkedCount,
   onOpen,
 }: QuestCardProps) {
+  const { preferredLanguage } = useSkillQuest();
+  const copy = getUiCopy(preferredLanguage);
+  const locQuest = getLocalizedQuest(quest, preferredLanguage);
   const pedestalSpriteSrc = getQuestPedestalSpritePath(quest.id, quest.categoryId);
-  const totalReqs = quest.requirements.length;
+  const totalReqs = locQuest.requirements.length;
   const inProgress = !completed && checkedCount > 0;
   const stepPercent = completed
     ? 100
@@ -33,20 +40,41 @@ export function QuestCard({
     : 0;
 
   const ctaLabel = completed
-    ? 'Review Quest'
+    ? translateTriOrMulti(preferredLanguage, {
+        en: 'Review Quest',
+        ar: 'مراجعة المهمة',
+        fr: 'Revoir la quête',
+        es: 'Revisar misión',
+        de: 'Quest ansehen',
+        tr: 'Görevi İncele',
+      })
     : inProgress
-    ? 'Continue Quest'
-    : 'Start Quest';
+    ? translateTriOrMulti(preferredLanguage, {
+        en: 'Continue Quest',
+        ar: 'متابعة المهمة',
+        fr: 'Continuer',
+        es: 'Continuar misión',
+        de: 'Quest fortsetzen',
+        tr: 'Göreve Devam Et',
+      })
+    : translateTriOrMulti(preferredLanguage, {
+        en: 'Start Quest',
+        ar: 'ابدأ المهمة',
+        fr: 'Démarrer',
+        es: 'Iniciar misión',
+        de: 'Quest starten',
+        tr: 'Göreve Başla',
+      });
 
   return (
     <article
-      onClick={() => onOpen(quest.id)}
+      onClick={() => onOpen(locQuest.id)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onOpen(quest.id);
+          onOpen(locQuest.id);
         }
       }}
       className={`sq-card-interactive rounded-2xl p-4 sm:p-5 flex flex-col justify-between cursor-pointer group relative overflow-hidden ${
@@ -60,31 +88,36 @@ export function QuestCard({
       />
 
       <div className="relative z-10">
-        {/* Top Row: Category Badge (+ Daily/Done) left, +XP pill right */}
         <div className="flex items-center justify-between gap-2 mb-3.5">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <KitCategoryBadge categoryId={quest.categoryId} />
-            {quest.isDailyQuest && (
+            <KitCategoryBadge categoryId={locQuest.categoryId} />
+            {locQuest.isDailyQuest && (
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B6F36A] bg-[#0B1218]/90 border border-[#B6F36A]/45 px-2 py-0.5 rounded-full">
-                Daily
+                {translateTriOrMulti(preferredLanguage, {
+                  en: 'Daily',
+                  ar: 'يومية',
+                  fr: 'Quotidienne',
+                  es: 'Diaria',
+                  de: 'Täglich',
+                  tr: 'Günlük',
+                })}
               </span>
             )}
             {completed && (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#B6F36A] bg-[#0B1218]/85 border border-[#B6F36A]/35 px-2 py-0.5 rounded-full">
                 <CheckCircle2 className="w-3 h-3" />
-                Done
+                {copy.checkIn.done}
               </span>
             )}
           </div>
           <KitStatChip
             icon={completed ? 'verified-shield' : 'sq-emblem-3d'}
-            label={`+${quest.xpReward} XP`}
+            label={`+${locQuest.xpReward} XP`}
             tone="lime"
             className="shrink-0"
           />
         </div>
 
-        {/* Side-by-side 3D Pedestal Artwork + Quest Details */}
         <div className="flex items-center gap-3.5 sm:gap-4">
           <div className="relative w-24 h-24 sm:w-28 sm:h-24 flex items-center justify-center shrink-0">
             <div
@@ -105,33 +138,38 @@ export function QuestCard({
 
           <div className="min-w-0 flex-1">
             <h3 className="font-display text-[15px] sm:text-base font-bold text-[#F3F4F6] group-hover:text-white transition-colors leading-snug">
-              {quest.title}
+              {locQuest.title}
             </h3>
             <p className="text-xs text-[#9CA3AF] mt-1.5 leading-relaxed line-clamp-2 sm:line-clamp-3">
-              {quest.summary}
+              {locQuest.summary}
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-2.5">
-              <KitDifficultyBadge difficulty={quest.difficulty} />
+              <KitDifficultyBadge difficulty={locQuest.difficulty} />
               <span aria-hidden="true" className="text-white/20 text-xs">
                 |
               </span>
-              <KitStatChip icon="clock" label={`${quest.estimatedMinutes} min`} />
+              <KitStatChip icon="clock" label={`${locQuest.estimatedMinutes} ${copy.common.minutes}`} />
             </div>
           </div>
         </div>
 
-        {/* Checklist Progress Track */}
         <div className="mt-4">
           <XpProgressTrack
             variant="compact"
             percent={stepPercent}
-            currentValueLabel="Checklist"
-            targetValueLabel={`${checkedCount}/${totalReqs} steps`}
+            currentValueLabel={translateTriOrMulti(preferredLanguage, {
+              en: 'Checklist',
+              ar: 'قائمة التحقق',
+              fr: 'Étapes',
+              es: 'Lista',
+              de: 'Checkliste',
+              tr: 'Liste',
+            })}
+            targetValueLabel={`${checkedCount}/${totalReqs} ${copy.classroom.stepsLabel}`}
           />
         </div>
       </div>
 
-      {/* Footer CTA */}
       <div className="relative z-10 mt-4 pt-3.5 border-t border-[#8B5CF6]/20 flex items-center justify-between gap-2.5">
         <span className="inline-flex items-center gap-1.5 text-xs text-[#D1D5DB] min-w-0">
           <AssetIcon
@@ -140,7 +178,16 @@ export function QuestCard({
             glow="none"
           />
           <span className="truncate">
-            {completed ? 'Deliverable logged' : `${totalReqs} requirements`}
+            {completed
+              ? translateTriOrMulti(preferredLanguage, {
+                  en: 'Deliverable logged',
+                  ar: 'تم توثيق الإنجاز',
+                  fr: 'Livrable enregistré',
+                  es: 'Entregable guardado',
+                  de: 'Ergebnis gespeichert',
+                  tr: 'Çıktı kaydedildi',
+                })
+              : `${totalReqs} ${copy.classroom.stepsLabel}`}
           </span>
         </span>
         <span
@@ -151,7 +198,7 @@ export function QuestCard({
           }`}
         >
           {ctaLabel}
-          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 rtl:rotate-180" />
         </span>
       </div>
     </article>
@@ -171,7 +218,10 @@ export function DailyQuestSpotlightCard({
   checkedCount,
   onStart,
 }: DailyQuestSpotlightCardProps) {
-  const totalReqs = quest.requirements.length;
+  const { preferredLanguage } = useSkillQuest();
+  const copy = getUiCopy(preferredLanguage);
+  const locQuest = getLocalizedQuest(quest, preferredLanguage);
+  const totalReqs = locQuest.requirements.length;
   const stepPercent = completed
     ? 100
     : totalReqs > 0
@@ -194,7 +244,7 @@ export function DailyQuestSpotlightCard({
               }`}
             />
             <img
-              src={getQuestPedestalSpritePath(quest.id, quest.categoryId)}
+              src={getQuestPedestalSpritePath(locQuest.id, locQuest.categoryId)}
               alt=""
               aria-hidden="true"
               loading="lazy"
@@ -207,18 +257,25 @@ export function DailyQuestSpotlightCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#DDD6FE]">
-                Daily Quest
+                {translateTriOrMulti(preferredLanguage, {
+                  en: 'Daily Quest',
+                  ar: 'مهمة اليوم',
+                  fr: 'Quête du jour',
+                  es: 'Misión diaria',
+                  de: 'Tages-Quest',
+                  tr: 'Günlük Görev',
+                })}
               </span>
-              <KitCategoryBadge categoryId={quest.categoryId} />
-              <KitDifficultyBadge difficulty={quest.difficulty} />
-              <KitStatChip icon="clock" label={`${quest.estimatedMinutes} min`} />
+              <KitCategoryBadge categoryId={locQuest.categoryId} />
+              <KitDifficultyBadge difficulty={locQuest.difficulty} />
+              <KitStatChip icon="clock" label={`${locQuest.estimatedMinutes} ${copy.common.minutes}`} />
             </div>
 
             <h2 className="text-lg sm:text-xl font-bold text-[#F3F4F6] mt-2">
-              {quest.title}
+              {locQuest.title}
             </h2>
             <p className="text-sm text-[#9CA3AF] mt-1 leading-relaxed max-w-2xl">
-              {quest.summary}
+              {locQuest.summary}
             </p>
 
             {(checkedCount > 0 || completed) && (
@@ -226,8 +283,15 @@ export function DailyQuestSpotlightCard({
                 <XpProgressTrack
                   variant="compact"
                   percent={stepPercent}
-                  currentValueLabel="Quest Readiness"
-                  targetValueLabel={`${checkedCount}/${totalReqs} steps`}
+                  currentValueLabel={translateTriOrMulti(preferredLanguage, {
+                    en: 'Quest Readiness',
+                    ar: 'جاهزية المهمة',
+                    fr: 'Avancement',
+                    es: 'Progreso',
+                    de: 'Fortschritt',
+                    tr: 'Hazırlık',
+                  })}
+                  targetValueLabel={`${checkedCount}/${totalReqs} ${copy.classroom.stepsLabel}`}
                 />
               </div>
             )}
@@ -237,21 +301,42 @@ export function DailyQuestSpotlightCard({
         <div className="flex sm:flex-row md:flex-col items-center md:items-end justify-between gap-3 shrink-0">
           <KitStatChip
             icon="sq-emblem-3d"
-            label={`+${quest.xpReward} XP`}
+            label={`+${locQuest.xpReward} XP`}
             tone="lime"
             className="px-3 py-1 text-xs"
           />
           <button
             type="button"
-            onClick={() => onStart(quest.id)}
+            onClick={() => onStart(locQuest.id)}
             className="sq-btn-primary text-sm font-semibold px-5 py-2.5 rounded-full inline-flex items-center gap-2 whitespace-nowrap"
           >
             {completed
-              ? 'Review Quest'
+              ? translateTriOrMulti(preferredLanguage, {
+                  en: 'Review Quest',
+                  ar: 'مراجعة المهمة',
+                  fr: 'Revoir',
+                  es: 'Revisar',
+                  de: 'Ansehen',
+                  tr: 'İncele',
+                })
               : checkedCount > 0
-              ? 'Continue Quest'
-              : 'Start Quest'}
-            <ArrowRight className="w-4 h-4" />
+              ? translateTriOrMulti(preferredLanguage, {
+                  en: 'Continue Quest',
+                  ar: 'متابعة المهمة',
+                  fr: 'Continuer',
+                  es: 'Continuar',
+                  de: 'Fortsetzen',
+                  tr: 'Devam Et',
+                })
+              : translateTriOrMulti(preferredLanguage, {
+                  en: 'Start Quest',
+                  ar: 'ابدأ المهمة',
+                  fr: 'Démarrer',
+                  es: 'Iniciar',
+                  de: 'Starten',
+                  tr: 'Başla',
+                })}
+            <ArrowRight className="w-4 h-4 rtl:rotate-180" />
           </button>
         </div>
       </div>

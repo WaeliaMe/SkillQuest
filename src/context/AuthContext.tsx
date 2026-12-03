@@ -1,5 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import { auth, googleProvider } from '../lib/firebase';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 
 export interface UserProfileRecord {
@@ -39,12 +46,15 @@ export interface ProfileUpdateInput {
 
 interface AuthContextValue {
   isConfigured: boolean;
+  isGoogleConfigured: boolean;
   loading: boolean;
   user: User | null;
+  googleUser: FirebaseUser | null;
   session: Session | null;
   profileRecord: UserProfileRecord | null;
   isAuthenticated: boolean;
   isPasswordRecovery: boolean;
+  signInWithGoogle: () => Promise<AuthActionResult>;
   signInWithEmail: (email: string, password: string) => Promise<AuthActionResult>;
   signUpWithEmail: (input: SignUpInput) => Promise<AuthActionResult>;
   signOut: () => Promise<AuthActionResult>;
@@ -93,9 +103,10 @@ function buildFallbackDisplayName(user: User): string {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [loading, setLoading] = useState<boolean>(true);
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
+  const [googleUser, setGoogleUser] = useState<FirebaseUser | null>(null);
   const [profileRecord, setProfileRecord] = useState<UserProfileRecord | null>(null);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
 
@@ -114,7 +125,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return data as UserProfileRecord;
     }
 
-    // Backfill profile if user existed prior to trigger setup
     const emailPrefix = (authUser.email ?? 'learner').split('@')[0] ?? 'learner';
     const defaultHandle = `${sanitizeHandle(emailPrefix, authUser.id)}-${authUser.id
       .replace(/-/g, '')
@@ -142,6 +152,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return (inserted as UserProfileRecord) ?? null;
   }, []);
 
+  // Listen to Firebase Google Auth state
+  useEffect(() => {
+    let settled = false;
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setGoogleUser(fbUser);
+      if (!settled) {
+        settled = true;
+        if (!isSupabaseConfigured) {
+          setLoading(false);
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Listen to optional Supabase Auth state
   useEffect(() => {
     const client = supabase;
     if (!client || !isSupabaseConfigured) {
@@ -209,10 +235,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [fetchOrCreateProfile]);
 
+  const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      setGoogleUser(result.user);
+      return { error: null };
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return { error: 'Google sign-in popup was closed before finishing.' };
+      }
+      if (code === 'auth/popup-blocked') {
+        return { error: 'Please allow popups in your browser to sign in with Google.' };
+      }
+      if (code === 'auth/unauthorized-domain') {
+        return { error: 'This domain is not authorized for Google Sign-In in Firebase Console yet.' };
+      }
+      const message = err instanceof Error ? err.message : 'Unable to sign in with Google.';
+      return { error: message };
+    }
+  }, []);
+
   const signInWithEmail = useCallback(
     async (rawEmail: string, password: string): Promise<AuthActionResult> => {
       if (!supabase || !isSupabaseConfigured) {
-        return { error: 'Authentication service is not configured.' };
+        return { error: 'Email sign-in is not configured. Use Pi Network or Google Sign-In.' };
       }
       const email = rawEmail.trim().toLowerCase();
       if (!EMAIL_PATTERN.test(email)) {
@@ -242,7 +289,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUpWithEmail = useCallback(
     async ({ email: rawEmail, password, fullName }: SignUpInput): Promise<AuthActionResult> => {
       if (!supabase || !isSupabaseConfigured) {
-        return { error: 'Authentication service is not configured.' };
+        return { error: 'Email sign-up is not configured. Use Pi Network or Google Sign-In.' };
       }
       const email = rawEmail.trim().toLowerCase();
       const trimmedName = fullName.trim();
@@ -274,7 +321,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: error.message };
       }
 
-      // Supabase returns empty identities array if email already exists when confirmation is enabled
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         return { error: 'An account with this email already exists. Please sign in instead.' };
       }
@@ -293,23 +339,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
-    if (!supabase || !isSupabaseConfigured) {
-      return { error: null };
+    let firstError: string | null = null;
+    try {
+      await firebaseSignOut(auth);
+      setGoogleUser(null);
+    } catch (err) {
+      firstError = err instanceof Error ? err.message : 'Unable to sign out of Google.';
     }
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      return { error: error.message };
+    if (supabase && isSupabaseConfigured) {
+      const { error } = await supabase.auth.signOut();
+      if (error && !firstError) {
+        firstError = error.message;
+      }
     }
     setSession(null);
     setUser(null);
     setProfileRecord(null);
     setIsPasswordRecovery(false);
-    return { error: null };
+    return { error: firstError };
   }, []);
 
   const resetPassword = useCallback(async (rawEmail: string): Promise<AuthActionResult> => {
     if (!supabase || !isSupabaseConfigured) {
-      return { error: 'Authentication service is not configured.' };
+      return { error: 'Email password reset is not configured.' };
     }
     const email = rawEmail.trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) {
@@ -329,7 +381,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updatePassword = useCallback(async (newPassword: string): Promise<AuthActionResult> => {
     if (!supabase || !isSupabaseConfigured) {
-      return { error: 'Authentication service is not configured.' };
+      return { error: 'Password update is not configured.' };
     }
     if (newPassword.length < 6) {
       return { error: 'New password must be at least 6 characters.' };
@@ -355,7 +407,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updates: ProfileUpdateInput
     ): Promise<{ data: UserProfileRecord | null; error: string | null }> => {
       if (!supabase || !isSupabaseConfigured || !user) {
-        return { data: null, error: 'You must be signed in to update your profile.' };
+        return { data: null, error: 'You must be signed in with email to update Supabase profile.' };
       }
 
       const payload: Record<string, string | null> = {};
@@ -425,12 +477,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       isConfigured: isSupabaseConfigured,
+      isGoogleConfigured: true,
       loading,
       user,
+      googleUser,
       session,
       profileRecord,
-      isAuthenticated: Boolean(session?.user),
+      isAuthenticated: Boolean(session?.user || googleUser),
       isPasswordRecovery,
+      signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
       signOut,
@@ -443,9 +498,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       loading,
       user,
+      googleUser,
       session,
       profileRecord,
       isPasswordRecovery,
+      signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
       signOut,

@@ -1,0 +1,1231 @@
+import type {
+  DifficultyLevel,
+  LearningLanguage,
+  StudioLearningMode,
+  TeachingCycleStage,
+  ViewRoute,
+} from '../types/skillquest';
+
+export interface UiCopy {
+  nav: {
+    home: string;
+    learn: string;
+    aiStudio: string;
+    quests: string;
+    portfolio: string;
+    dashboard: string;
+    myLearning: string;
+    skillMap: string;
+    assessment: string;
+    achievements: string;
+    levels: string;
+    profile: string;
+    tools: string;
+    learningTools: string;
+    progressIdentity: string;
+    getStarted: string;
+    account: string;
+    notificationsTitle: string;
+    markRead: string;
+    exploreSkills: string;
+  };
+  views: Record<ViewRoute, string>;
+  common: {
+    xp: string;
+    sqt: string;
+    level: string;
+    streak: string;
+    days: string;
+    day: string;
+    minutes: string;
+    lessons: string;
+    questsLabel: string;
+    startNow: string;
+    continueLearning: string;
+    openInAiStudio: string;
+    viewAll: string;
+    close: string;
+    save: string;
+    cancel: string;
+    submit: string;
+    completed: string;
+    inProgress: string;
+    locked: string;
+    unlocked: string;
+    active: string;
+    all: string;
+    searchPlaceholder: string;
+    curriculaCountBadge: string;
+    noResults: string;
+    resetDemo: string;
+    piNetwork: string;
+    googleAuth: string;
+    back: string;
+    next: string;
+    prev: string;
+    replay: string;
+  };
+  auth: {
+    signIn: string;
+    signUp: string;
+    signOut: string;
+    piSignIn: string;
+    googleSignIn: string;
+    emailLabel: string;
+    passwordLabel: string;
+    displayNameLabel: string;
+    welcomeBack: string;
+    createAccount: string;
+    piConnected: string;
+    googleConnected: string;
+    verifyEmailNotice: string;
+    recoveryTitle: string;
+    updatePassword: string;
+  };
+  onboarding: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    featuredTag: string;
+    curriculaAvailable: string;
+    chooseTrackCta: string;
+    startCurriculum: string;
+    signInPrompt: string;
+    signedInAs: string;
+  };
+  checkIn: {
+    title: string;
+    subtitle: string;
+    streakDaysLabel: string;
+    repairedLabel: string;
+    dailyBonusLabel: string;
+    claimToday: string;
+    claimedToday: string;
+    repairWithAd: string;
+    watchingAd: string;
+    adRewardNote: string;
+    chestReady: string;
+    done: string;
+    dayPrefix: string;
+    streakShield: string;
+    pioneerPass: string;
+    weeklyCheckInTitle: string;
+    openCalendar: string;
+    missNote: string;
+  };
+  mining: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    balanceLabel: string;
+    miningStreakLabel: string;
+    powerRateLabel: string;
+    claimDailyMining: string;
+    claimedMiningToday: string;
+    adBoostBtn: string;
+    adBoosting: string;
+    mysteryVaultBtn: string;
+    historyTitle: string;
+    emptyHistory: string;
+    piReadyTag: string;
+    ratePerTap: string;
+    nextMilestone: string;
+  };
+  classroom: {
+    askTeacher: string;
+    askPlaceholder: string;
+    sendQuestion: string;
+    voiceOn: string;
+    voiceMuted: string;
+    playing: string;
+    paused: string;
+    preparingVoice: string;
+    waitingSlide: string;
+    scenePrefix: string;
+    enterFullscreen: string;
+    exitFullscreen: string;
+    liveCaptions: string;
+    fullNotes: string;
+    mentorTip: string;
+    practiceTitle: string;
+    practiceSubtitle: string;
+    deliverableSteps: string;
+    yourSubmission: string;
+    submissionPlaceholder: string;
+    evaluateWithAi: string;
+    evaluating: string;
+    completeLessonBtn: string;
+    quickCheckTitle: string;
+    correctAnswer: string;
+    tryAgainAnswer: string;
+    analyticsTitle: string;
+    masteryGaugeLabel: string;
+    readinessBreakdown: string;
+    quizHistoryChart: string;
+    scoreLabel: string;
+    stepsLabel: string;
+    quizLabel: string;
+    draftLabel: string;
+    switchToLesson: string;
+    switchToPractice: string;
+    switchToDiscussion: string;
+    repeatScene: string;
+    speedLabel: string;
+    showSubtitles: string;
+    hideSubtitles: string;
+  };
+}
+
+const EN_COPY: UiCopy = {
+  nav: {
+    home: 'Home',
+    learn: 'Learn',
+    aiStudio: 'AI Studio',
+    quests: 'Quests',
+    portfolio: 'Portfolio',
+    dashboard: 'Dashboard',
+    myLearning: 'My Learning',
+    skillMap: 'Skill Map',
+    assessment: 'Skill Assessment',
+    achievements: 'Achievements',
+    levels: 'Level & Ranks',
+    profile: 'Profile',
+    tools: 'Tools',
+    learningTools: 'Learning Tools',
+    progressIdentity: 'Progress & Identity',
+    getStarted: 'Get Started',
+    account: 'Account',
+    notificationsTitle: 'Activity & Pi Notifications',
+    markRead: 'Mark read',
+    exploreSkills: 'Explore Curricula',
+  },
+  views: {
+    landing: 'Overview',
+    dashboard: 'Dashboard',
+    'skill-map': 'My Skill Map',
+    explore: 'Learn · Curricula',
+    'sub-skill': 'Active Lesson',
+    'my-learning': 'Learn · My Learning',
+    assessment: 'Learn · Skill Assessment',
+    quests: 'Quests',
+    'quest-detail': 'Quest Details',
+    portfolio: 'Project Portfolio',
+    achievements: 'Achievements & Badges',
+    levels: 'Level & Ranks',
+    profile: 'User Profile',
+    'ai-studio': 'AI Learning Studio',
+  },
+  common: {
+    xp: 'XP',
+    sqt: 'SQT',
+    level: 'Level',
+    streak: 'Streak',
+    days: 'days',
+    day: 'Day',
+    minutes: 'min',
+    lessons: 'Lessons',
+    questsLabel: 'Quests',
+    startNow: 'Start Learning',
+    continueLearning: 'Continue Learning',
+    openInAiStudio: 'Open in AI Studio',
+    viewAll: 'View All',
+    close: 'Close',
+    save: 'Save',
+    cancel: 'Cancel',
+    submit: 'Submit',
+    completed: 'Completed',
+    inProgress: 'In Progress',
+    locked: 'Locked',
+    unlocked: 'Unlocked',
+    active: 'Active',
+    all: 'All',
+    searchPlaceholder: 'Search curricula, tracks, or skills...',
+    curriculaCountBadge: '10 Focused Curricula',
+    noResults: 'No matching curricula or lessons found.',
+    resetDemo: 'Reset Demo Progress',
+    piNetwork: 'Pi Network',
+    googleAuth: 'Google',
+    back: 'Back',
+    next: 'Next',
+    prev: 'Previous',
+    replay: 'Replay',
+  },
+  auth: {
+    signIn: 'Sign In',
+    signUp: 'Create Account',
+    signOut: 'Sign Out',
+    piSignIn: 'Continue with Pi Network',
+    googleSignIn: 'Continue with Google',
+    emailLabel: 'Email Address',
+    passwordLabel: 'Password',
+    displayNameLabel: 'Display Name',
+    welcomeBack: 'Welcome back to SkillQuest',
+    createAccount: 'Create your learner account',
+    piConnected: 'Pi Network Connected',
+    googleConnected: 'Google Account Verified',
+    verifyEmailNotice: 'Verify your email to sync across devices.',
+    recoveryTitle: 'Set New Password',
+    updatePassword: 'Update Password',
+  },
+  onboarding: {
+    badge: 'Guided Start',
+    title: 'Choose Your Learning Curriculum',
+    subtitle: 'Pick one of our 10 focused curricula—starting with Leveled Languages, Business Management, and Programming.',
+    featuredTag: 'Featured',
+    curriculaAvailable: '10 Curated Curricula',
+    chooseTrackCta: 'Select a curriculum to begin immediately',
+    startCurriculum: 'Start Curriculum',
+    signInPrompt: 'Sign in with Pi Network (primary) or Google to save streaks & SQT rewards:',
+    signedInAs: 'Signed in as',
+  },
+  checkIn: {
+    title: 'Daily Streak & Check-In Vault',
+    subtitle: 'Claim daily XP + SQT tokens or watch a Pi Rewarded Ad to repair missed days.',
+    streakDaysLabel: 'Current Streak',
+    repairedLabel: 'Repaired Days',
+    dailyBonusLabel: 'Daily Bonus',
+    claimToday: "Claim Today's Check-In",
+    claimedToday: 'Checked In Today',
+    repairWithAd: 'Repair via Pi Ad',
+    watchingAd: 'Playing Pi Ad...',
+    adRewardNote: 'Pi Network Ad SDK restores missed streak days & awards bonus SQT.',
+    chestReady: '7-Day Chest Ready!',
+    done: 'Done',
+    dayPrefix: 'Day',
+    streakShield: 'Streak Shield',
+    pioneerPass: 'Pioneer Pass',
+    weeklyCheckInTitle: 'Weekly Streak Calendar',
+    openCalendar: 'Expand Check-In Vault',
+    missNote: 'Missed · Tap to Repair',
+  },
+  mining: {
+    badge: 'SkillQuest Token Hub',
+    title: 'Daily SQT Token Mining',
+    subtitle: 'Earn SkillQuest Tokens (SQT) alongside XP every day—boostable via Pi Ads & lesson mastery.',
+    balanceLabel: 'SQT Balance',
+    miningStreakLabel: 'Mining Streak',
+    powerRateLabel: 'Mining Rate',
+    claimDailyMining: 'Mine Daily SQT',
+    claimedMiningToday: 'Mined Today',
+    adBoostBtn: 'Boost +35 SQT (Pi Ad)',
+    adBoosting: 'Validating Pi Ad...',
+    mysteryVaultBtn: 'Open Vault (+15 SQT)',
+    historyTitle: 'Recent SQT Ledger',
+    emptyHistory: 'Claim your first daily mine or complete a lesson to mint SQT.',
+    piReadyTag: 'Pi Ecosystem Ready',
+    ratePerTap: 'SQT / session',
+    nextMilestone: 'Next Streak Multiplier',
+  },
+  classroom: {
+    askTeacher: 'Ask AI Teacher',
+    askPlaceholder: 'Ask a question about this slide or request another example...',
+    sendQuestion: 'Ask',
+    voiceOn: 'Voice On',
+    voiceMuted: 'Muted',
+    playing: 'Speaking',
+    paused: 'Paused',
+    preparingVoice: 'Preparing audio...',
+    waitingSlide: 'Preparing visual slide...',
+    scenePrefix: 'Slide',
+    enterFullscreen: 'Fullscreen',
+    exitFullscreen: 'Exit Fullscreen',
+    liveCaptions: 'Live Captions',
+    fullNotes: 'Full Lesson Notes',
+    mentorTip: 'Mentor Tip:',
+    practiceTitle: 'Applied Practice & Analytics',
+    practiceSubtitle: 'Review your readiness metrics, answer the quick check, and submit your practical deliverable for AI grading.',
+    deliverableSteps: 'Checklist Steps',
+    yourSubmission: 'Your Practical Deliverable',
+    submissionPlaceholder: 'Write your structured answer or solution here...',
+    evaluateWithAi: 'Evaluate & Grade with AI',
+    evaluating: 'Evaluating...',
+    completeLessonBtn: 'Complete Lesson & Claim XP + SQT',
+    quickCheckTitle: 'Quick Comprehension Check',
+    correctAnswer: 'Spot on! Correct answer.',
+    tryAgainAnswer: 'Not quite—review the takeaway and try another option.',
+    analyticsTitle: 'Performance & Mastery Analytics',
+    masteryGaugeLabel: 'Lesson Readiness Score',
+    readinessBreakdown: 'Completion Breakdown',
+    quizHistoryChart: 'Recent Lesson Quiz Scores',
+    scoreLabel: 'Score',
+    stepsLabel: 'Steps',
+    quizLabel: 'Quiz',
+    draftLabel: 'Draft',
+    switchToLesson: 'Visual Lesson',
+    switchToPractice: 'Practice & Charts',
+    switchToDiscussion: 'Ask Teacher',
+    repeatScene: 'Repeat Slide',
+    speedLabel: 'Speed',
+    showSubtitles: 'CC On',
+    hideSubtitles: 'CC Off',
+  },
+};
+
+const AR_COPY: UiCopy = {
+  nav: {
+    home: 'الرئيسية',
+    learn: 'التعلّم',
+    aiStudio: 'الاستوديو الذكي',
+    quests: 'المهام',
+    portfolio: 'معرض الأعمال',
+    dashboard: 'لوحة التحكم',
+    myLearning: 'مساراتي',
+    skillMap: 'خريطة المهارات',
+    assessment: 'تقييم المستوى',
+    achievements: 'الإنجازات',
+    levels: 'المستويات والرتب',
+    profile: 'الملف الشخصي',
+    tools: 'الأدوات',
+    learningTools: 'أدوات التعلّم',
+    progressIdentity: 'التقدّم والهوية',
+    getStarted: 'ابدأ الآن',
+    account: 'الحساب',
+    notificationsTitle: 'الإشعارات وتنبيهات Pi',
+    markRead: 'تحديد كمقروء',
+    exploreSkills: 'استكشاف المناهج',
+  },
+  views: {
+    landing: 'نظرة عامة',
+    dashboard: 'لوحة التحكم',
+    'skill-map': 'خريطة مهاراتي',
+    explore: 'التعلّم · المناهج الدراسية',
+    'sub-skill': 'الدرس التفاعلي',
+    'my-learning': 'التعلّم · مساراتي',
+    assessment: 'التعلّم · تقييم المستوى',
+    quests: 'المهام العملية',
+    'quest-detail': 'تفاصيل المهمة',
+    portfolio: 'معرض المشاريع',
+    achievements: 'الإنجازات والأوسمة',
+    levels: 'المستويات والرتب',
+    profile: 'الملف الشخصي',
+    'ai-studio': 'الاستوديو التعليمي الذكي',
+  },
+  common: {
+    xp: 'نقطة خبرة',
+    sqt: 'عملة SQT',
+    level: 'المستوى',
+    streak: 'السلسلة',
+    days: 'أيام',
+    day: 'يوم',
+    minutes: 'دقيقة',
+    lessons: 'الدروس',
+    questsLabel: 'المهام',
+    startNow: 'ابدأ التعلّم',
+    continueLearning: 'متابعة التعلّم',
+    openInAiStudio: 'فتح في الاستوديو الذكي',
+    viewAll: 'عرض الكل',
+    close: 'إغلاق',
+    save: 'حفظ',
+    cancel: 'إلغاء',
+    submit: 'إرسال',
+    completed: 'مكتمل',
+    inProgress: 'قيد التعلّم',
+    locked: 'مغلق',
+    unlocked: 'مفتوح',
+    active: 'نشط',
+    all: 'الكل',
+    searchPlaceholder: 'ابحث في المناهج أو المهارات أو الدروس...',
+    curriculaCountBadge: '10 مناهج تعليمية مركّزة',
+    noResults: 'لا توجد مناهج أو دروس مطابقة لبحثك.',
+    resetDemo: 'إعادة ضبط التقدّم التجريبي',
+    piNetwork: 'شبكة Pi',
+    googleAuth: 'جوجل',
+    back: 'رجوع',
+    next: 'التالي',
+    prev: 'السابق',
+    replay: 'إعادة',
+  },
+  auth: {
+    signIn: 'تسجيل الدخول',
+    signUp: 'إنشاء حساب',
+    signOut: 'تسجيل الخروج',
+    piSignIn: 'الدخول عبر شبكة Pi Network',
+    googleSignIn: 'الدخول عبر حساب Google',
+    emailLabel: 'البريد الإلكتروني',
+    passwordLabel: 'كلمة المرور',
+    displayNameLabel: 'الاسم الظاهر',
+    welcomeBack: 'مرحباً بعودتك إلى SkillQuest',
+    createAccount: 'أنشئ حسابك التعليمي',
+    piConnected: 'حساب Pi متصل بنجاح',
+    googleConnected: 'تم توثيق حساب Google',
+    verifyEmailNotice: 'وثّق بريدك لحفظ التقدم عبر الأجهزة.',
+    recoveryTitle: 'تعيين كلمة مرور جديدة',
+    updatePassword: 'تحديث كلمة المرور',
+  },
+  onboarding: {
+    badge: 'بداية موجّهة',
+    title: 'اختر منهجك التعليمي',
+    subtitle: 'اختر واحداً من المناهج العشرة المركّزة: تبدأ بتعلّم اللغات المتدرج، ثم إدارة الأعمال، فالبرمجة.',
+    featuredTag: 'موصى به',
+    curriculaAvailable: '10 مناهج منظّمة',
+    chooseTrackCta: 'اختر المنهج لتبدأ الدرس فوراً',
+    startCurriculum: 'ابدأ المنهج الآن',
+    signInPrompt: 'سجّل الدخول عبر Pi Network (الأساسي) أو Google لحفظ تقدمك وعملات SQT:',
+    signedInAs: 'مسجّل الدخول باسم',
+  },
+  checkIn: {
+    title: 'سجل الحضور اليومي وصندوق المكافآت',
+    subtitle: 'استلم مكافأة الحضور اليومية من الخبرة وSQT أو شاهد إعلان Pi لترقيع الأيام الفائتة.',
+    streakDaysLabel: 'السلسلة الحالية',
+    repairedLabel: 'الأيام المرمّمة',
+    dailyBonusLabel: 'المكافأة اليومية',
+    claimToday: 'استلام حضور اليوم',
+    claimedToday: 'تم تسجيل حضور اليوم',
+    repairWithAd: 'ترقيع بإعلان Pi',
+    watchingAd: 'جاري عرض إعلان Pi...',
+    adRewardNote: 'تتيح حزمة إعلانات Pi استعادة الأيام الفائتة وكسب عملات SQT إضافية.',
+    chestReady: 'صندوق 7 أيام جاهز!',
+    done: 'تم',
+    dayPrefix: 'اليوم',
+    streakShield: 'درع السلسلة',
+    pioneerPass: 'بطاقة الرائد Pi',
+    weeklyCheckInTitle: 'تقويم السلسلة الأسبوعي',
+    openCalendar: 'فتح سجل الحضور الكبير',
+    missNote: 'يوم فائت · اضغط للترقيع',
+  },
+  mining: {
+    badge: 'مركز تعدين عملة المنصة',
+    title: 'التعدين اليومي لعملة SQT',
+    subtitle: 'اجمع عملات SkillQuest (SQT) يومياً مع نقاط الخبرة وضاعفها بإعلانات Pi وإتمام الدروس.',
+    balanceLabel: 'رصيد SQT',
+    miningStreakLabel: 'سلسلة التعدين',
+    powerRateLabel: 'قوة التعدين',
+    claimDailyMining: 'تعدين المكافأة اليومية',
+    claimedMiningToday: 'تم التعدين اليوم',
+    adBoostBtn: 'تعزيز +35 SQT (إعلان Pi)',
+    adBoosting: 'جاري تفعيل تعزيز Pi...',
+    mysteryVaultBtn: 'فتح الخزنة (+15 SQT)',
+    historyTitle: 'سجل عمليات SQT الأخيرة',
+    emptyHistory: 'ابدأ التعدين اليومي أو أكمل درساً لربح عملات SQT.',
+    piReadyTag: 'متكامل مع نظام Pi',
+    ratePerTap: 'SQT / جلسة',
+    nextMilestone: 'المضاعف القادم',
+  },
+  classroom: {
+    askTeacher: 'اسأل المدرس الذكي',
+    askPlaceholder: 'اكتب سؤالك حول الشريحة الحالية أو اطلب مثالاً إضافياً...',
+    sendQuestion: 'إرسال',
+    voiceOn: 'الصوت مفعل',
+    voiceMuted: 'صامت',
+    playing: 'يتحدث الآن',
+    paused: 'متوقف مؤقتاً',
+    preparingVoice: 'جاري تحضير الصوت...',
+    waitingSlide: 'جاري تجهيز الشريحة المرئية...',
+    scenePrefix: 'شريحة',
+    enterFullscreen: 'ملء الشاشة',
+    exitFullscreen: 'تصغير العرض',
+    liveCaptions: 'النص المتزامن مع الصوت',
+    fullNotes: 'ملخص الدرس الكامل',
+    mentorTip: 'نصيحة المعلّم:',
+    practiceTitle: 'التمرين التطبيقي وتحليل الأداء',
+    practiceSubtitle: 'راجع مؤشرات جاهزيتك، أجب عن سؤال التحقق، وقدّم إجابتك العملية للتقييم بالرسوم البيانية.',
+    deliverableSteps: 'خطوات التنفيذ المطلوبة',
+    yourSubmission: 'إجابتك العملية',
+    submissionPlaceholder: 'اكتب حلك التطبيقي هنا بالتفصيل...',
+    evaluateWithAi: 'تقييم الإجابة بالذكاء الاصطناعي',
+    evaluating: 'جاري التقييم...',
+    completeLessonBtn: 'إتمام الدرس واستلام XP + SQT',
+    quickCheckTitle: 'اختبار الفهم السريع',
+    correctAnswer: 'إجابة ممتازة وصحيحة!',
+    tryAgainAnswer: 'إجابة غير دقيقة، راجع الفكرة الأساسية وجرّب خياراً آخر.',
+    analyticsTitle: 'لوحة التحليل والرسوم البيانية',
+    masteryGaugeLabel: 'مؤشر إتقان الدرس',
+    readinessBreakdown: 'توزيع عناصر الجاهزية',
+    quizHistoryChart: 'تطور درجات الاختبارات السابقة',
+    scoreLabel: 'الدرجة',
+    stepsLabel: 'الخطوات',
+    quizLabel: 'الاختبار',
+    draftLabel: 'التطبيق',
+    switchToLesson: 'عرض الدرس',
+    switchToPractice: 'التمارين والرسوم',
+    switchToDiscussion: 'اسأل المدرس',
+    repeatScene: 'إعادة الشريحة',
+    speedLabel: 'السرعة',
+    showSubtitles: 'إظهار النص',
+    hideSubtitles: 'إخفاء النص',
+  },
+};
+
+const FR_COPY: UiCopy = {
+  nav: {
+    home: 'Accueil',
+    learn: 'Apprendre',
+    aiStudio: 'Studio IA',
+    quests: 'Quêtes',
+    portfolio: 'Portfolio',
+    dashboard: 'Tableau de bord',
+    myLearning: 'Mes Parcours',
+    skillMap: 'Carte des Compétences',
+    assessment: 'Évaluation',
+    achievements: 'Succès',
+    levels: 'Niveaux & Rangs',
+    profile: 'Profil',
+    tools: 'Outils',
+    learningTools: "Outils d'apprentissage",
+    progressIdentity: 'Progrès & Identité',
+    getStarted: 'Commencer',
+    account: 'Compte',
+    notificationsTitle: 'Activité & Alertes Pi',
+    markRead: 'Tout marquer lu',
+    exploreSkills: 'Explorer les programmes',
+  },
+  views: {
+    landing: 'Aperçu',
+    dashboard: 'Tableau de bord',
+    'skill-map': 'Carte des compétences',
+    explore: 'Apprendre · Programmes',
+    'sub-skill': 'Leçon active',
+    'my-learning': 'Apprendre · Mes Parcours',
+    assessment: 'Apprendre · Évaluation',
+    quests: 'Quêtes',
+    'quest-detail': 'Détails de la quête',
+    portfolio: 'Portfolio de projets',
+    achievements: 'Succès & Badges',
+    levels: 'Niveaux & Rangs',
+    profile: 'Profil utilisateur',
+    'ai-studio': "Studio d'apprentissage IA",
+  },
+  common: {
+    xp: 'XP',
+    sqt: 'SQT',
+    level: 'Niveau',
+    streak: 'Série',
+    days: 'jours',
+    day: 'Jour',
+    minutes: 'min',
+    lessons: 'Leçons',
+    questsLabel: 'Quêtes',
+    startNow: 'Commencer',
+    continueLearning: 'Continuer',
+    openInAiStudio: 'Ouvrir dans Studio IA',
+    viewAll: 'Tout voir',
+    close: 'Fermer',
+    save: 'Enregistrer',
+    cancel: 'Annuler',
+    submit: 'Envoyer',
+    completed: 'Terminé',
+    inProgress: 'En cours',
+    locked: 'Verrouillé',
+    unlocked: 'Débloqué',
+    active: 'Actif',
+    all: 'Tout',
+    searchPlaceholder: 'Rechercher un programme ou une compétence...',
+    curriculaCountBadge: '10 Programmes Ciblés',
+    noResults: 'Aucun résultat correspondant.',
+    resetDemo: 'Réinitialiser la démo',
+    piNetwork: 'Pi Network',
+    googleAuth: 'Google',
+    back: 'Retour',
+    next: 'Suivant',
+    prev: 'Précédent',
+    replay: 'Rejouer',
+  },
+  auth: {
+    signIn: 'Connexion',
+    signUp: 'Créer un compte',
+    signOut: 'Déconnexion',
+    piSignIn: 'Continuer avec Pi Network',
+    googleSignIn: 'Continuer avec Google',
+    emailLabel: 'Adresse e-mail',
+    passwordLabel: 'Mot de passe',
+    displayNameLabel: 'Nom affiché',
+    welcomeBack: 'Bon retour sur SkillQuest',
+    createAccount: 'Créer votre compte apprenant',
+    piConnected: 'Pi Network connecté',
+    googleConnected: 'Compte Google vérifié',
+    verifyEmailNotice: 'Vérifiez votre e-mail pour synchroniser.',
+    recoveryTitle: 'Nouveau mot de passe',
+    updatePassword: 'Mettre à jour',
+  },
+  onboarding: {
+    badge: 'Démarrage guidé',
+    title: 'Choisissez votre programme',
+    subtitle: 'Sélectionnez parmi nos 10 programmes ciblés : Langues par niveaux, Gestion d’entreprise et Programmation.',
+    featuredTag: 'Recommandé',
+    curriculaAvailable: '10 Programmes Organisés',
+    chooseTrackCta: 'Choisissez un programme pour démarrer',
+    startCurriculum: 'Démarrer le programme',
+    signInPrompt: 'Connectez-vous avec Pi Network ou Google pour sauvegarder vos séries et SQT :',
+    signedInAs: 'Connecté en tant que',
+  },
+  checkIn: {
+    title: 'Coffre quotidien & Série',
+    subtitle: 'Réclamez vos XP + SQT quotidiens ou regardez une pub Pi pour réparer un jour manqué.',
+    streakDaysLabel: 'Série actuelle',
+    repairedLabel: 'Jours réparés',
+    dailyBonusLabel: 'Bonus du jour',
+    claimToday: "Réclamer le bonus d'aujourd'hui",
+    claimedToday: 'Réclamé aujourd’hui',
+    repairWithAd: 'Réparer via Pub Pi',
+    watchingAd: 'Lecture pub Pi...',
+    adRewardNote: 'Le SDK Pi Ads restaure les jours manqués et offre des SQT bonus.',
+    chestReady: 'Coffre 7 jours prêt !',
+    done: 'Fait',
+    dayPrefix: 'Jour',
+    streakShield: 'Bouclier de série',
+    pioneerPass: 'Pass Pionnier',
+    weeklyCheckInTitle: 'Calendrier hebdomadaire',
+    openCalendar: 'Ouvrir le coffre de présence',
+    missNote: 'Manqué · Réparer',
+  },
+  mining: {
+    badge: 'Centre Jeton SkillQuest',
+    title: 'Minage Quotidien SQT',
+    subtitle: 'Gagnez des jetons SQT avec vos XP chaque jour, boostés par Pi Ads.',
+    balanceLabel: 'Solde SQT',
+    miningStreakLabel: 'Série Minage',
+    powerRateLabel: 'Vitesse',
+    claimDailyMining: 'Miner les SQT du jour',
+    claimedMiningToday: 'Miné aujourd’hui',
+    adBoostBtn: 'Boost +35 SQT (Pub Pi)',
+    adBoosting: 'Validation Pub Pi...',
+    mysteryVaultBtn: 'Ouvrir Coffre (+15 SQT)',
+    historyTitle: 'Historique SQT récent',
+    emptyHistory: 'Effectuez votre premier minage ou terminez une leçon.',
+    piReadyTag: 'Prêt pour l’écosystème Pi',
+    ratePerTap: 'SQT / session',
+    nextMilestone: 'Prochain multiplicateur',
+  },
+  classroom: {
+    askTeacher: 'Demander au Prof IA',
+    askPlaceholder: 'Posez une question sur cette diapositive...',
+    sendQuestion: 'Envoyer',
+    voiceOn: 'Voix active',
+    voiceMuted: 'Muet',
+    playing: 'Parle',
+    paused: 'En pause',
+    preparingVoice: 'Préparation audio...',
+    waitingSlide: 'Préparation de la diapositive...',
+    scenePrefix: 'Diapo',
+    enterFullscreen: 'Plein écran',
+    exitFullscreen: 'Quitter plein écran',
+    liveCaptions: 'Sous-titres en direct',
+    fullNotes: 'Notes complètes',
+    mentorTip: 'Conseil du tuteur :',
+    practiceTitle: 'Pratique & Graphiques de Maîtrise',
+    practiceSubtitle: 'Consultez vos indicateurs, répondez au quiz et soumettez votre livrable.',
+    deliverableSteps: 'Étapes de validation',
+    yourSubmission: 'Votre travail pratique',
+    submissionPlaceholder: 'Rédigez votre solution structurée ici...',
+    evaluateWithAi: "Évaluer avec l'IA",
+    evaluating: 'Évaluation...',
+    completeLessonBtn: 'Valider la leçon & Gagner XP + SQT',
+    quickCheckTitle: 'Contrôle rapide',
+    correctAnswer: 'Bravo ! Bonne réponse.',
+    tryAgainAnswer: 'Pas tout à fait, relisez le point clé et réessayez.',
+    analyticsTitle: 'Analytique de Maîtrise',
+    masteryGaugeLabel: 'Score de maîtrise',
+    readinessBreakdown: 'Répartition des critères',
+    quizHistoryChart: 'Historique des scores',
+    scoreLabel: 'Score',
+    stepsLabel: 'Étapes',
+    quizLabel: 'Quiz',
+    draftLabel: 'Rendu',
+    switchToLesson: 'Leçon Visuelle',
+    switchToPractice: 'Pratique & Stats',
+    switchToDiscussion: 'Professeur IA',
+    repeatScene: 'Rejouer',
+    speedLabel: 'Vitesse',
+    showSubtitles: 'CC Activé',
+    hideSubtitles: 'CC Masqué',
+  },
+};
+
+const ES_COPY: UiCopy = {
+  ...EN_COPY,
+  nav: {
+    home: 'Inicio',
+    learn: 'Aprender',
+    aiStudio: 'Estudio IA',
+    quests: 'Misiones',
+    portfolio: 'Portafolio',
+    dashboard: 'Panel',
+    myLearning: 'Mi Aprendizaje',
+    skillMap: 'Mapa de Habilidades',
+    assessment: 'Evaluación',
+    achievements: 'Logros',
+    levels: 'Niveles y Rangos',
+    profile: 'Perfil',
+    tools: 'Herramientas',
+    learningTools: 'Herramientas de estudio',
+    progressIdentity: 'Progreso e Identidad',
+    getStarted: 'Comenzar',
+    account: 'Cuenta',
+    notificationsTitle: 'Actividad y Pi',
+    markRead: 'Marcar leído',
+    exploreSkills: 'Explorar Planes',
+  },
+  views: {
+    landing: 'Resumen',
+    dashboard: 'Panel Principal',
+    'skill-map': 'Mapa de Habilidades',
+    explore: 'Aprender · Planes de Estudio',
+    'sub-skill': 'Lección Activa',
+    'my-learning': 'Aprender · Mi Aprendizaje',
+    assessment: 'Aprender · Evaluación',
+    quests: 'Misiones',
+    'quest-detail': 'Detalle de Misión',
+    portfolio: 'Portafolio',
+    achievements: 'Logros e Insignias',
+    levels: 'Niveles y Rangos',
+    profile: 'Perfil',
+    'ai-studio': 'Estudio IA',
+  },
+  common: {
+    ...EN_COPY.common,
+    startNow: 'Comenzar',
+    continueLearning: 'Continuar',
+    openInAiStudio: 'Abrir en Estudio IA',
+    curriculaCountBadge: '10 Planes Enfocados',
+    completed: 'Completado',
+    inProgress: 'En curso',
+    days: 'días',
+    day: 'Día',
+    minutes: 'min',
+    lessons: 'Lecciones',
+    questsLabel: 'Misiones',
+    next: 'Siguiente',
+    prev: 'Anterior',
+    replay: 'Repetir',
+  },
+  auth: {
+    ...EN_COPY.auth,
+    signIn: 'Iniciar sesión',
+    signUp: 'Crear cuenta',
+    signOut: 'Cerrar sesión',
+    piSignIn: 'Entrar con Pi Network',
+    googleSignIn: 'Entrar con Google',
+  },
+  onboarding: {
+    ...EN_COPY.onboarding,
+    title: 'Elige tu plan de estudio',
+    subtitle: 'Selecciona uno de nuestros 10 planes: Idiomas por niveles, Gestión Empresarial y Programación.',
+    startCurriculum: 'Iniciar Plan',
+  },
+  checkIn: {
+    ...EN_COPY.checkIn,
+    title: 'Racha Diaria y Bóveda',
+    claimToday: 'Reclamar Hoy',
+    claimedToday: 'Reclamado Hoy',
+    repairWithAd: 'Reparar con Anuncio Pi',
+    chestReady: '¡Cofre de 7 días listo!',
+    done: 'Listo',
+    dayPrefix: 'Día',
+  },
+  mining: {
+    ...EN_COPY.mining,
+    title: 'Minería Diaria de SQT',
+    claimDailyMining: 'Minar SQT Hoy',
+    claimedMiningToday: 'Minado Hoy',
+    adBoostBtn: 'Impulso +35 SQT (Pi Ad)',
+  },
+  classroom: {
+    ...EN_COPY.classroom,
+    askTeacher: 'Preguntar al Profesor',
+    liveCaptions: 'Subtítulos en vivo',
+    practiceTitle: 'Práctica y Gráficos',
+    analyticsTitle: 'Analítica de Dominio',
+    switchToLesson: 'Lección',
+    switchToPractice: 'Práctica',
+    switchToDiscussion: 'Profesor IA',
+  },
+};
+
+const DE_COPY: UiCopy = {
+  ...EN_COPY,
+  nav: {
+    home: 'Start',
+    learn: 'Lernen',
+    aiStudio: 'KI-Studio',
+    quests: 'Quests',
+    portfolio: 'Portfolio',
+    dashboard: 'Dashboard',
+    myLearning: 'Mein Lernen',
+    skillMap: 'Kompetenzkarte',
+    assessment: 'Einstufung',
+    achievements: 'Erfolge',
+    levels: 'Level & Ränge',
+    profile: 'Profil',
+    tools: 'Werkzeuge',
+    learningTools: 'Lernwerkzeuge',
+    progressIdentity: 'Fortschritt & Profil',
+    getStarted: 'Loslegen',
+    account: 'Konto',
+    notificationsTitle: 'Aktivität & Pi-Hinweise',
+    markRead: 'Gelesen',
+    exploreSkills: 'Lehrpläne entdecken',
+  },
+  views: {
+    landing: 'Übersicht',
+    dashboard: 'Dashboard',
+    'skill-map': 'Kompetenzkarte',
+    explore: 'Lernen · Lehrpläne',
+    'sub-skill': 'Aktive Lektion',
+    'my-learning': 'Lernen · Mein Lernen',
+    assessment: 'Lernen · Einstufung',
+    quests: 'Quests',
+    'quest-detail': 'Quest-Details',
+    portfolio: 'Projekt-Portfolio',
+    achievements: 'Erfolge & Abzeichen',
+    levels: 'Level & Ränge',
+    profile: 'Profil',
+    'ai-studio': 'KI-Lernstudio',
+  },
+  common: {
+    ...EN_COPY.common,
+    startNow: 'Jetzt starten',
+    continueLearning: 'Weiterlernen',
+    openInAiStudio: 'Im KI-Studio öffnen',
+    curriculaCountBadge: '10 Fokussierte Lehrpläne',
+    completed: 'Abgeschlossen',
+    inProgress: 'Aktiv',
+    days: 'Tage',
+    day: 'Tag',
+    minutes: 'Min.',
+    lessons: 'Lektionen',
+    next: 'Weiter',
+    prev: 'Zurück',
+    replay: 'Wiederholen',
+  },
+  auth: {
+    ...EN_COPY.auth,
+    signIn: 'Anmelden',
+    signUp: 'Registrieren',
+    signOut: 'Abmelden',
+    piSignIn: 'Mit Pi Network fortfahren',
+    googleSignIn: 'Mit Google fortfahren',
+  },
+  onboarding: {
+    ...EN_COPY.onboarding,
+    title: 'Wähle deinen Lehrplan',
+    subtitle: 'Starte mit einem unserer 10 Lehrpläne: Sprachen nach Stufen, Unternehmensführung und Programmierung.',
+    startCurriculum: 'Lehrplan starten',
+  },
+  checkIn: {
+    ...EN_COPY.checkIn,
+    title: 'Tages-Check-in & Serie',
+    claimToday: 'Heute einlösen',
+    claimedToday: 'Heute eingelöst',
+    repairWithAd: 'Mit Pi-Anzeige retten',
+    chestReady: '7-Tage-Truhe bereit!',
+    done: 'Fertig',
+    dayPrefix: 'Tag',
+  },
+  mining: {
+    ...EN_COPY.mining,
+    title: 'Tägliches SQT-Mining',
+    claimDailyMining: 'Tägliche SQT minen',
+    claimedMiningToday: 'Heute gemint',
+    adBoostBtn: '+35 SQT Boost (Pi Ad)',
+  },
+  classroom: {
+    ...EN_COPY.classroom,
+    askTeacher: 'KI-Lehrer fragen',
+    liveCaptions: 'Live-Untertitel',
+    practiceTitle: 'Praxis & Auswertung',
+    analyticsTitle: 'Leistungsdiagramme',
+    switchToLesson: 'Lektion',
+    switchToPractice: 'Praxis',
+    switchToDiscussion: 'Lehrer fragen',
+  },
+};
+
+const TR_COPY: UiCopy = {
+  ...EN_COPY,
+  nav: {
+    home: 'Ana Sayfa',
+    learn: 'Öğren',
+    aiStudio: 'YZ Stüdyo',
+    quests: 'Görevler',
+    portfolio: 'Portföy',
+    dashboard: 'Panel',
+    myLearning: 'Öğrenimim',
+    skillMap: 'Beceri Haritası',
+    assessment: 'Seviye Testi',
+    achievements: 'Başarılar',
+    levels: 'Seviye & Rütbeler',
+    profile: 'Profil',
+    tools: 'Araçlar',
+    learningTools: 'Öğrenme Araçları',
+    progressIdentity: 'İlerleme & Kimlik',
+    getStarted: 'Başla',
+    account: 'Hesap',
+    notificationsTitle: 'Etkinlik & Pi Bildirimleri',
+    markRead: 'Okundu say',
+    exploreSkills: 'Müfredatları Keşfet',
+  },
+  views: {
+    landing: 'Genel Bakış',
+    dashboard: 'Panel',
+    'skill-map': 'Beceri Haritası',
+    explore: 'Öğren · Müfredatlar',
+    'sub-skill': 'Aktif Ders',
+    'my-learning': 'Öğren · Öğrenimim',
+    assessment: 'Öğren · Seviye Testi',
+    quests: 'Görevler',
+    'quest-detail': 'Görev Detayı',
+    portfolio: 'Proje Portföyü',
+    achievements: 'Başarılar',
+    levels: 'Seviye & Rütbeler',
+    profile: 'Kullanıcı Profili',
+    'ai-studio': 'YZ Öğrenme Stüdyosu',
+  },
+  common: {
+    ...EN_COPY.common,
+    startNow: 'Öğrenmeye Başla',
+    continueLearning: 'Devam Et',
+    openInAiStudio: 'YZ Stüdyoda Aç',
+    curriculaCountBadge: '10 Odaklı Müfredat',
+    completed: 'Tamamlandı',
+    inProgress: 'Devam Ediyor',
+    days: 'gün',
+    day: 'Gün',
+    minutes: 'dk',
+    lessons: 'Dersler',
+    next: 'İleri',
+    prev: 'Geri',
+    replay: 'Tekrarla',
+  },
+  auth: {
+    ...EN_COPY.auth,
+    signIn: 'Giriş Yap',
+    signUp: 'Kayıt Ol',
+    signOut: 'Çıkış Yap',
+    piSignIn: 'Pi Network ile Devam Et',
+    googleSignIn: 'Google ile Devam Et',
+  },
+  onboarding: {
+    ...EN_COPY.onboarding,
+    title: 'Müfredatını Seç',
+    subtitle: 'Seviyeli Diller, İş Yönetimi ve Programlama dahil 10 odaklı müfredattan biriyle başla.',
+    startCurriculum: 'Müfredatı Başlat',
+  },
+  checkIn: {
+    ...EN_COPY.checkIn,
+    title: 'Günlük Seri & Ödül Kasası',
+    claimToday: 'Bugünkü Ödülü Al',
+    claimedToday: 'Bugün Alındı',
+    repairWithAd: 'Pi Reklamı ile Onar',
+    chestReady: '7 Günlük Sandık Hazır!',
+    done: 'Tamam',
+    dayPrefix: 'Gün',
+  },
+  mining: {
+    ...EN_COPY.mining,
+    title: 'Günlük SQT Madenciliği',
+    claimDailyMining: 'Günlük SQT Kaz',
+    claimedMiningToday: 'Bugün Kazıldı',
+    adBoostBtn: '+35 SQT Destek (Pi Reklam)',
+  },
+  classroom: {
+    ...EN_COPY.classroom,
+    askTeacher: 'YZ Öğretmene Sor',
+    liveCaptions: 'Canlı Altyazı',
+    practiceTitle: 'Uygulama & Grafikler',
+    analyticsTitle: 'Hakimiyet Analizi',
+    switchToLesson: 'Ders',
+    switchToPractice: 'Uygulama',
+    switchToDiscussion: 'Öğretmene Sor',
+  },
+};
+
+const COPY_BY_LANG: Record<LearningLanguage, UiCopy> = {
+  en: EN_COPY,
+  ar: AR_COPY,
+  fr: FR_COPY,
+  es: ES_COPY,
+  de: DE_COPY,
+  tr: TR_COPY,
+};
+
+export function getUiCopy(language: LearningLanguage): UiCopy {
+  return COPY_BY_LANG[language] ?? EN_COPY;
+}
+
+const DAY_LABELS: Record<string, Record<LearningLanguage, string>> = {
+  Mon: { en: 'Mon', ar: 'إثنين', fr: 'Lun', es: 'Lun', de: 'Mo', tr: 'Pzt' },
+  Tue: { en: 'Tue', ar: 'ثلاثاء', fr: 'Mar', es: 'Mar', de: 'Di', tr: 'Sal' },
+  Wed: { en: 'Wed', ar: 'أربعاء', fr: 'Mer', es: 'Mié', de: 'Mi', tr: 'Çar' },
+  Thu: { en: 'Thu', ar: 'خميس', fr: 'Jeu', es: 'Jue', de: 'Do', tr: 'Per' },
+  Fri: { en: 'Fri', ar: 'جمعة', fr: 'Ven', es: 'Vie', de: 'Fr', tr: 'Cum' },
+  Sat: { en: 'Sat', ar: 'سبت', fr: 'Sam', es: 'Sáb', de: 'Sa', tr: 'Cmt' },
+  Sun: { en: 'Sun', ar: 'أحد', fr: 'Dim', es: 'Dom', de: 'So', tr: 'Paz' },
+};
+
+export function translateDay(day: string, language: LearningLanguage): string {
+  const row = DAY_LABELS[day];
+  if (row) return row[language] ?? row.en;
+  return day;
+}
+
+const DIFFICULTY_LABELS: Record<DifficultyLevel, Record<LearningLanguage, string>> = {
+  Beginner: {
+    en: 'Beginner',
+    ar: 'مبتدئ',
+    fr: 'Débutant',
+    es: 'Principiante',
+    de: 'Anfänger',
+    tr: 'Başlangıç',
+  },
+  Intermediate: {
+    en: 'Intermediate',
+    ar: 'متوسط',
+    fr: 'Intermédiaire',
+    es: 'Intermedio',
+    de: 'Mittelstufe',
+    tr: 'Orta',
+  },
+  Advanced: {
+    en: 'Advanced',
+    ar: 'متقدم',
+    fr: 'Avancé',
+    es: 'Avanzado',
+    de: 'Fortgeschritten',
+    tr: 'İleri',
+  },
+};
+
+export function translateDifficulty(
+  difficulty: DifficultyLevel,
+  language: LearningLanguage
+): string {
+  return DIFFICULTY_LABELS[difficulty]?.[language] ?? difficulty;
+}
+
+const STUDIO_MODE_I18N: Record<
+  StudioLearningMode,
+  Record<LearningLanguage, { label: string; shortDesc: string }>
+> = {
+  'introduce-lesson': {
+    en: { label: 'Lesson Guide', shortDesc: 'Personalized lesson introduction & first checkpoint' },
+    ar: { label: 'دليل الدرس', shortDesc: 'مقدمة ذكية للدرس مع المفهوم الأساسي ونقطة التحقق' },
+    fr: { label: 'Guide de leçon', shortDesc: 'Introduction personnalisée et premier repère' },
+    es: { label: 'Guía de lección', shortDesc: 'Introducción personalizada y primer control' },
+    de: { label: 'Lektionsguide', shortDesc: 'Personalisierter Einstieg & erstes Ziel' },
+    tr: { label: 'Ders Rehberi', shortDesc: 'Kişisel ders girişi ve ilk kontrol' },
+  },
+  're-explain-gap': {
+    en: { label: 'Clarify Gap', shortDesc: 'Targeted re-explanation for tricky steps' },
+    ar: { label: 'توضيح الفجوة', shortDesc: 'إعادة شرح مبسطة للنقاط التي تحتاج تثبيتاً' },
+    fr: { label: 'Clarifier', shortDesc: 'Réexplication ciblée des points difficiles' },
+    es: { label: 'Aclarar duda', shortDesc: 'Explicación enfocada en puntos difíciles' },
+    de: { label: 'Lücke klären', shortDesc: 'Gezielte Erklärung schwieriger Punkte' },
+    tr: { label: 'Eksiği Açıkla', shortDesc: 'Zor adımlar için hedefli yeniden anlatım' },
+  },
+  'teach-me': {
+    en: { label: 'Teach Me', shortDesc: 'Structured step-by-step walkthrough' },
+    ar: { label: 'اشرح لي', shortDesc: 'شرح منظم خطوة بخطوة مع أمثلة واضحة' },
+    fr: { label: 'Enseigne-moi', shortDesc: 'Parcours structuré étape par étape' },
+    es: { label: 'Enséñame', shortDesc: 'Guía estructurada paso a paso' },
+    de: { label: 'Erkläre mir', shortDesc: 'Strukturierter Schritt-für-Schritt-Aufbau' },
+    tr: { label: 'Bana Öğret', shortDesc: 'Adım adım yapılandırılmış anlatım' },
+  },
+  'explain-this': {
+    en: { label: 'Explain This', shortDesc: 'Everyday analogies & visual breakdown' },
+    ar: { label: 'بسّط الفكرة', shortDesc: 'تشبيهات من الحياة اليومية ورسوم مبسطة' },
+    fr: { label: 'Explique cela', shortDesc: 'Analogies simples et schémas visuels' },
+    es: { label: 'Explica esto', shortDesc: 'Analogías cotidianas y esquema visual' },
+    de: { label: 'Vereinfachen', shortDesc: 'Alltagsanalogien & visuelle Übersicht' },
+    tr: { label: 'Bunu Açıkla', shortDesc: 'Günlük benzetmeler ve görsel özet' },
+  },
+  'test-knowledge': {
+    en: { label: 'Test Me', shortDesc: 'Diagnostic scenario questions & hints' },
+    ar: { label: 'اختبرني', shortDesc: 'أسئلة تشخيصية تفاعلية مع تلميحات ذكية' },
+    fr: { label: 'Teste-moi', shortDesc: 'Questions diagnostiques avec indices' },
+    es: { label: 'Evalúame', shortDesc: 'Preguntas prácticas con pistas progresivas' },
+    de: { label: 'Teste mich', shortDesc: 'Praxisnahe Testfragen mit Hinweisen' },
+    tr: { label: 'Beni Test Et', shortDesc: 'İpuçlu tanısal senaryo soruları' },
+  },
+  'practice-with-me': {
+    en: { label: 'Practice With Me', shortDesc: 'Hands-on coaching & draft feedback' },
+    ar: { label: 'تدرّب معي', shortDesc: 'مرافقة عملية خطوة بخطوة ومراجعة مسودتك' },
+    fr: { label: 'Pratique avec moi', shortDesc: 'Coaching pratique et révision de brouillon' },
+    es: { label: 'Practica conmigo', shortDesc: 'Guía práctica paso a paso' },
+    de: { label: 'Übe mit mir', shortDesc: 'Geführte Übung & direktes Feedback' },
+    tr: { label: 'Benimle Pratik Yap', shortDesc: 'Uygulamalı koçluk ve taslak incelemesi' },
+  },
+  'coach-me': {
+    en: { label: 'Coach Me', shortDesc: 'Progress audit & tailored study plan' },
+    ar: { label: 'وجّهني', shortDesc: 'تحليل مستواك واقتراح خطة التعلّم التالية' },
+    fr: { label: 'Coache-moi', shortDesc: 'Bilan de progrès et plan sur mesure' },
+    es: { label: 'Guíame', shortDesc: 'Auditoría de progreso y plan de estudio' },
+    de: { label: 'Coache mich', shortDesc: 'Lernanalyse & individueller Lernplan' },
+    tr: { label: 'Bana Koçluk Yap', shortDesc: 'İlerleme analizi ve çalışma planı' },
+  },
+};
+
+export function getLocalizedStudioModeLabel(
+  mode: StudioLearningMode,
+  language: LearningLanguage
+): { label: string; shortDesc: string } {
+  return STUDIO_MODE_I18N[mode]?.[language] ?? STUDIO_MODE_I18N[mode].en;
+}
+
+const CYCLE_STAGE_I18N: Record<
+  TeachingCycleStage,
+  Record<LearningLanguage, { label: string; detail: string }>
+> = {
+  understand: {
+    en: { label: 'Understand', detail: 'Grasp core concept clearly' },
+    ar: { label: 'الفهم', detail: 'استيعاب المفهوم الأساسي بوضوح' },
+    fr: { label: 'Comprendre', detail: 'Saisir le concept clé' },
+    es: { label: 'Comprender', detail: 'Entender la idea clave' },
+    de: { label: 'Verstehen', detail: 'Kernkonzept klar erfassen' },
+    tr: { label: 'Anla', detail: 'Temel kavramı net kavra' },
+  },
+  explore: {
+    en: { label: 'Explore', detail: 'Study examples & visuals' },
+    ar: { label: 'الاستكشاف', detail: 'دراسة الأمثلة والرسوم البيانية' },
+    fr: { label: 'Explorer', detail: 'Étudier exemples et schémas' },
+    es: { label: 'Explorar', detail: 'Analizar ejemplos y diagramas' },
+    de: { label: 'Erkunden', detail: 'Beispiele & Diagramme ansehen' },
+    tr: { label: 'Keşfet', detail: 'Örnek ve şemaları incele' },
+  },
+  practice: {
+    en: { label: 'Practice', detail: 'Draft real exercise work' },
+    ar: { label: 'التطبيق', detail: 'كتابة الحل العملي للتمرين' },
+    fr: { label: 'Pratiquer', detail: 'Rédiger un exercice concret' },
+    es: { label: 'Practicar', detail: 'Redactar el ejercicio real' },
+    de: { label: 'Üben', detail: 'Praxisaufgabe ausarbeiten' },
+    tr: { label: 'Uygula', detail: 'Gerçek alıştırma çözümü hazırla' },
+  },
+  evaluate: {
+    en: { label: 'Evaluate', detail: 'Assess actual submission' },
+    ar: { label: 'التقييم', detail: 'مراجعة الإجابة وتحديد الدقة' },
+    fr: { label: 'Évaluer', detail: 'Analyser votre réponse' },
+    es: { label: 'Evaluar', detail: 'Calificar tu entrega' },
+    de: { label: 'Bewerten', detail: 'Lösung präzise prüfen' },
+    tr: { label: 'Değerlendir', detail: 'Çözümü değerlendir' },
+  },
+  improve: {
+    en: { label: 'Improve', detail: 'Fix gaps with guidance' },
+    ar: { label: 'التحسين', detail: 'معالجة الأخطاء وتثبيت الفهم' },
+    fr: { label: 'Améliorer', detail: 'Corriger les écarts ciblés' },
+    es: { label: 'Mejorar', detail: 'Corregir puntos débiles' },
+    de: { label: 'Verbessern', detail: 'Lücken gezielt schließen' },
+    tr: { label: 'Geliştir', detail: 'Eksikleri rehberlikle gider' },
+  },
+  apply: {
+    en: { label: 'Apply', detail: 'Ship practical challenge' },
+    ar: { label: 'الإنجاز', detail: 'إتمام التحدي العملي بنجاح' },
+    fr: { label: 'Appliquer', detail: 'Livrer le défi pratique' },
+    es: { label: 'Aplicar', detail: 'Completar el reto práctico' },
+    de: { label: 'Anwenden', detail: 'Praxischallenge abschließen' },
+    tr: { label: 'Hayata Geçir', detail: 'Uygulamalı görevi tamamla' },
+  },
+  reflect: {
+    en: { label: 'Reflect', detail: 'Summarize & plan next step' },
+    ar: { label: 'التلخيص', detail: 'تلخيص الإنجاز والانتقال للدرس التالي' },
+    fr: { label: 'Réfléchir', detail: 'Synthétiser et planifier la suite' },
+    es: { label: 'Reflexionar', detail: 'Resumir y planear siguiente paso' },
+    de: { label: 'Reflektieren', detail: 'Zusammenfassen & weiterplanen' },
+    tr: { label: 'Yansıt', detail: 'Özetle ve sonraki adımı planla' },
+  },
+};
+
+export function getLocalizedCycleStage(
+  stage: TeachingCycleStage,
+  language: LearningLanguage
+): { label: string; detail: string } {
+  return CYCLE_STAGE_I18N[stage]?.[language] ?? CYCLE_STAGE_I18N[stage].en;
+}

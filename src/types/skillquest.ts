@@ -264,7 +264,15 @@ export interface WeeklyDayProgress {
   completed: boolean;
 }
 
-export type LearningLanguage = 'en' | 'ar' | 'fr';
+export type LearningLanguage = 'en' | 'ar' | 'fr' | 'es' | 'de' | 'tr';
+
+export interface TokenTransaction {
+  id: string;
+  amount: number;
+  source: 'mining' | 'lesson' | 'quest' | 'level_up' | 'checkin' | 'ad_boost' | 'package';
+  label: string;
+  createdAt: string;
+}
 
 export interface LearnerProfile {
   personaId: DemoPersonaId;
@@ -274,8 +282,16 @@ export interface LearnerProfile {
   bio: string;
   avatarUrl?: string;
   preferredLanguage?: LearningLanguage;
+  selectedCategoryId?: SkillCategoryId;
+  onboardingCompleted?: boolean;
   xp: number;
+  skillTokens?: number;
+  miningStreakDays?: number;
+  lastMiningClaimDate?: string;
+  miningPowerLevel?: number;
+  tokenHistory?: TokenTransaction[];
   streakDays: number;
+  repairedDaysCount?: number;
   lastDailyClaimDate?: string;
   weeklyGoalXp: number;
   weeklyEarnedXp: number;

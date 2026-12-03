@@ -20,12 +20,29 @@ import {
 import { EmptyState } from '../components/ui/EmptyState';
 import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
-import { LEARNING_PATHS, QUESTS } from '../data/catalog';
+import {
+  getLocalizedLearningPath,
+  getLocalizedQuest,
+  LEARNING_PATHS,
+  QUESTS,
+} from '../data/catalog';
 import { getContinueLessonForSubSkill, getSubSkillById } from '../data/taxonomy';
+import { getUiCopy } from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
 
 export function MyLearningPage() {
-  const { profile, navigate, openSubSkillLesson } = useSkillQuest();
-  const enrolledPaths = LEARNING_PATHS.filter((p) => profile.enrolledPathIds.includes(p.id));
+  const { profile, preferredLanguage, navigate, openSubSkillLesson } = useSkillQuest();
+  const ui = useMemo(() => getUiCopy(preferredLanguage), [preferredLanguage]);
+  const t = <T,>(map: { en: T; ar?: T; fr?: T; es?: T; de?: T; tr?: T }): T =>
+    translateTriOrMulti(preferredLanguage, map);
+
+  const enrolledPaths = useMemo(
+    () =>
+      LEARNING_PATHS.filter((p) => profile.enrolledPathIds.includes(p.id)).map((p) =>
+        getLocalizedLearningPath(p, preferredLanguage)
+      ),
+    [preferredLanguage, profile.enrolledPathIds]
+  );
 
   const startedSubSkills = useMemo(() => {
     const ids = new Set<string>(Object.keys(profile.lastLessonBySubSkill ?? {}));
@@ -33,9 +50,11 @@ export function MyLearningPage() {
       ids.add(profile.activeSubSkillId);
     }
     return Array.from(ids)
-      .map((id) => getSubSkillById(id))
+      .map((id) => getSubSkillById(id, preferredLanguage))
       .filter((s): s is NonNullable<typeof s> => Boolean(s));
-  }, [profile.activeSubSkillId, profile.lastLessonBySubSkill]);
+  }, [preferredLanguage, profile.activeSubSkillId, profile.lastLessonBySubSkill]);
+
+  const hrsLabel = t({ en: 'hrs', ar: 'ساعة', fr: 'h', es: 'h', de: 'Std.', tr: 'saat' });
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-8">
@@ -47,13 +66,28 @@ export function MyLearningPage() {
               <AssetIcon name="learn-books" size="md" glow="cyan" />
             </GamificationIconContainer>
             <div>
-              <p className="text-xs font-semibold text-[#B6F36A] mb-1">Personal Curriculum</p>
+              <p className="text-xs font-semibold text-[#B6F36A] mb-1">
+                {t({
+                  en: 'Personal Curriculum',
+                  ar: 'منهجك الشخصي',
+                  fr: 'Programme personnel',
+                  es: 'Currículo personal',
+                  de: 'Persönlicher Lehrplan',
+                  tr: 'Kişisel Müfredat',
+                })}
+              </p>
               <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance">
-                My Learning Paths
+                {ui.nav.myLearning}
               </h1>
               <p className="text-sm text-[#D1D5DB] mt-1 max-w-2xl">
-                Continue from your last completed lesson, follow your enrolled roadmaps step by step,
-                and unlock verified portfolio proof.
+                {t({
+                  en: 'Continue from your last completed lesson, follow your enrolled roadmaps step by step, and unlock verified portfolio proof.',
+                  ar: 'واصل من آخر درس أنهيته، وتابع مساراتك المسجلة خطوة بخطوة لبناء أعمال موثقة.',
+                  fr: 'Reprenez à votre dernière leçon et suivez vos parcours étape par étape.',
+                  es: 'Continúa desde tu última lección y avanza paso a paso en tus rutas inscritas.',
+                  de: 'Mache bei deiner letzten Lektion weiter und verfolge deine Lernpfade Schritt für Schritt.',
+                  tr: 'Son kaldığın dersten devam et ve kayıtlı öğrenme yollarını adım adım tamamla.',
+                })}
               </p>
             </div>
           </div>
@@ -64,20 +98,27 @@ export function MyLearningPage() {
             className="sq-glass-btn min-h-[44px] px-4 py-2 rounded-full text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 self-start md:self-auto whitespace-nowrap shrink-0"
           >
             <Compass className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-            <span>Explore 20 Categories</span>
+            <span>{ui.nav.exploreSkills}</span>
           </button>
         </div>
       </section>
 
-      {/* Active Sub-Skills: Continue Where You Left Off */}
       {startedSubSkills.length > 0 && (
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-[#F3F4F6]">
-              Continue Sub-Skill Learning
+              {ui.common.continueLearning}
             </h2>
             <span className="font-mono-num text-xs text-[#B6F36A]">
-              {startedSubSkills.length} active track{startedSubSkills.length === 1 ? '' : 's'}
+              {startedSubSkills.length}{' '}
+              {t({
+                en: 'active tracks',
+                ar: 'مسارات نشطة',
+                fr: 'parcours actifs',
+                es: 'rutas activas',
+                de: 'aktive Pfade',
+                tr: 'aktif yol',
+              })}
             </span>
           </div>
 
@@ -86,7 +127,8 @@ export function MyLearningPage() {
               const info = getContinueLessonForSubSkill(
                 sub.id,
                 profile.completedLessonIds ?? [],
-                profile.lastLessonBySubSkill ?? {}
+                profile.lastLessonBySubSkill ?? {},
+                preferredLanguage
               );
               const assetName = getCategoryAssetName(sub.categoryId);
 
@@ -110,8 +152,22 @@ export function MyLearningPage() {
                         </h3>
                         <p className="text-xs text-[#9CA3AF]">
                           {info.lastCompletedLesson
-                            ? `Last completed: L${info.lastCompletedLesson.order} · ${info.lastCompletedLesson.title}`
-                            : 'Ready to begin Module 1'}
+                            ? `${t({
+                                en: 'Last completed:',
+                                ar: 'آخر درس مكتمل:',
+                                fr: 'Dernière terminée :',
+                                es: 'Última completada:',
+                                de: 'Zuletzt:',
+                                tr: 'Son tamamlanan:',
+                              })} ${info.lastCompletedLesson.order} · ${info.lastCompletedLesson.title}`
+                            : t({
+                                en: 'Ready to begin Module 1',
+                                ar: 'جاهز للبدء بالوحدة الأولى',
+                                fr: 'Prêt pour le module 1',
+                                es: 'Listo para el módulo 1',
+                                de: 'Bereit für Modul 1',
+                                tr: 'Modül 1 için hazır',
+                              })}
                         </p>
                       </div>
                     </div>
@@ -122,13 +178,28 @@ export function MyLearningPage() {
                   <XpProgressTrack
                     variant="compact"
                     percent={info.progressPercent}
-                    currentValueLabel={`${info.completedCount}/${info.totalCount} lessons`}
-                    targetValueLabel={`Next: L${info.nextLesson.order}`}
+                    currentValueLabel={`${info.completedCount}/${info.totalCount} ${ui.common.lessons}`}
+                    targetValueLabel={`${t({
+                      en: 'Next',
+                      ar: 'التالي',
+                      fr: 'Suiv.',
+                      es: 'Sig.',
+                      de: 'Weiter',
+                      tr: 'Sonraki',
+                    })}: ${info.nextLesson.order}`}
                   />
 
                   <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
                     <span className="text-xs text-[#D1D5DB] truncate">
-                      Up next: <span className="text-[#F3F4F6] font-medium">{info.nextLesson.title}</span>
+                      {t({
+                        en: 'Up next:',
+                        ar: 'التالي:',
+                        fr: 'À suivre :',
+                        es: 'Siguiente:',
+                        de: 'Als Nächstes:',
+                        tr: 'Sıradaki:',
+                      })}{' '}
+                      <span className="text-[#F3F4F6] font-medium">{info.nextLesson.title}</span>
                     </span>
                     <button
                       type="button"
@@ -136,7 +207,7 @@ export function MyLearningPage() {
                       className="sq-btn-primary min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
                     >
                       <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Continue Lesson</span>
+                      <span>{ui.common.continueLearning}</span>
                     </button>
                   </div>
                 </div>
@@ -149,11 +220,25 @@ export function MyLearningPage() {
       {enrolledPaths.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="Your learning roadmap is empty"
-          description="Take the Skill Assessment for a tailored recommendation, or enroll directly in any career path from Explore Skills."
-          actionLabel="Start Skill Assessment"
+          title={t({
+            en: 'Your learning roadmap is empty',
+            ar: 'خارطة التعلّم الخاصة بك فارغة حالياً',
+            fr: 'Votre feuille de route est vide',
+            es: 'Tu ruta de aprendizaje está vacía',
+            de: 'Dein Lernplan ist noch leer',
+            tr: 'Öğrenme yolun henüz boş',
+          })}
+          description={t({
+            en: 'Take the Skill Assessment for a tailored recommendation, or enroll directly in any curriculum.',
+            ar: 'أجرِ تقييم المهارات للحصول على توصية مخصصة، أو التحق مباشرة بأي منهج تعليمي.',
+            fr: 'Passez l’évaluation ou inscrivez-vous directement dans un programme.',
+            es: 'Realiza la evaluación o inscríbete directamente en cualquier currículo.',
+            de: 'Mache den Einstufungstest oder wähle direkt einen Lehrplan.',
+            tr: 'Önerilen yol için değerlendirmeye katıl veya bir müfredata kaydol.',
+          })}
+          actionLabel={ui.nav.assessment}
           onAction={() => navigate('assessment')}
-          secondaryLabel="Browse Skill Catalog"
+          secondaryLabel={ui.nav.exploreSkills}
           onSecondaryAction={() => navigate('explore')}
         />
       ) : (
@@ -162,7 +247,8 @@ export function MyLearningPage() {
             const assetName = getCategoryAssetName(path.categoryId);
             const pathQuests = path.questIds
               .map((qid) => QUESTS.find((q) => q.id === qid))
-              .filter((q): q is NonNullable<typeof q> => Boolean(q));
+              .filter((q): q is NonNullable<typeof q> => Boolean(q))
+              .map((q) => getLocalizedQuest(q, preferredLanguage));
             const completedCount = pathQuests.filter((q) =>
               profile.completedQuestIds.includes(q.id)
             ).length;
@@ -179,7 +265,7 @@ export function MyLearningPage() {
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
                         <KitCategoryBadge categoryId={path.categoryId} />
                         <KitDifficultyBadge difficulty={path.difficulty} />
-                        <KitStatChip icon="clock" label={`${path.estimatedHours} hrs total`} />
+                        <KitStatChip icon="clock" label={`${path.estimatedHours} ${hrsLabel}`} />
                       </div>
                       <h2 className="font-display text-xl font-bold text-[#F3F4F6]">
                         {path.title}
@@ -193,32 +279,45 @@ export function MyLearningPage() {
                       <XpProgressTrack
                         variant="compact"
                         percent={pct}
-                        currentValueLabel="Path Completion"
-                        targetValueLabel={`${completedCount}/${pathQuests.length} quests`}
+                        currentValueLabel={t({
+                          en: 'Path Completion',
+                          ar: 'نسبة الإنجاز',
+                          fr: 'Progression',
+                          es: 'Progreso',
+                          de: 'Fortschritt',
+                          tr: 'Tamamlama',
+                        })}
+                        targetValueLabel={`${completedCount}/${pathQuests.length} ${ui.common.questsLabel}`}
                       />
                     </div>
                     <KitCircularProgress percent={pct} size={46} strokeWidth={4.5} />
                   </div>
                 </div>
 
-                {/* Ordered Quest Steps */}
                 <div className="space-y-3">
                   {pathQuests.map((quest, idx) => {
                     const isDone = profile.completedQuestIds.includes(quest.id);
                     const checkedCount = (profile.questChecklist[quest.id] ?? []).length;
                     const inProgress = !isDone && checkedCount > 0;
                     const statusText = isDone
-                      ? 'Completed'
+                      ? ui.common.completed
                       : inProgress
-                      ? `In Progress (${checkedCount}/${quest.requirements.length} tasks)`
-                      : 'Not Started';
+                        ? `${ui.common.inProgress} (${checkedCount}/${quest.requirements.length})`
+                        : t({
+                            en: 'Not Started',
+                            ar: 'لم يبدأ',
+                            fr: 'Non commencé',
+                            es: 'Sin empezar',
+                            de: 'Nicht begonnen',
+                            tr: 'Başlanmadı',
+                          });
 
                     return (
                       <button
                         key={quest.id}
                         type="button"
                         onClick={() => navigate('quest-detail', { questId: quest.id })}
-                        className="w-full text-left rounded-xl border border-white/10 bg-[#0D1322]/75 hover:border-[#8B5CF6]/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors group"
+                        className="w-full text-start rounded-xl border border-white/10 bg-[#0D1322]/75 hover:border-[#8B5CF6]/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors group"
                       >
                         <div className="flex items-start gap-3.5 min-w-0">
                           {isDone ? (
@@ -236,9 +335,17 @@ export function MyLearningPage() {
                           )}
                           <div className="min-w-0">
                             <p className="text-xs text-[#9CA3AF] tabular-nums">
-                              Step 0{idx + 1} · {quest.estimatedMinutes} min ·{' '}
+                              {t({
+                                en: `Step 0${idx + 1}`,
+                                ar: `الخطوة 0${idx + 1}`,
+                                fr: `Étape 0${idx + 1}`,
+                                es: `Paso 0${idx + 1}`,
+                                de: `Schritt 0${idx + 1}`,
+                                tr: `Adım 0${idx + 1}`,
+                              })}{' '}
+                              · {quest.estimatedMinutes} {ui.common.minutes} ·{' '}
                               <span className="text-[#B6F36A] font-mono-num">
-                                +{quest.xpReward} XP
+                                +{quest.xpReward} {ui.common.xp}
                               </span>
                             </p>
                             <h3 className="font-display text-base font-bold text-[#F3F4F6] group-hover:text-[#B6F36A] transition-colors">
@@ -253,14 +360,14 @@ export function MyLearningPage() {
                               isDone
                                 ? 'text-[#B6F36A]'
                                 : inProgress
-                                ? 'text-[#A78BFA]'
-                                : 'text-[#9CA3AF]'
+                                  ? 'text-[#A78BFA]'
+                                  : 'text-[#9CA3AF]'
                             }`}
                           >
                             {statusText}
                           </span>
                           <ArrowRight
-                            className="w-4 h-4 text-[#9CA3AF] group-hover:text-[#F3F4F6]"
+                            className="w-4 h-4 text-[#9CA3AF] group-hover:text-[#F3F4F6] rtl:rotate-180"
                             aria-hidden="true"
                           />
                         </div>
@@ -276,3 +383,4 @@ export function MyLearningPage() {
     </div>
   );
 }
+

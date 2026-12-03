@@ -9,6 +9,8 @@ import {
 import { WorkspaceSectionNav } from './components/layout/WorkspaceSectionNav';
 import { AmbientBackdrop } from './components/ui/AmbientBackdrop';
 import { AuthModal } from './components/ui/AuthModal';
+import { CurriculumOnboardingModal } from './components/ui/CurriculumOnboardingModal';
+import { DailyCheckInModal } from './components/gamification/DailyCheckInModal';
 import {
   mapViewToSectionBackdrop,
   SectionBackdrop,
@@ -33,17 +35,35 @@ import { SkillMapPage } from './pages/SkillMapPage';
 import { SubSkillDetailPage } from './pages/SubSkillDetailPage';
 
 function SkillQuestShell() {
-  const { currentView, isLessonTheaterActive } = useSkillQuest();
+  const {
+    currentView,
+    isLessonTheaterActive,
+    dailyCheckInModalOpen,
+    setDailyCheckInModalOpen,
+    preferredLanguage,
+  } = useSkillQuest();
   const { isPasswordRecovery } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
   const isLanding = currentView === 'landing';
   const hideOuterWorkspaceChrome = currentView === 'sub-skill' && isLessonTheaterActive;
   const ambientSection = mapViewToSectionBackdrop(currentView);
+  const dir = preferredLanguage === 'ar' ? 'rtl' : 'ltr';
+
+  React.useEffect(() => {
+    document.documentElement.dir = dir;
+    document.documentElement.lang = preferredLanguage;
+  }, [dir, preferredLanguage]);
 
   const renderView = () => {
     switch (currentView) {
       case 'landing':
-        return <LandingPage onOpenLogin={() => setAuthModalOpen(true)} />;
+        return (
+          <LandingPage
+            onOpenLogin={() => setAuthModalOpen(true)}
+            onGetStarted={() => setOnboardingModalOpen(true)}
+          />
+        );
       case 'dashboard':
         return <DashboardPage />;
       case 'skill-map':
@@ -71,24 +91,39 @@ function SkillQuestShell() {
       case 'ai-studio':
         return <AiLearningStudioPage />;
       default:
-        return <LandingPage onOpenLogin={() => setAuthModalOpen(true)} />;
+        return (
+          <LandingPage
+            onOpenLogin={() => setAuthModalOpen(true)}
+            onGetStarted={() => setOnboardingModalOpen(true)}
+          />
+        );
     }
   };
 
   const authDialog = (
-    <AuthModal
-      isOpen={authModalOpen || isPasswordRecovery}
-      initialMode={isPasswordRecovery ? 'recovery' : 'login'}
-      onClose={() => setAuthModalOpen(false)}
-    />
+    <>
+      <AuthModal
+        isOpen={authModalOpen || isPasswordRecovery}
+        initialMode={isPasswordRecovery ? 'recovery' : 'login'}
+        onClose={() => setAuthModalOpen(false)}
+      />
+      <CurriculumOnboardingModal
+        isOpen={onboardingModalOpen}
+        onClose={() => setOnboardingModalOpen(false)}
+      />
+      <DailyCheckInModal
+        isOpen={dailyCheckInModalOpen}
+        onClose={() => setDailyCheckInModalOpen(false)}
+      />
+    </>
   );
 
   if (isLanding) {
     return (
-      <div className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex flex-col">
+      <div dir={dir} className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex flex-col">
         <AmbientBackdrop />
         <div className="relative z-10 flex-1 flex flex-col">
-          <LandingTopBar />
+          <LandingTopBar onGetStarted={() => setOnboardingModalOpen(true)} />
           <main className="flex-1">{renderView()}</main>
         </div>
         {authDialog}
@@ -112,7 +147,7 @@ function SkillQuestShell() {
         : null;
 
   return (
-    <div className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex">
+    <div dir={dir} className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex">
       {ambientSection && <SectionBackdrop section={ambientSection} variant="ambient" />}
       <AmbientBackdrop />
       {!hideOuterWorkspaceChrome && <WorkspaceSidebar />}

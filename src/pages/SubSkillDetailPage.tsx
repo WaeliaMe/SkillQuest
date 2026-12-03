@@ -25,10 +25,13 @@ import { QUESTS, SKILL_CATEGORIES } from '../data/catalog';
 import {
   getAllLessonsForSubSkill,
   getContinueLessonForSubSkill,
+  getLocalizedCategory,
   getModulesForSubSkill,
   getSubSkillById,
   SUB_SKILLS,
 } from '../data/taxonomy';
+import { getUiCopy } from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
 import { aiTutorService, TutorStatusInfo } from '../services/aiTutorService';
 import { unlockAudioEngine } from '../services/voiceAudioEngine';
 
@@ -43,32 +46,42 @@ export function SubSkillDetailPage() {
     openSubSkillLesson,
     openAiStudio,
   } = useSkillQuest();
-  const isArLang = preferredLanguage === 'ar';
-  const isFrLang = preferredLanguage === 'fr';
-  const tr = (en: string, ar: string, fr: string) =>
-    isArLang ? ar : isFrLang ? fr : en;
+
+  const ui = useMemo(() => getUiCopy(preferredLanguage), [preferredLanguage]);
+  const t = <T,>(map: { en: T; ar?: T; fr?: T; es?: T; de?: T; tr?: T }): T =>
+    translateTriOrMulti(preferredLanguage, map);
 
   const subSkill = useMemo(
-    () => getSubSkillById(selectedSubSkillId) ?? SUB_SKILLS[0],
-    [selectedSubSkillId]
+    () =>
+      getSubSkillById(selectedSubSkillId, preferredLanguage) ??
+      getSubSkillById(SUB_SKILLS[0].id, preferredLanguage) ??
+      SUB_SKILLS[0],
+    [preferredLanguage, selectedSubSkillId]
   );
 
-  const category = useMemo(
-    () => SKILL_CATEGORIES.find((c) => c.id === subSkill.categoryId) ?? SKILL_CATEGORIES[0],
-    [subSkill.categoryId]
-  );
+  const category = useMemo(() => {
+    const raw = SKILL_CATEGORIES.find((c) => c.id === subSkill.categoryId) ?? SKILL_CATEGORIES[0];
+    return getLocalizedCategory(raw, preferredLanguage);
+  }, [preferredLanguage, subSkill.categoryId]);
 
-  const modules = useMemo(() => getModulesForSubSkill(subSkill.id), [subSkill.id]);
-  const allLessons = useMemo(() => getAllLessonsForSubSkill(subSkill.id), [subSkill.id]);
+  const modules = useMemo(
+    () => getModulesForSubSkill(subSkill.id, preferredLanguage),
+    [preferredLanguage, subSkill.id]
+  );
+  const allLessons = useMemo(
+    () => getAllLessonsForSubSkill(subSkill.id, preferredLanguage),
+    [preferredLanguage, subSkill.id]
+  );
 
   const continueInfo = useMemo(
     () =>
       getContinueLessonForSubSkill(
         subSkill.id,
         profile.completedLessonIds ?? [],
-        profile.lastLessonBySubSkill ?? {}
+        profile.lastLessonBySubSkill ?? {},
+        preferredLanguage
       ),
-    [subSkill.id, profile.completedLessonIds, profile.lastLessonBySubSkill]
+    [preferredLanguage, profile.completedLessonIds, profile.lastLessonBySubSkill, subSkill.id]
   );
 
   const activeLesson = useMemo(() => {
@@ -101,7 +114,6 @@ export function SubSkillDetailPage() {
     [subSkill.questIds]
   );
 
-  // Syllabus overview by default; clicking Start Lesson or any lesson opens the dedicated AI Lesson Theater
   const [theaterOpen, setTheaterOpen] = useState(false);
   const [tutorStatus, setTutorStatus] = useState<TutorStatusInfo | null>(null);
 
@@ -154,10 +166,10 @@ export function SubSkillDetailPage() {
   }
 
   const assetName = getCategoryAssetName(subSkill.categoryId);
-  const isAr = preferredLanguage === 'ar';
+  const hrsLabel = t({ en: 'hrs', ar: 'ساعات', fr: 'h', es: 'h', de: 'Std.', tr: 'saat' });
 
   return (
-    <div dir={isAr ? 'rtl' : 'ltr'} className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
       {/* Top Breadcrumb Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
@@ -165,8 +177,10 @@ export function SubSkillDetailPage() {
           onClick={() => navigate('explore', { categoryFilter: subSkill.categoryId })}
           className="min-h-[40px] inline-flex items-center gap-2 text-sm text-[#9CA3AF] hover:text-[#F3F4F6] transition-colors"
         >
-          <ArrowLeft className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
-          <span>{tr(`Back to ${category.name}`, `العودة إلى ${category.shortName}`, `Retour à ${category.shortName}`)}</span>
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+          <span>
+            {ui.common.back}: {category.shortName}
+          </span>
         </button>
 
         <div className="flex items-center gap-2">
@@ -182,7 +196,7 @@ export function SubSkillDetailPage() {
             className="sq-glass-btn min-h-[38px] px-4 py-1.5 rounded-full text-xs font-medium text-[#DDD6FE] hover:text-[#B6F36A] inline-flex items-center gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#B6F36A]" aria-hidden="true" />
-            <span>{tr('AI Learning Studio', 'استوديو التعلّم الذكي', 'Studio IA')}</span>
+            <span>{ui.nav.aiStudio}</span>
           </button>
 
           <button
@@ -191,12 +205,12 @@ export function SubSkillDetailPage() {
             className="sq-glass-btn min-h-[38px] px-4 py-1.5 rounded-full text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2"
           >
             <BookOpen className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
-            <span>{tr('My Learning', 'مساراتي', 'Mon apprentissage')}</span>
+            <span>{ui.nav.myLearning}</span>
           </button>
         </div>
       </div>
 
-      {/* Sub-Skill & Learning Path Header Card with Lesson Backdrop */}
+      {/* Sub-Skill & Learning Path Header Card */}
       <section className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/25 bg-[#080D1F] p-5 md:p-7 space-y-5 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
         <SectionBackdrop section="lesson" variant="banner" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -216,15 +230,23 @@ export function SubSkillDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <KitCategoryBadge categoryId={subSkill.categoryId} label={category.shortName} />
                 <KitDifficultyBadge difficulty={subSkill.difficulty} />
-                <KitStatChip icon="clock" label={`${subSkill.estimatedHours} hrs`} />
+                <KitStatChip icon="clock" label={`${subSkill.estimatedHours} ${hrsLabel}`} />
                 <KitStatChip
                   icon="learn-books"
-                  label={`${continueInfo.completedCount}/${continueInfo.totalCount} lessons`}
+                  label={`${continueInfo.completedCount}/${continueInfo.totalCount} ${ui.common.lessons}`}
                   tone="cyan"
                 />
                 {tutorStatus && !tutorStatus.available && (
                   <span className="font-mono-num text-[11px] text-amber-300">
-                    · {tr('AI Key Needed', 'مفتاح الذكاء مطلوب', 'Clé IA requise')}
+                    ·{' '}
+                    {t({
+                      en: 'Offline fallback mode',
+                      ar: 'وضع العرض الاحتياطي',
+                      fr: 'Mode hors ligne',
+                      es: 'Modo alternativo',
+                      de: 'Offline-Modus',
+                      tr: 'Çevrimdışı mod',
+                    })}
                   </span>
                 )}
               </div>
@@ -233,14 +255,18 @@ export function SubSkillDetailPage() {
                 {subSkill.name}
               </h1>
               <p className="text-xs sm:text-sm text-[#C4B5FD] font-medium">
-                {tr('Learning Path:', 'مسار التعلّم:', 'Parcours :')}{' '}
                 <span className="text-[#F3F4F6]">{subSkill.learningPathTitle}</span> —{' '}
                 {subSkill.learningPathSummary}
               </p>
               <p className="text-xs text-[#9CA3AF] leading-relaxed max-w-2xl">
-                {isAr
-                  ? 'عند الضغط على ابدأ الدرس تدخل مباشرة إلى شاشة الدرس التفاعلية: شرح بصري بمخططات تفاعلية، صوت طبيعي مع إبراز الكلمات داخل النص، وتقييم عملي يفتح الدرس التالي.'
-                  : 'Click Start Lesson to launch the Interactive AI Lesson Theater: real-time voice teacher with word-by-word highlighting, clickable diagrams, and guided practice evaluation.'}
+                {t({
+                  en: 'Launch the interactive classroom to watch full-screen slides, listen to the AI teacher synchronized with the text, and complete your evaluation charts.',
+                  ar: 'اضغط ابدأ الدرس لفتح القاعة التفاعلية الكاملة: شرائح احترافية بملء الشاشة، شرح صوتي متزامن مع المعلم الذكي، وتقييم عملي برسوم بيانية واضحة.',
+                  fr: 'Lancez la salle interactive : diapositives plein écran, voix IA synchronisée et évaluation analytique.',
+                  es: 'Inicia el aula interactiva: diapositivas a pantalla completa, voz IA sincronizada y evaluación visual.',
+                  de: 'Starte das interaktive Klassenzimmer mit Vollbild-Folien, synchroner KI-Stimme und Auswertung.',
+                  tr: 'Tam ekran sunumlar, senkronize sesli yapay zeka öğretmen ve grafikli değerlendirme için dersi başlat.',
+                })}
               </p>
             </div>
           </div>
@@ -256,19 +282,36 @@ export function SubSkillDetailPage() {
                 <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                 <span>
                   {continueInfo.completedCount > 0 && continueInfo.progressPercent < 100
-                    ? tr(
-                        `Continue: Lesson ${continueInfo.nextLesson.order}`,
-                        `متابعة: الدرس ${continueInfo.nextLesson.order}`,
-                        `Continuer : Leçon ${continueInfo.nextLesson.order}`
-                      )
+                    ? `${ui.common.continueLearning} (${continueInfo.nextLesson.order})`
                     : continueInfo.progressPercent >= 100
-                      ? tr('Review in AI Theater', 'مراجعة الدرس التفاعلي', 'Revoir en mode IA')
-                      : tr('Start Lesson', 'ابدأ الدرس', 'Commencer la leçon')}
+                      ? t({
+                          en: 'Review Lesson',
+                          ar: 'مراجعة الدرس التفاعلي',
+                          fr: 'Revoir la leçon',
+                          es: 'Repasar lección',
+                          de: 'Lektion wiederholen',
+                          tr: 'Dersi Tekrarla',
+                        })
+                      : t({
+                          en: 'Start Lesson',
+                          ar: 'ابدأ الدرس',
+                          fr: 'Commencer la leçon',
+                          es: 'Comenzar lección',
+                          de: 'Lektion starten',
+                          tr: 'Dersi Başlat',
+                        })}
                 </span>
               </button>
               {continueInfo.lastCompletedLesson && (
                 <p className="text-[11px] text-[#9CA3AF]">
-                  {tr('Last completed:', 'آخر درس مكتمل:', 'Dernière complétée :')} L
+                  {t({
+                    en: 'Last completed:',
+                    ar: 'آخر درس مكتمل:',
+                    fr: 'Dernière terminée :',
+                    es: 'Última completada:',
+                    de: 'Zuletzt abgeschlossen:',
+                    tr: 'Son tamamlanan:',
+                  })}{' '}
                   {continueInfo.lastCompletedLesson.order} · {continueInfo.lastCompletedLesson.title}
                 </p>
               )}
@@ -280,12 +323,15 @@ export function SubSkillDetailPage() {
           <XpProgressTrack
             variant="xp"
             percent={continueInfo.progressPercent}
-            currentValueLabel={tr(
-              `${continueInfo.completedCount} of ${continueInfo.totalCount} lessons complete`,
-              `${continueInfo.completedCount} من ${continueInfo.totalCount} دروس مكتملة`,
-              `${continueInfo.completedCount} sur ${continueInfo.totalCount} leçons`
-            )}
-            targetValueLabel={tr('Path Mastery', 'إتقان المسار', 'Maîtrise du parcours')}
+            currentValueLabel={`${continueInfo.completedCount}/${continueInfo.totalCount} ${ui.common.lessons}`}
+            targetValueLabel={t({
+              en: 'Path Mastery',
+              ar: 'إتقان المسار',
+              fr: 'Maîtrise du parcours',
+              es: 'Dominio de ruta',
+              de: 'Pfad-Beherrschung',
+              tr: 'Yol Ustalığı',
+            })}
           />
         </div>
       </section>
@@ -295,34 +341,56 @@ export function SubSkillDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#F3F4F6]">
-              {tr('Interactive Curriculum Syllabus', 'منهج الدروس التفاعلي', 'Programme du cours')}
+              {t({
+                en: 'Interactive Curriculum Syllabus',
+                ar: 'منهج الدروس التفاعلي',
+                fr: 'Programme du cours',
+                es: 'Programa de estudios',
+                de: 'Interaktiver Lehrplan',
+                tr: 'Etkileşimli Ders Müfredatı',
+              })}
             </h2>
             <p className="text-xs text-[#9CA3AF]">
-              {tr(
-                'Select any lesson below to open it inside the dedicated AI Lesson Theater.',
-                'اختر أي درس أدناه لفتحه مباشرة في شاشة الدرس التفاعلية.',
-                'Sélectionnez une leçon pour ouvrir le théâtre d’apprentissage IA.'
-              )}
+              {t({
+                en: 'Select any lesson below to open it inside the dedicated AI Classroom.',
+                ar: 'اختر أي درس أدناه لفتحه مباشرة في قاعة العرض التفاعلية.',
+                fr: 'Sélectionnez une leçon pour ouvrir la salle interactive IA.',
+                es: 'Elige cualquier lección para abrir el aula interactiva IA.',
+                de: 'Wähle eine Lektion aus, um das KI-Klassenzimmer zu öffnen.',
+                tr: 'Yapay zeka sınıfında açmak için aşağıdan bir ders seç.',
+              })}
             </p>
           </div>
           <span className="font-mono-num text-xs text-[#B6F36A]">
-            {modules.length} {tr('modules', 'وحدات', 'modules')} · {allLessons.length}{' '}
-            {tr('lessons', 'دروس', 'leçons')}
+            {modules.length}{' '}
+            {t({
+              en: 'modules',
+              ar: 'وحدات',
+              fr: 'modules',
+              es: 'módulos',
+              de: 'Module',
+              tr: 'modül',
+            })}{' '}
+            · {allLessons.length} {ui.common.lessons}
           </span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {modules.map((mod) => (
-            <div
-              key={mod.id}
-              className="sq-kit-card rounded-2xl p-5 space-y-3.5"
-            >
+            <div key={mod.id} className="sq-kit-card rounded-2xl p-5 space-y-3.5">
               <div className="pb-2.5 border-b border-white/10">
                 <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#B6F36A]">
-                  Module 0{mod.order}
+                  {t({
+                    en: `Module 0${mod.order}`,
+                    ar: `الوحدة 0${mod.order}`,
+                    fr: `Module 0${mod.order}`,
+                    es: `Módulo 0${mod.order}`,
+                    de: `Modul 0${mod.order}`,
+                    tr: `Modül 0${mod.order}`,
+                  })}
                 </p>
                 <h3 className="font-display text-base font-bold text-[#F3F4F6] mt-0.5">
-                  {mod.title.replace(/^Module \d+:\s*/, '')}
+                  {mod.title.replace(/^Module \d+:\s*/i, '')}
                 </h3>
                 <p className="text-xs text-[#9CA3AF] mt-1 leading-relaxed">{mod.summary}</p>
               </div>
@@ -338,7 +406,7 @@ export function SubSkillDetailPage() {
                       key={lesson.id}
                       type="button"
                       onClick={() => handleLaunchTheater(lesson.id)}
-                      className={`w-full text-left rounded-xl border px-3.5 py-3 flex items-center justify-between gap-3 transition-all ${
+                      className={`w-full text-start rounded-xl border px-3.5 py-3 flex items-center justify-between gap-3 transition-all ${
                         isRecommendedNext
                           ? 'border-[#8B5CF6]/70 bg-[#8B5CF6]/15 hover:bg-[#8B5CF6]/25'
                           : done
@@ -370,22 +438,48 @@ export function SubSkillDetailPage() {
                             </p>
                             {isRecommendedNext && !done && (
                               <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-full bg-[#B6F36A]/15 border border-[#B6F36A]/45 text-[#B6F36A]">
-                                Up Next
+                                {t({
+                                  en: 'Up Next',
+                                  ar: 'الدرس التالي',
+                                  fr: 'À suivre',
+                                  es: 'Siguiente',
+                                  de: 'Als Nächstes',
+                                  tr: 'Sıradaki',
+                                })}
                               </span>
                             )}
                           </div>
-                          <p className="font-mono-num text-[11px] text-[#9CA3AF] mt-0.5">
-                            {lesson.durationMinutes}m · +{lesson.xpReward} XP
-                            {score !== undefined ? ` · Eval ${score}%` : ''}
+                          <p className="font-mono-num text-[11px] text-[#9CA3AF] mt-0.5 tabular-nums">
+                            {lesson.durationMinutes} {ui.common.minutes} · +{lesson.xpReward}{' '}
+                            {ui.common.xp}
+                            {score !== undefined
+                              ? ` · ${ui.classroom.scoreLabel} ${score}%`
+                              : ''}
                           </p>
                         </div>
                       </div>
 
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#C4B5FD] shrink-0">
                         <span className="hidden sm:inline">
-                          {done ? tr('Review', 'مراجعة', 'Revoir') : tr('Open', 'فتح', 'Ouvrir')}
+                          {done
+                            ? t({
+                                en: 'Review',
+                                ar: 'مراجعة',
+                                fr: 'Revoir',
+                                es: 'Repasar',
+                                de: 'Wiederholen',
+                                tr: 'Tekrarla',
+                              })
+                            : t({
+                                en: 'Open',
+                                ar: 'فتح',
+                                fr: 'Ouvrir',
+                                es: 'Abrir',
+                                de: 'Öffnen',
+                                tr: 'Aç',
+                              })}
                         </span>
-                        <ChevronRight className={`w-4 h-4 text-[#B6F36A] ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
+                        <ChevronRight className="w-4 h-4 text-[#B6F36A] rtl:rotate-180" aria-hidden="true" />
                       </span>
                     </button>
                   );
@@ -401,10 +495,17 @@ export function SubSkillDetailPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-[#F3F4F6]">
-              Real-World Quests &amp; Projects for {subSkill.name}
+              {t({
+                en: `Practical Quests for ${subSkill.name}`,
+                ar: `المهام التطبيقية لمسار ${subSkill.name}`,
+                fr: `Quêtes pratiques pour ${subSkill.name}`,
+                es: `Misiones prácticas para ${subSkill.name}`,
+                de: `Praxis-Quests für ${subSkill.name}`,
+                tr: `${subSkill.name} Uygulamalı Görevleri`,
+              })}
             </h2>
-            <span className="font-mono-num text-xs text-[#9CA3AF]">
-              {linkedQuests.length} quest{linkedQuests.length === 1 ? '' : 's'}
+            <span className="font-mono-num text-xs text-[#9CA3AF] tabular-nums">
+              {linkedQuests.length} {ui.common.questsLabel}
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -423,3 +524,4 @@ export function SubSkillDetailPage() {
     </div>
   );
 }
+

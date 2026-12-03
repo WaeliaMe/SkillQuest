@@ -1,3 +1,4 @@
+import { getLanguageMeta, translateTriOrMulti } from '../lib/languages';
 import type { LearningLanguage } from '../types/skillquest';
 import { aiTutorService } from './aiTutorService';
 
@@ -9,7 +10,7 @@ export type EnginePlaybackStatus =
   | 'blocked'
   | 'error';
 
-export type VoiceSpeed = 0.85 | 1 | 1.15 | 1.3;
+export type VoiceSpeed = 0.85 | 1 | 1.1 | 1.15 | 1.3;
 
 export interface VoiceEngineCallbacks {
   onStatusChange?: (status: EnginePlaybackStatus) => void;
@@ -429,7 +430,9 @@ export class VoiceAudioEngine {
     this.lastTickCtxTime = ctx.currentTime;
 
     src.onended = () => {
-      if (this.runId !== expectedRunId || this.sourceNode !== src) return;
+      if (this.runId !== expectedRunId || this.sourceNode !== src || this.status !== 'playing') {
+        return;
+      }
       this.teardownSourceNode();
       this.offsetSec = 0;
       this.setStatus('idle');
@@ -500,7 +503,7 @@ export class VoiceAudioEngine {
       };
 
       el.onended = () => {
-        if (this.runId !== expectedRunId) return;
+        if (this.runId !== expectedRunId || this.status !== 'playing') return;
         const dur = Number.isFinite(el.duration) ? el.duration : 0;
         this.teardownFallbackAudio();
         this.setStatus('idle');
@@ -560,9 +563,9 @@ export class VoiceAudioEngine {
     );
     const queue = rawSentences.slice(startIdx);
     const approxTotal = this.estimateSpeechDuration(cleaned);
-    const locale = language === 'ar' ? 'ar-SA' : language === 'fr' ? 'fr-FR' : 'en-US';
+    const locale = getLanguageMeta(language).speechLocale;
     const voices = window.speechSynthesis.getVoices();
-    const prefix = language === 'ar' ? 'ar' : language === 'fr' ? 'fr' : 'en';
+    const prefix = language;
     const pickedVoice =
       voices.find((v) => v.lang.toLowerCase().startsWith(prefix) && v.localService) ??
       voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ??
@@ -663,7 +666,15 @@ export class VoiceAudioEngine {
     this.setStatus('loading');
 
     try {
-      const wavBuffer = await fetchTtsWavBuffer(cleaned, language);
+      let wavBuffer: ArrayBuffer;
+      try {
+        wavBuffer = await fetchTtsWavBuffer(cleaned, language);
+      } catch {
+        if (this.runId !== myRunId) return;
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        if (this.runId !== myRunId) return;
+        wavBuffer = await fetchTtsWavBuffer(cleaned, language);
+      }
       if (this.runId !== myRunId) return;
 
       if (options?.prefetchNextText) {
@@ -713,7 +724,7 @@ export class VoiceAudioEngine {
       if (this.runId !== myRunId) return;
     }
 
-    // Emergency Web Speech fallback only if Gemini TTS or browser decode failed
+    // Emergency Web Speech fallback only if TTS endpoint is completely unreachable
     const startedBrowser = this.playWithBrowserSpeechFallback(
       myRunId,
       cleaned,
@@ -723,11 +734,14 @@ export class VoiceAudioEngine {
     if (!startedBrowser) {
       this.setStatus('error');
       this.callbacks.onError?.(
-        language === 'ar'
-          ? 'تعذّر تشغيل الصوت في هذا المتصفح.'
-          : language === 'fr'
-            ? 'Lecture vocale indisponible.'
-            : 'Voice playback unavailable.'
+        translateTriOrMulti(language, {
+          en: 'Voice playback unavailable.',
+          ar: 'تعذّر تشغيل الصوت في هذا المتصفح.',
+          fr: 'Lecture vocale indisponible.',
+          es: 'Reproducción de voz no disponible.',
+          de: 'Sprachwiedergabe nicht verfügbar.',
+          tr: 'Sesli oynatma kullanılamıyor.',
+        })
       );
     }
   }

@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Code2,
   Compass,
-  Languages,
   LayoutPanelTop,
   MessageSquareText,
   Plus,
@@ -24,27 +23,37 @@ import { MentorRichContent } from '../components/ai/MentorRichContent';
 import { VoiceTeacherPlayer } from '../components/ai/VoiceTeacherPlayer';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
 import { AssetIcon, getCategoryAssetName } from '../components/ui/AssetKitPrimitives';
+import { LanguageSelector } from '../components/ui/LanguageSelector';
 import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { SKILL_CATEGORIES } from '../data/catalog';
 import {
   getAllLessonsForSubSkill,
   getContinueLessonForSubSkill,
+  getLocalizedCategory,
+  getLocalizedSubSkill,
   getModulesForSubSkill,
   getSubSkillById,
   SUB_SKILLS,
 } from '../data/taxonomy';
 import {
+  getLocalizedCycleStage,
+  getLocalizedStudioModeLabel,
+  getUiCopy,
+  translateDifficulty,
+} from '../lib/i18n';
+import { translateTriOrMulti } from '../lib/languages';
+import {
   aiTutorService,
   buildLessonCurriculumBoard,
   buildTutorContextSnapshot,
-  STUDIO_MODE_META,
   TEACHING_CYCLE_STAGES,
   TutorApiError,
   TutorStatusInfo,
 } from '../services/aiTutorService';
 import type {
   LearningBoardData,
+  LearningLanguage,
   MentorChatMessage,
   StudioLearningMode,
   TeachingCycleStage,
@@ -52,15 +61,247 @@ import type {
 
 const MODE_BUTTONS: {
   id: StudioLearningMode;
-  label: string;
   Icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'teach-me', label: 'Teach Me', Icon: BookOpen },
-  { id: 'explain-this', label: 'Explain This', Icon: MessageSquareText },
-  { id: 'test-knowledge', label: 'Test My Knowledge', Icon: Target },
-  { id: 'practice-with-me', label: 'Practice With Me', Icon: Code2 },
-  { id: 'coach-me', label: 'Coach Me', Icon: BarChart3 },
+  { id: 'teach-me', Icon: BookOpen },
+  { id: 'explain-this', Icon: MessageSquareText },
+  { id: 'test-knowledge', Icon: Target },
+  { id: 'practice-with-me', Icon: Code2 },
+  { id: 'coach-me', Icon: BarChart3 },
 ];
+
+function getLocalizedModePrompts(
+  mode: StudioLearningMode,
+  language: LearningLanguage
+): string[] {
+  const prompts: Record<StudioLearningMode, Record<LearningLanguage, string[]>> = {
+    'introduce-lesson': {
+      en: [
+        'Explain why this concept matters in real projects',
+        'Show me a quick visual diagram of this idea',
+        'Help me get started on the practice exercise',
+      ],
+      ar: [
+        'اشرح أهمية هذا المفهوم في المشاريع الواقعية',
+        'اعرض لي رسماً توضيحياً سريعاً لهذه الفكرة',
+        'ساعدني على بدء التمرين التطبيقي الأول',
+      ],
+      fr: [
+        'Explique pourquoi ce concept compte dans les projets réels',
+        'Montre-moi un schéma visuel rapide de cette idée',
+        'Aide-moi à démarrer l’exercice pratique',
+      ],
+      es: [
+        'Explica por qué este concepto importa en proyectos reales',
+        'Muéstrame un diagrama visual rápido de esta idea',
+        'Ayúdame a empezar el ejercicio práctico',
+      ],
+      de: [
+        'Erkläre, warum dieses Konzept in echten Projekten wichtig ist',
+        'Zeige mir ein schnelles visuelles Diagramm dazu',
+        'Hilf mir beim Start der Praxisübung',
+      ],
+      tr: [
+        'Bu kavramın gerçek projelerde neden önemli olduğunu açıkla',
+        'Bu fikrin hızlı bir görsel şemasını göster',
+        'Uygulama alıştırmasına başlamama yardım et',
+      ],
+    },
+    're-explain-gap': {
+      en: [
+        'Give me a simpler everyday analogy',
+        'Show side-by-side right vs wrong example',
+        'Let me try the exercise again now',
+      ],
+      ar: [
+        'أعطني تشبيهاً أبسط من الحياة اليومية',
+        'اعرض لي مقارنة بين المثال الصحيح والخاطئ',
+        'دعني أجرّب التمرين مجدداً الآن',
+      ],
+      fr: [
+        'Donne-moi une analogie plus simple du quotidien',
+        'Montre côte à côte un bon et un mauvais exemple',
+        'Laisse-moi réessayer l’exercice maintenant',
+      ],
+      es: [
+        'Dame una analogía cotidiana más sencilla',
+        'Muestra lado a lado un ejemplo correcto vs incorrecto',
+        'Déjame intentar el ejercicio de nuevo ahora',
+      ],
+      de: [
+        'Gib mir eine einfachere Alltagsanalogie',
+        'Zeige richtig vs. falsch im direkten Vergleich',
+        'Lass mich die Übung jetzt noch einmal versuchen',
+      ],
+      tr: [
+        'Bana günlük hayattan daha basit bir benzetme ver',
+        'Doğru ve yanlış örneği yan yana göster',
+        'Alıştırmayı şimdi tekrar denememe izin ver',
+      ],
+    },
+    'teach-me': {
+      en: [
+        'Walk me through this lesson step by step',
+        'What mental model should I use first?',
+        'Show how the core concept works in practice',
+      ],
+      ar: [
+        'اشرح لي هذا الدرس خطوة بخطوة',
+        'ما النموذج الذهني الأفضل لفهمه أولاً؟',
+        'وضّح كيف يعمل المفهوم الأساسي عملياً',
+      ],
+      fr: [
+        'Guide-moi à travers cette leçon étape par étape',
+        'Quel modèle mental dois-je adopter d’abord ?',
+        'Montre comment le concept clé fonctionne en pratique',
+      ],
+      es: [
+        'Guíame paso a paso por esta lección',
+        '¿Qué modelo mental debo usar primero?',
+        'Muestra cómo funciona el concepto clave en la práctica',
+      ],
+      de: [
+        'Führe mich Schritt für Schritt durch diese Lektion',
+        'Welches Denkmodell sollte ich zuerst nutzen?',
+        'Zeige, wie das Kernkonzept in der Praxis funktioniert',
+      ],
+      tr: [
+        'Bu dersi bana adım adım anlat',
+        'Önce hangi zihinsel modeli kullanmalıyım?',
+        'Temel kavramın pratikte nasıl çalıştığını göster',
+      ],
+    },
+    'explain-this': {
+      en: [
+        'Explain this concept in simple everyday words',
+        'Give me a real-world analogy and visual diagram',
+        'Compare common mistakes vs best practices',
+      ],
+      ar: [
+        'اشرح هذا المفهوم بكلمات بسيطة وواضحة',
+        'أعطني تشبيهاً واقعياً مع رسم بياني توضيحي',
+        'قارن بين الأخطاء الشائعة وأفضل الممارسات',
+      ],
+      fr: [
+        'Explique ce concept avec des mots simples',
+        'Donne-moi une analogie réelle et un schéma visuel',
+        'Compare les erreurs courantes et les bonnes pratiques',
+      ],
+      es: [
+        'Explica este concepto con palabras sencillas',
+        'Dame una analogía real y un diagrama visual',
+        'Compara errores comunes frente a buenas prácticas',
+      ],
+      de: [
+        'Erkläre dieses Konzept in einfachen Alltagsworten',
+        'Gib mir eine reale Analogie und ein Diagramm',
+        'Vergleiche typische Fehler mit Best Practices',
+      ],
+      tr: [
+        'Bu kavramı günlük sade kelimelerle açıkla',
+        'Gerçek hayattan bir benzetme ve görsel şema ver',
+        'Yaygın hatalar ile en iyi uygulamaları karşılaştır',
+      ],
+    },
+    'test-knowledge': {
+      en: [
+        'Quiz me with one practical scenario question',
+        'Ask a harder diagnostic question on this topic',
+        'Give me a hint before I answer the lesson quiz',
+      ],
+      ar: [
+        'اختبرني بسؤال عملي واحد من سيناريو واقعي',
+        'اطرح عليّ سؤالاً تشخيصياً أعمق في هذا الموضوع',
+        'أعطني تلميحاً قبل أن أجيب على اختبار الدرس',
+      ],
+      fr: [
+        'Pose-moi une question de scénario pratique',
+        'Pose une question diagnostique plus avancée',
+        'Donne-moi un indice avant de répondre au quiz',
+      ],
+      es: [
+        'Evalúame con una pregunta de escenario práctico',
+        'Hazme una pregunta diagnóstica más exigente',
+        'Dame una pista antes de responder el cuestionario',
+      ],
+      de: [
+        'Prüfe mich mit einer praktischen Szenariofrage',
+        'Stelle mir eine anspruchsvollere Diagnosefrage',
+        'Gib mir vor dem Quiz einen Hinweis',
+      ],
+      tr: [
+        'Beni pratik bir senaryo sorusuyla sına',
+        'Bu konuda daha zorlu bir tanı sorusu sor',
+        'Ders testini yanıtlamadan önce bana bir ipucu ver',
+      ],
+    },
+    'practice-with-me': {
+      en: [
+        'Guide me through Step 1 of this exercise',
+        'Review my exercise draft and suggest one improvement',
+        'Break the practical deliverable into small steps',
+      ],
+      ar: [
+        'وجّهني في الخطوة الأولى من هذا التمرين',
+        'راجع مسودة حلي واقترح تحسيناً واحداً محدداً',
+        'قسّم المهمة العملية إلى خطوات صغيرة واضحة',
+      ],
+      fr: [
+        'Guide-moi dans l’étape 1 de cet exercice',
+        'Relis mon brouillon et propose une amélioration',
+        'Découpe le livrable pratique en petites étapes',
+      ],
+      es: [
+        'Guíame en el paso 1 de este ejercicio',
+        'Revisa mi borrador y sugiere una mejora',
+        'Divide el entregable práctico en pasos pequeños',
+      ],
+      de: [
+        'Begleite mich durch Schritt 1 dieser Übung',
+        'Prüfe meinen Entwurf und schlage eine Verbesserung vor',
+        'Zerlege die Aufgabe in kleine Schritte',
+      ],
+      tr: [
+        'Bu alıştırmanın 1. adımında bana rehberlik et',
+        'Taslağımı incele ve bir iyileştirme öner',
+        'Uygulamalı görevi küçük adımlara böl',
+      ],
+    },
+    'coach-me': {
+      en: [
+        'Audit my learning memory and suggest next steps',
+        'Which weak areas should I review before the quest?',
+        'Build a 20-minute study plan from my progress',
+      ],
+      ar: [
+        'حلّل سجل تعلمي واقترح الخطوات التالية',
+        'ما نقاط الضعف التي يجب مراجعتها قبل المهمة؟',
+        'ابنِ لي خطة مذاكرة لـ 20 دقيقة حسب تقدمي',
+      ],
+      fr: [
+        'Analyse ma mémoire d’apprentissage et propose la suite',
+        'Quels points faibles dois-je revoir avant la quête ?',
+        'Crée un plan d’étude de 20 minutes selon mes progrès',
+      ],
+      es: [
+        'Audita mi memoria de estudio y sugiere los siguientes pasos',
+        '¿Qué áreas débiles debo repasar antes de la misión?',
+        'Crea un plan de estudio de 20 minutos según mi avance',
+      ],
+      de: [
+        'Analysiere mein Lernprofil und empfiehl nächste Schritte',
+        'Welche Schwachstellen sollte ich vor der Quest wiederholen?',
+        'Erstelle einen 20-Minuten-Lernplan aus meinem Fortschritt',
+      ],
+      tr: [
+        'Öğrenme hafızamı analiz et ve sonraki adımları öner',
+        'Görevden önce hangi zayıf noktaları gözden geçirmeliyim?',
+        'İlerlememe göre 20 dakikalık çalışma planı oluştur',
+      ],
+    },
+  };
+  return prompts[mode]?.[language] ?? prompts[mode].en;
+}
 
 export function AiLearningStudioPage() {
   const {
@@ -70,7 +311,6 @@ export function AiLearningStudioPage() {
     selectedLessonId,
     learningMemory,
     preferredLanguage,
-    setPreferredLanguage,
     aiStudioLaunchIntent,
     clearAiStudioLaunchIntent,
     openSubSkillLesson,
@@ -81,6 +321,10 @@ export function AiLearningStudioPage() {
     addLearningGoal,
     removeLearningGoal,
   } = useSkillQuest();
+
+  const ui = getUiCopy(preferredLanguage);
+  const t = <T,>(map: { en: T; ar: T; fr: T; es: T; de: T; tr: T }) =>
+    translateTriOrMulti(preferredLanguage, map);
 
   const [studioSubSkillId, setStudioSubSkillId] = useState<string>(selectedSubSkillId);
   const [studioLessonId, setStudioLessonId] = useState<string | null>(selectedLessonId);
@@ -95,25 +339,38 @@ export function AiLearningStudioPage() {
     }
   }, [selectedLessonId]);
 
+  const localizedSubSkills = useMemo(
+    () => SUB_SKILLS.map((s) => getLocalizedSubSkill(s, preferredLanguage)),
+    [preferredLanguage]
+  );
+
   const subSkill = useMemo(
-    () => getSubSkillById(studioSubSkillId) ?? SUB_SKILLS[0],
-    [studioSubSkillId]
+    () => getSubSkillById(studioSubSkillId, preferredLanguage) ?? localizedSubSkills[0],
+    [studioSubSkillId, preferredLanguage, localizedSubSkills]
   );
-  const category = useMemo(
-    () => SKILL_CATEGORIES.find((c) => c.id === subSkill.categoryId) ?? SKILL_CATEGORIES[0],
-    [subSkill.categoryId]
+  const category = useMemo(() => {
+    const rawCat =
+      SKILL_CATEGORIES.find((c) => c.id === subSkill.categoryId) ?? SKILL_CATEGORIES[0];
+    return getLocalizedCategory(rawCat, preferredLanguage);
+  }, [subSkill.categoryId, preferredLanguage]);
+  const modules = useMemo(
+    () => getModulesForSubSkill(subSkill.id, preferredLanguage),
+    [subSkill.id, preferredLanguage]
   );
-  const modules = useMemo(() => getModulesForSubSkill(subSkill.id), [subSkill.id]);
-  const allLessons = useMemo(() => getAllLessonsForSubSkill(subSkill.id), [subSkill.id]);
+  const allLessons = useMemo(
+    () => getAllLessonsForSubSkill(subSkill.id, preferredLanguage),
+    [subSkill.id, preferredLanguage]
+  );
 
   const continueInfo = useMemo(
     () =>
       getContinueLessonForSubSkill(
         subSkill.id,
         profile.completedLessonIds ?? [],
-        profile.lastLessonBySubSkill ?? {}
+        profile.lastLessonBySubSkill ?? {},
+        preferredLanguage
       ),
-    [subSkill.id, profile.completedLessonIds, profile.lastLessonBySubSkill]
+    [subSkill.id, profile.completedLessonIds, profile.lastLessonBySubSkill, preferredLanguage]
   );
 
   const activeLesson = useMemo(() => {
@@ -184,8 +441,8 @@ export function AiLearningStudioPage() {
   }, [messages, isLoading]);
 
   const curriculumBoard = useMemo(
-    () => buildLessonCurriculumBoard(subSkill, activeLesson),
-    [activeLesson, subSkill]
+    () => buildLessonCurriculumBoard(subSkill, activeLesson, preferredLanguage),
+    [activeLesson, subSkill, preferredLanguage]
   );
 
   const displayedBoard = liveBoard?.data ?? curriculumBoard;
@@ -269,16 +526,49 @@ export function AiLearningStudioPage() {
       if (err instanceof TutorApiError) {
         setErrorBanner(err.message);
       } else {
-        setErrorBanner('Unable to reach the AI Mentor backend right now.');
+        setErrorBanner(
+          t({
+            en: 'Unable to reach the AI Mentor backend right now.',
+            ar: 'تعذر الاتصال بخادم المعلم الذكي في الوقت الحالي.',
+            fr: 'Impossible de joindre le serveur du mentor IA pour le moment.',
+            es: 'No se pudo conectar con el mentor de IA en este momento.',
+            de: 'Der KI-Mentor-Server ist derzeit nicht erreichbar.',
+            tr: 'Yapay Zeka Eğitmen sunucusuna şu anda ulaşılamıyor.',
+          })
+        );
       }
     } finally {
       setIsLoading(false);
     }
   };
 
-  const firstName = profile.displayName.split(' ')[0] || 'Learner';
-  const modeInfo = STUDIO_MODE_META[activeMode];
+  const firstName =
+    profile.displayName.split(' ')[0] ||
+    t({
+      en: 'Learner',
+      ar: 'المتعلّم',
+      fr: 'Apprenant',
+      es: 'Estudiante',
+      de: 'Lernende',
+      tr: 'Öğrenci',
+    });
+  const modeInfo = getLocalizedStudioModeLabel(activeMode, preferredLanguage);
+  const modePrompts = getLocalizedModePrompts(activeMode, preferredLanguage);
   const recentQuizEntries = Object.entries(profile.lessonQuizScores ?? {}).slice(-3);
+
+  const mentorCoachBadge = t({
+    en: 'Mentor + Coach',
+    ar: 'مرشد + مدرّب',
+    fr: 'Mentor + Coach',
+    es: 'Mentor + Coach',
+    de: 'Mentor + Coach',
+    tr: 'Eğitmen + Koç',
+  });
+
+  const experienceLevelValue = profile.assessmentResult?.answers.experienceLevel;
+  const localizedExperienceOrDiff = experienceLevelValue
+    ? translateDifficulty(experienceLevelValue, preferredLanguage)
+    : translateDifficulty(subSkill.difficulty, preferredLanguage);
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-5 md:py-7 space-y-5">
@@ -289,45 +579,38 @@ export function AiLearningStudioPage() {
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6] text-balance">
-                AI Learning Studio
+                {ui.views['ai-studio']}
               </h1>
               <span className="font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-md border border-[#38BDF8]/40 bg-[#0A1D36]/85 text-[#BAE6FD]">
-                Mentor + Coach
+                {mentorCoachBadge}
               </span>
               {statusInfo && !statusInfo.available && (
                 <span className="font-mono-num text-[11px] px-2.5 py-0.5 rounded-md border border-amber-400/45 bg-amber-500/15 text-amber-200">
-                  GEMINI_API_KEY Required
+                  {t({
+                    en: 'GEMINI_API_KEY Required',
+                    ar: 'مفتاح GEMINI_API_KEY مطلوب',
+                    fr: 'Clé GEMINI_API_KEY requise',
+                    es: 'Se requiere GEMINI_API_KEY',
+                    de: 'GEMINI_API_KEY erforderlich',
+                    tr: 'GEMINI_API_KEY Gerekli',
+                  })}
                 </span>
               )}
             </div>
             <p className="text-xs sm:text-sm text-[#D1D5DB]">
-              Interactive text-and-visual learning with your hybrid AI Mentor and Coach — tailored
-              directly to your current SkillQuest path.
+              {t({
+                en: 'Interactive text-and-visual learning with your hybrid AI Mentor and Coach — tailored directly to your current SkillQuest path.',
+                ar: 'تعلّم تفاعلي بالشرح والرسوم البيانية مع المرشد والمدرّب الذكي — مخصّص مباشرة لمسارك الحالي.',
+                fr: 'Apprentissage interactif texte et visuel avec votre Mentor & Coach IA — adapté directement à votre parcours actuel.',
+                es: 'Aprendizaje interactivo visual y guiado con tu Mentor y Coach IA — adaptado a tu ruta actual.',
+                de: 'Interaktives Text- und Grafik-Lernen mit deinem KI-Mentor & Coach — passgenau für deinen aktuellen Lernpfad.',
+                tr: 'Hibrit YZ Eğitmen ve Koçunuzla metin ve görsel odaklı etkileşimli öğrenme — mevcut öğrenme yolunuza özel.',
+              })}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div
-              role="group"
-              aria-label="Studio language"
-              className="sq-tab-group"
-            >
-              <Languages className="w-3.5 h-3.5 text-[#38BDF8] mx-1.5" aria-hidden="true" />
-              {(['en', 'ar', 'fr'] as const).map((langOpt) => (
-                <button
-                  key={langOpt}
-                  type="button"
-                  onClick={() => setPreferredLanguage(langOpt)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    preferredLanguage === langOpt
-                      ? 'bg-[#B6F36A] text-[#080C1B]'
-                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                  }`}
-                >
-                  {langOpt === 'ar' ? 'العربية' : langOpt === 'fr' ? 'Français' : 'English'}
-                </button>
-              ))}
-            </div>
+            <LanguageSelector />
 
             {messages.length > 0 && (
               <button
@@ -341,7 +624,16 @@ export function AiLearningStudioPage() {
                 className="sq-glass-btn min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-[#D1D5DB] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
-                <span>New Session</span>
+                <span>
+                  {t({
+                    en: 'New Session',
+                    ar: 'جلسة جديدة',
+                    fr: 'Nouvelle session',
+                    es: 'Nueva sesión',
+                    de: 'Neue Sitzung',
+                    tr: 'Yeni Oturum',
+                  })}
+                </span>
               </button>
             )}
             <button
@@ -349,8 +641,17 @@ export function AiLearningStudioPage() {
               onClick={() => openSubSkillLesson(subSkill.id, activeLesson.id)}
               className="sq-btn-primary min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-2 whitespace-nowrap shrink-0"
             >
-              <span>Continue Current Lesson</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {t({
+                  en: 'Continue Current Lesson',
+                  ar: 'متابعة الدرس الحالي',
+                  fr: 'Continuer la leçon actuelle',
+                  es: 'Continuar lección actual',
+                  de: 'Aktuelle Lektion fortsetzen',
+                  tr: 'Mevcut Derse Devam Et',
+                })}
+              </span>
+              <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -358,7 +659,7 @@ export function AiLearningStudioPage() {
 
       {/* 3-Column Studio Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT COLUMN: AI Mascot, 5 Learning Modes, 6-Stage Cycle */}
+        {/* LEFT COLUMN: AI Mascot, 5 Learning Modes, 7-Stage Cycle */}
         <aside className="lg:col-span-3 space-y-4">
           <div className="sq-kit-card rounded-2xl p-4 sm:p-5 space-y-4">
             {/* Animated AI Teacher Character */}
@@ -372,19 +673,41 @@ export function AiLearningStudioPage() {
                 <h2 className="font-display text-base font-bold text-[#F3F4F6]">
                   SkillQuest AI
                 </h2>
-                <p className="text-xs text-[#C4B5FD]">Mentor + Coach</p>
+                <p className="text-xs text-[#C4B5FD]">{mentorCoachBadge}</p>
               </div>
             </div>
 
             {/* 5 Learning Modes */}
-            <div className="space-y-2" role="radiogroup" aria-label="Learning modes">
+            <div
+              className="space-y-2"
+              role="radiogroup"
+              aria-label={t({
+                en: 'Learning modes',
+                ar: 'أوضاع التعلّم',
+                fr: 'Modes d’apprentissage',
+                es: 'Modos de aprendizaje',
+                de: 'Lernmodi',
+                tr: 'Öğrenme modları',
+              })}
+            >
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                Learning Modes
+                {t({
+                  en: 'Learning Modes',
+                  ar: 'أوضاع التعلّم',
+                  fr: 'Modes d’apprentissage',
+                  es: 'Modos de aprendizaje',
+                  de: 'Lernmodi',
+                  tr: 'Öğrenme Modları',
+                })}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2">
                 {MODE_BUTTONS.map((mode) => {
                   const Icon = mode.Icon;
                   const active = activeMode === mode.id;
+                  const localizedMode = getLocalizedStudioModeLabel(
+                    mode.id,
+                    preferredLanguage
+                  );
                   return (
                     <button
                       key={mode.id}
@@ -392,7 +715,7 @@ export function AiLearningStudioPage() {
                       role="radio"
                       aria-checked={active}
                       onClick={() => setActiveMode(mode.id)}
-                      className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-2.5 text-xs sm:text-sm font-semibold transition-all ${
+                      className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-start flex items-center gap-2.5 text-xs sm:text-sm font-semibold transition-all ${
                         active
                           ? 'sq-btn-primary border-[#A78BFA]/70 text-white shadow-[0_8px_22px_-8px_rgba(139,92,246,0.8)]'
                           : 'border-[#8B5CF6]/25 bg-[#0D1328]/80 text-[#D1D5DB] hover:border-[#8B5CF6]/55 hover:text-[#F3F4F6]'
@@ -404,7 +727,7 @@ export function AiLearningStudioPage() {
                         }`}
                         aria-hidden="true"
                       />
-                      <span className="truncate">{mode.label}</span>
+                      <span className="truncate">{localizedMode.label}</span>
                     </button>
                   );
                 })}
@@ -419,13 +742,33 @@ export function AiLearningStudioPage() {
           <div className="sq-kit-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-xs font-bold uppercase tracking-wider text-[#C4B5FD]">
-                Teaching Cycle
+                {t({
+                  en: 'Teaching Cycle',
+                  ar: 'دورة التدريس الذكية',
+                  fr: 'Cycle pédagogique',
+                  es: 'Ciclo de enseñanza',
+                  de: 'Lernzyklus',
+                  tr: 'Öğretim Döngüsü',
+                })}
               </h3>
-              <span className="font-mono-num text-[10px] text-[#B6F36A]">7 Stages</span>
+              <span className="font-mono-num text-[10px] text-[#B6F36A]">
+                {t({
+                  en: '7 Stages',
+                  ar: '7 مراحل',
+                  fr: '7 Étapes',
+                  es: '7 Etapas',
+                  de: '7 Phasen',
+                  tr: '7 Aşama',
+                })}
+              </span>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
               {TEACHING_CYCLE_STAGES.map((stage) => {
                 const isActive = stage.id === cycleStage;
+                const localizedStage = getLocalizedCycleStage(
+                  stage.id,
+                  preferredLanguage
+                );
                 return (
                   <div
                     key={stage.id}
@@ -450,9 +793,11 @@ export function AiLearningStudioPage() {
                           isActive ? 'text-[#F3F4F6]' : 'text-[#D1D5DB]'
                         }`}
                       >
-                        {stage.label}
+                        {localizedStage.label}
                       </p>
-                      <p className="text-[10px] text-[#9CA3AF] truncate">{stage.detail}</p>
+                      <p className="text-[10px] text-[#9CA3AF] truncate">
+                        {localizedStage.detail}
+                      </p>
                     </div>
                   </div>
                 );
@@ -475,9 +820,39 @@ export function AiLearningStudioPage() {
             <div className="flex items-center gap-1 rounded-xl bg-[#070A14] p-1 border border-white/10">
               {(
                 [
-                  { id: 'split', label: 'Split View' },
-                  { id: 'chat', label: 'Mentor Chat' },
-                  { id: 'board', label: 'Learning Board' },
+                  {
+                    id: 'split',
+                    label: t({
+                      en: 'Split View',
+                      ar: 'عرض مزدوج',
+                      fr: 'Vue partagée',
+                      es: 'Vista dividida',
+                      de: 'Geteilte Ansicht',
+                      tr: 'Bölünmüş Görünüm',
+                    }),
+                  },
+                  {
+                    id: 'chat',
+                    label: t({
+                      en: 'Mentor Chat',
+                      ar: 'محادثة المدرس',
+                      fr: 'Chat Mentor',
+                      es: 'Chat Mentor',
+                      de: 'Mentor-Chat',
+                      tr: 'Eğitmen Sohbeti',
+                    }),
+                  },
+                  {
+                    id: 'board',
+                    label: t({
+                      en: 'Learning Board',
+                      ar: 'لوحة التعلّم',
+                      fr: 'Tableau visuel',
+                      es: 'Tablero visual',
+                      de: 'Lerntafel',
+                      tr: 'Öğrenme Panosu',
+                    }),
+                  },
                 ] as const
               ).map((tab) => (
                 <button
@@ -499,7 +874,14 @@ export function AiLearningStudioPage() {
           {/* A. Mentor Conversation Area */}
           {centerView !== 'board' && (
             <section
-              aria-label="Mentor Conversation"
+              aria-label={t({
+                en: 'Mentor Conversation',
+                ar: 'محادثة المرشد الذكي',
+                fr: 'Conversation avec le mentor',
+                es: 'Conversación con el mentor',
+                de: 'Mentor-Unterhaltung',
+                tr: 'Eğitmen Sohbeti',
+              })}
               className="sq-kit-card rounded-2xl flex flex-col overflow-hidden"
             >
               <div
@@ -517,24 +899,37 @@ export function AiLearningStudioPage() {
                     />
                     <div className="space-y-1 min-w-0">
                       <p className="text-sm font-semibold text-[#F3F4F6]">
-                        Hi {firstName}! Ready for {modeInfo.label} on{' '}
-                        <span className="text-[#C4B5FD]">{activeLesson.title}</span>.
+                        {t({
+                          en: `Hi ${firstName}! Ready for ${modeInfo.label} on `,
+                          ar: `أهلاً ${firstName}! جاهز لوضع «${modeInfo.label}» في درس `,
+                          fr: `Salut ${firstName} ! Prêt pour « ${modeInfo.label} » sur `,
+                          es: `¡Hola ${firstName}! Listo para «${modeInfo.label}» en `,
+                          de: `Hallo ${firstName}! Bereit für „${modeInfo.label}“ zu `,
+                          tr: `Merhaba ${firstName}! «${modeInfo.label}» modu için hazır mısın: `,
+                        })}
+                        <span className="text-[#C4B5FD]">{activeLesson.title}</span>
                       </p>
                       <p className="text-xs text-[#9CA3AF] leading-relaxed">
-                        Every answer updates the Interactive Learning Board below with visual
-                        flows, examples, or diagnostic feedback.
+                        {t({
+                          en: 'Every answer updates the Interactive Learning Board below with visual flows, examples, or diagnostic feedback.',
+                          ar: 'كل إجابة تحدّث لوحة التعلّم التفاعلية أدناه برسوم بيانية وأمثلة وتقييم مباشر.',
+                          fr: 'Chaque réponse met à jour le tableau d’apprentissage interactif ci-dessous avec des schémas, exemples ou bilans.',
+                          es: 'Cada respuesta actualiza el tablero interactivo inferior con diagramas, ejemplos o diagnóstico.',
+                          de: 'Jede Antwort aktualisiert die interaktive Lerntafel darunter mit Diagrammen, Beispielen oder Feedback.',
+                          tr: 'Her yanıt aşağıdaki Etkileşimli Öğrenme Panosunu görsel akışlar, örnekler veya geri bildirimle günceller.',
+                        })}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {modeInfo.suggestedPrompts.map((prompt, idx) => (
+                    {modePrompts.map((prompt, idx) => (
                       <button
                         key={idx}
                         type="button"
                         disabled={isLoading}
                         onClick={() => void sendStudioMessage(prompt, activeMode)}
-                        className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/35 bg-[#141C38] hover:border-[#B6F36A]/60 hover:text-[#B6F36A] text-xs font-medium text-[#E5E7EB] text-left transition-colors disabled:opacity-50"
+                        className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#8B5CF6]/35 bg-[#141C38] hover:border-[#B6F36A]/60 hover:text-[#B6F36A] text-xs font-medium text-[#E5E7EB] text-start transition-colors disabled:opacity-50"
                       >
                         {prompt}
                       </button>
@@ -565,8 +960,17 @@ export function AiLearningStudioPage() {
                             <span className="text-[11px] font-semibold text-[#C4B5FD] inline-flex items-center gap-1.5">
                               <Sparkles className="w-3.5 h-3.5 text-[#B6F36A]" />
                               <span>
-                                {STUDIO_MODE_META[msg.mode].label} ·{' '}
-                                {msg.cycleStage ? `Stage: ${msg.cycleStage}` : 'Guidance'}
+                                {getLocalizedStudioModeLabel(msg.mode, preferredLanguage).label} ·{' '}
+                                {msg.cycleStage
+                                  ? getLocalizedCycleStage(msg.cycleStage, preferredLanguage).label
+                                  : t({
+                                      en: 'Guidance',
+                                      ar: 'إرشاد',
+                                      fr: 'Conseil',
+                                      es: 'Guía',
+                                      de: 'Anleitung',
+                                      tr: 'Rehberlik',
+                                    })}
                               </span>
                             </span>
                             {msg.boardContent && (
@@ -580,13 +984,21 @@ export function AiLearningStudioPage() {
                                 }
                                 className="text-[10px] font-mono-num text-[#B6F36A] hover:underline"
                               >
-                                Show on Board
+                                {t({
+                                  en: 'Show on Board',
+                                  ar: 'عرض على اللوحة',
+                                  fr: 'Afficher au tableau',
+                                  es: 'Mostrar en tablero',
+                                  de: 'Auf Tafel zeigen',
+                                  tr: 'Panoda Göster',
+                                })}
                               </button>
                             )}
                           </div>
 
                           <MentorRichContent
                             content={msg.content}
+                            uiLanguage={preferredLanguage}
                             dir={preferredLanguage === 'ar' ? 'rtl' : 'ltr'}
                           />
                           <VoiceTeacherPlayer
@@ -599,7 +1011,14 @@ export function AiLearningStudioPage() {
                           {msg.hint && (
                             <div className="rounded-xl border border-[#B6F36A]/35 bg-[#101D26] px-3 py-2 text-xs text-[#D9F99D]">
                               <span className="font-semibold text-[#B6F36A]">
-                                Progressive Hint:{' '}
+                                {t({
+                                  en: 'Progressive Hint: ',
+                                  ar: 'تلميح تدريجي: ',
+                                  fr: 'Indice progressif : ',
+                                  es: 'Pista progresiva: ',
+                                  de: 'Hinweis: ',
+                                  tr: 'Aşamalı İpucu: ',
+                                })}
                               </span>
                               {msg.hint}
                             </div>
@@ -613,7 +1032,7 @@ export function AiLearningStudioPage() {
                                   type="button"
                                   disabled={isLoading}
                                   onClick={() => void sendStudioMessage(sp)}
-                                  className="text-[11px] px-2.5 py-1 rounded-lg border border-white/15 bg-[#080C1B] hover:border-[#8B5CF6]/60 text-[#DDD6FE] text-left transition-colors"
+                                  className="text-[11px] px-2.5 py-1 rounded-lg border border-white/15 bg-[#080C1B] hover:border-[#8B5CF6]/60 text-[#DDD6FE] text-start transition-colors"
                                 >
                                   {sp}
                                 </button>
@@ -630,7 +1049,14 @@ export function AiLearningStudioPage() {
                   <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#0D1328]/90 px-4 py-3 flex items-center gap-3">
                     <Compass className="w-4 h-4 text-[#B6F36A] animate-spin" aria-hidden="true" />
                     <span className="text-xs text-[#D1D5DB]">
-                      SkillQuest AI is preparing structured mentor guidance &amp; visual board...
+                      {t({
+                        en: 'SkillQuest AI is preparing structured mentor guidance & visual board...',
+                        ar: 'يقوم المعلّم الذكي بإعداد الشرح المنظّم واللوحة المرئية...',
+                        fr: 'SkillQuest IA prépare vos explications structurées et votre tableau visuel...',
+                        es: 'SkillQuest IA está preparando la guía estructurada y el tablero visual...',
+                        de: 'SkillQuest KI bereitet deine strukturierte Anleitung und Lerntafel vor...',
+                        tr: 'SkillQuest YZ yapılandırılmış rehberlik ve görsel panoyu hazırlıyor...',
+                      })}
                     </span>
                   </div>
                 )}
@@ -646,7 +1072,14 @@ export function AiLearningStudioPage() {
                     />
                     <div className="space-y-1">
                       <p className="font-semibold text-amber-200">
-                        Live Gemini AI Mentor Unavailable
+                        {t({
+                          en: 'Live AI Mentor Unavailable',
+                          ar: 'المعلّم الذكي المباشر غير متاح حالياً',
+                          fr: 'Mentor IA en direct indisponible',
+                          es: 'Mentor IA en vivo no disponible',
+                          de: 'Live-KI-Mentor nicht verfügbar',
+                          tr: 'Canlı YZ Eğitmen Şu Anda Kullanılamıyor',
+                        })}
                       </p>
                       <p className="leading-relaxed text-amber-100/90">{errorBanner}</p>
                     </div>
@@ -667,18 +1100,25 @@ export function AiLearningStudioPage() {
                     type="text"
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
-                    placeholder={`Ask your AI Mentor in ${modeInfo.label} mode...`}
-                    aria-label="Ask AI Mentor anything"
+                    placeholder={t({
+                      en: `Ask your AI Mentor in ${modeInfo.label} mode...`,
+                      ar: `اسأل المعلّم الذكي في وضع «${modeInfo.label}»...`,
+                      fr: `Interrogez votre Mentor IA en mode « ${modeInfo.label} »...`,
+                      es: `Pregunta a tu Mentor IA en modo «${modeInfo.label}»...`,
+                      de: `Frage deinen KI-Mentor im Modus „${modeInfo.label}“...`,
+                      tr: `Eğitmeninize «${modeInfo.label}» modunda sorun...`,
+                    })}
+                    aria-label={ui.classroom.askTeacher}
                     className="flex-1 min-h-[44px] px-4 rounded-xl border border-[#8B5CF6]/30 bg-[#070A16] text-sm text-[#F3F4F6] placeholder:text-[#9CA3AF]/65 focus:outline-none focus:border-[#8B5CF6]"
                   />
                   <button
                     type="submit"
                     disabled={!inputValue.trim() || isLoading}
-                    aria-label="Send message"
+                    aria-label={ui.classroom.sendQuestion}
                     className="sq-btn-primary min-h-[44px] min-w-[44px] px-4 rounded-xl text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-45 shrink-0"
                   >
-                    <Send className="w-4 h-4" />
-                    <span className="hidden sm:inline">Send</span>
+                    <Send className="w-4 h-4 rtl:rotate-180" />
+                    <span className="hidden sm:inline">{ui.classroom.sendQuestion}</span>
                   </button>
                 </div>
               </form>
@@ -691,16 +1131,19 @@ export function AiLearningStudioPage() {
               board={displayedBoard}
               isLiveAiBoard={isLiveAiBoard}
               language={preferredLanguage}
-                onInspectElement={(label, detail) =>
-                  void sendStudioMessage(
-                    preferredLanguage === 'ar'
-                      ? `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} بمثال واضح.`
-                      : preferredLanguage === 'fr'
-                        ? `Explique-moi l’élément « ${label} »${detail ? ` (${detail})` : ''} avec un exemple pratique.`
-                        : `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} with a practical example.`,
-                    'explain-this'
-                  )
-                }
+              onInspectElement={(label, detail) =>
+                void sendStudioMessage(
+                  t({
+                    en: `Zoom in and explain "${label}"${detail ? ` (${detail})` : ''} with a practical example.`,
+                    ar: `اشرح لي العنصر "${label}"${detail ? ` (${detail})` : ''} بمثال عملي واضح.`,
+                    fr: `Explique-moi l’élément « ${label} »${detail ? ` (${detail})` : ''} avec un exemple pratique.`,
+                    es: `Detalla y explica "${label}"${detail ? ` (${detail})` : ''} con un ejemplo práctico.`,
+                    de: `Erkläre „${label}“${detail ? ` (${detail})` : ''} genauer mit einem Praxisbeispiel.`,
+                    tr: `"${label}" öğesini${detail ? ` (${detail})` : ''} pratik bir örnekle ayrıntılı açıkla.`,
+                  }),
+                  'explain-this'
+                )
+              }
               onPracticePrompt={(p) => void sendStudioMessage(p, 'test-knowledge')}
             />
           )}
@@ -713,7 +1156,16 @@ export function AiLearningStudioPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-sm font-bold text-[#F3F4F6] inline-flex items-center gap-2">
                 <Target className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
-                <span>Learning Context</span>
+                <span>
+                  {t({
+                    en: 'Learning Context',
+                    ar: 'سياق التعلّم الحالي',
+                    fr: 'Contexte d’apprentissage',
+                    es: 'Contexto de estudio',
+                    de: 'Lernkontext',
+                    tr: 'Öğrenme Bağlamı',
+                  })}
+                </span>
               </h2>
               <span className="font-mono-num text-[11px] text-[#B6F36A]">
                 {continueInfo.progressPercent}%
@@ -744,8 +1196,15 @@ export function AiLearningStudioPage() {
               <XpProgressTrack
                 variant="xp"
                 percent={continueInfo.progressPercent}
-                currentValueLabel={`${continueInfo.completedCount}/${continueInfo.totalCount} lessons`}
-                targetValueLabel="Path"
+                currentValueLabel={`${continueInfo.completedCount}/${continueInfo.totalCount} ${ui.common.lessons}`}
+                targetValueLabel={t({
+                  en: 'Path',
+                  ar: 'المسار',
+                  fr: 'Parcours',
+                  es: 'Ruta',
+                  de: 'Pfad',
+                  tr: 'Yol',
+                })}
               />
             </div>
 
@@ -756,7 +1215,14 @@ export function AiLearningStudioPage() {
                   htmlFor="studio-subskill-select"
                   className="block text-[10px] font-mono-num uppercase tracking-wider text-[#9CA3AF] mb-1"
                 >
-                  Specialization
+                  {t({
+                    en: 'Specialization',
+                    ar: 'التخصص والمنهج',
+                    fr: 'Spécialisation',
+                    es: 'Especialización',
+                    de: 'Spezialisierung',
+                    tr: 'Uzmanlık Alanı',
+                  })}
                 </label>
                 <select
                   id="studio-subskill-select"
@@ -767,13 +1233,14 @@ export function AiLearningStudioPage() {
                     const nextContinue = getContinueLessonForSubSkill(
                       nextId,
                       profile.completedLessonIds ?? [],
-                      profile.lastLessonBySubSkill ?? {}
+                      profile.lastLessonBySubSkill ?? {},
+                      preferredLanguage
                     );
                     setStudioLessonId(nextContinue.nextLesson.id);
                   }}
                   className="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[#8B5CF6]/30 bg-[#080C1B] text-xs text-[#F3F4F6] focus:outline-none focus:border-[#8B5CF6]"
                 >
-                  {SUB_SKILLS.map((s) => (
+                  {localizedSubSkills.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
@@ -786,7 +1253,14 @@ export function AiLearningStudioPage() {
                   htmlFor="studio-lesson-select"
                   className="block text-[10px] font-mono-num uppercase tracking-wider text-[#9CA3AF] mb-1"
                 >
-                  Active Module &amp; Lesson
+                  {t({
+                    en: 'Active Module & Lesson',
+                    ar: 'الوحدة والدرس النشط',
+                    fr: 'Module et leçon actifs',
+                    es: 'Módulo y lección activos',
+                    de: 'Aktives Modul & Lektion',
+                    tr: 'Aktif Modül ve Ders',
+                  })}
                 </label>
                 <select
                   id="studio-lesson-select"
@@ -809,17 +1283,25 @@ export function AiLearningStudioPage() {
               {/* Compact Context Metadata Rows */}
               <div className="rounded-xl border border-white/10 bg-[#0B1022]/75 divide-y divide-white/5">
                 <div className="px-3 py-2 flex items-center justify-between gap-2">
-                  <span className="text-[#9CA3AF]">Your Level</span>
+                  <span className="text-[#9CA3AF]">
+                    {t({
+                      en: 'Your Level',
+                      ar: 'مستواك',
+                      fr: 'Votre niveau',
+                      es: 'Tu nivel',
+                      de: 'Dein Level',
+                      tr: 'Seviyen',
+                    })}
+                  </span>
                   <span className="font-mono-num font-semibold text-[#B6F36A]">
-                    Lv.{levelInfo.level} ·{' '}
-                    {profile.assessmentResult?.answers.experienceLevel ?? subSkill.difficulty}
+                    Lv.{levelInfo.level} · {localizedExperienceOrDiff}
                   </span>
                 </div>
                 <div className="px-3 py-2 flex items-center justify-between gap-2">
-                  <span className="text-[#9CA3AF]">Completed</span>
+                  <span className="text-[#9CA3AF]">{ui.common.completed}</span>
                   <span className="font-mono-num font-semibold text-[#F3F4F6]">
-                    {(profile.completedLessonIds ?? []).length} lessons ·{' '}
-                    {profile.completedQuestIds.length} quests
+                    {(profile.completedLessonIds ?? []).length} {ui.common.lessons} ·{' '}
+                    {profile.completedQuestIds.length} {ui.common.questsLabel}
                   </span>
                 </div>
               </div>
@@ -828,7 +1310,14 @@ export function AiLearningStudioPage() {
             {/* Editable Learning Goals */}
             <div className="space-y-2 pt-1 border-t border-white/10">
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                Current Learning Goals
+                {t({
+                  en: 'Current Learning Goals',
+                  ar: 'أهداف التعلّم الحالية',
+                  fr: 'Objectifs d’apprentissage',
+                  es: 'Metas actuales de estudio',
+                  de: 'Aktuelle Lernziele',
+                  tr: 'Mevcut Öğrenme Hedefleri',
+                })}
               </p>
               <div className="space-y-1.5">
                 {learningMemory.learningGoals.map((goal) => (
@@ -841,7 +1330,14 @@ export function AiLearningStudioPage() {
                       <button
                         type="button"
                         onClick={() => removeLearningGoal(goal)}
-                        aria-label={`Remove goal ${goal}`}
+                        aria-label={`${t({
+                          en: 'Remove goal',
+                          ar: 'حذف الهدف',
+                          fr: 'Supprimer l’objectif',
+                          es: 'Eliminar meta',
+                          de: 'Ziel entfernen',
+                          tr: 'Hedefi kaldır',
+                        })} ${goal}`}
                         className="text-[#9CA3AF] hover:text-amber-300 shrink-0"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -863,14 +1359,35 @@ export function AiLearningStudioPage() {
                   type="text"
                   value={newGoalInput}
                   onChange={(e) => setNewGoalInput(e.target.value)}
-                  placeholder="Add a learning goal..."
-                  aria-label="Add a learning goal"
+                  placeholder={t({
+                    en: 'Add a learning goal...',
+                    ar: 'أضف هدف تعلّم جديد...',
+                    fr: 'Ajouter un objectif...',
+                    es: 'Añadir una meta de estudio...',
+                    de: 'Lernziel hinzufügen...',
+                    tr: 'Bir öğrenme hedefi ekle...',
+                  })}
+                  aria-label={t({
+                    en: 'Add a learning goal',
+                    ar: 'إضافة هدف تعلّم',
+                    fr: 'Ajouter un objectif d’apprentissage',
+                    es: 'Añadir meta de aprendizaje',
+                    de: 'Lernziel hinzufügen',
+                    tr: 'Öğrenme hedefi ekle',
+                  })}
                   className="flex-1 min-h-[34px] px-2.5 rounded-lg border border-white/15 bg-[#070A16] text-xs text-[#F3F4F6] placeholder:text-[#9CA3AF]/60 focus:outline-none focus:border-[#8B5CF6]"
                 />
                 <button
                   type="submit"
                   disabled={!newGoalInput.trim()}
-                  aria-label="Add learning goal"
+                  aria-label={t({
+                    en: 'Add learning goal',
+                    ar: 'إضافة هدف التعلّم',
+                    fr: 'Valider l’objectif',
+                    es: 'Agregar meta',
+                    de: 'Lernziel speichern',
+                    tr: 'Hedefi ekle',
+                  })}
                   className="min-h-[34px] min-w-[34px] rounded-lg border border-[#8B5CF6]/40 bg-[#151C36] hover:border-[#B6F36A]/60 text-[#B6F36A] flex items-center justify-center disabled:opacity-45"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -884,20 +1401,43 @@ export function AiLearningStudioPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-sm font-bold text-[#F3F4F6] inline-flex items-center gap-2">
                 <Brain className="w-4 h-4 text-[#C4B5FD]" aria-hidden="true" />
-                <span>Learning Memory</span>
+                <span>
+                  {t({
+                    en: 'Learning Memory',
+                    ar: 'ذاكرة التعلّم الذكية',
+                    fr: 'Mémoire d’apprentissage',
+                    es: 'Memoria de aprendizaje',
+                    de: 'Lernspeicher',
+                    tr: 'Öğrenme Hafızası',
+                  })}
+                </span>
               </h2>
               <button
                 type="button"
                 onClick={() =>
                   void sendStudioMessage(
-                    'Audit my Learning Memory and give me prioritized coaching next steps.',
+                    t({
+                      en: 'Audit my Learning Memory and give me prioritized coaching next steps.',
+                      ar: 'حلّل سجل تعلّمي وأعطني أهم خطوات التدريب التالية.',
+                      fr: 'Analyse ma mémoire d’apprentissage et propose mes prochaines étapes prioritaires.',
+                      es: 'Audita mi memoria de estudio y dame los próximos pasos prioritarios.',
+                      de: 'Prüfe meinen Lernspeicher und gib mir priorisierte nächste Schritte.',
+                      tr: 'Öğrenme hafızamı analiz et ve öncelikli sonraki adımları öner.',
+                    }),
                     'coach-me'
                   )
                 }
                 disabled={isLoading}
                 className="text-[11px] font-semibold text-[#B6F36A] hover:underline disabled:opacity-50"
               >
-                Ask Coach
+                {t({
+                  en: 'Ask Coach',
+                  ar: 'اسأل المدرّب',
+                  fr: 'Demander au Coach',
+                  es: 'Consultar Coach',
+                  de: 'Coach fragen',
+                  tr: 'Koça Sor',
+                })}
               </button>
             </div>
 
@@ -906,14 +1446,30 @@ export function AiLearningStudioPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[#B6F36A] inline-flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Understood</span>
+                  <span>
+                    {t({
+                      en: 'Understood',
+                      ar: 'مفاهيم متقَنة',
+                      fr: 'Maîtrisés',
+                      es: 'Dominados',
+                      de: 'Verstanden',
+                      tr: 'Kavrandı',
+                    })}
+                  </span>
                 </span>
                 <button
                   type="button"
                   onClick={() => markTopicUnderstood(activeLesson.title)}
                   className="text-[10px] text-[#9CA3AF] hover:text-[#B6F36A]"
                 >
-                  + Mark current
+                  {t({
+                    en: '+ Mark current',
+                    ar: '+ تثبيت الحالي',
+                    fr: '+ Marquer actuel',
+                    es: '+ Marcar actual',
+                    de: '+ Aktuelle markieren',
+                    tr: '+ Mevcut olanı işaretle',
+                  })}
                 </button>
               </div>
               {learningMemory.understoodTopics.length > 0 ? (
@@ -923,8 +1479,15 @@ export function AiLearningStudioPage() {
                       key={topic}
                       type="button"
                       onClick={() => flagTopicForReview(topic)}
-                      title="Click to move to Needs Review"
-                      className="text-[11px] px-2 py-0.5 rounded-md border border-[#B6F36A]/35 bg-[#B6F36A]/10 text-[#E5E7EB] hover:border-amber-400/50 text-left"
+                      title={t({
+                        en: 'Click to move to Needs Review',
+                        ar: 'اضغط للنقل إلى قائمة المراجعة',
+                        fr: 'Cliquer pour déplacer vers À revoir',
+                        es: 'Clic para mover a Por repasar',
+                        de: 'Klicken zum Verschieben in Wiederholung',
+                        tr: 'Tekrar Listesine taşımak için tıkla',
+                      })}
+                      className="text-[11px] px-2 py-0.5 rounded-md border border-[#B6F36A]/35 bg-[#B6F36A]/10 text-[#E5E7EB] hover:border-amber-400/50 text-start"
                     >
                       {topic}
                     </button>
@@ -932,7 +1495,14 @@ export function AiLearningStudioPage() {
                 </div>
               ) : (
                 <p className="text-[11px] text-[#9CA3AF]">
-                  Complete lessons or master concepts with your AI Mentor to build mastery memory.
+                  {t({
+                    en: 'Complete lessons or master concepts with your AI Mentor to build mastery memory.',
+                    ar: 'أكمل الدروس أو ثبّت المفاهيم مع المعلّم الذكي لبناء سجل إتقانك.',
+                    fr: 'Terminez des leçons ou validez des concepts avec le mentor IA pour remplir votre mémoire.',
+                    es: 'Completa lecciones o domina conceptos con tu mentor IA para construir tu memoria.',
+                    de: 'Schließe Lektionen ab oder festige Konzepte mit dem KI-Mentor.',
+                    tr: 'Hakimiyet hafızanı oluşturmak için dersleri tamamla veya kavramları pekiştir.',
+                  })}
                 </p>
               )}
             </div>
@@ -942,14 +1512,30 @@ export function AiLearningStudioPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-amber-300 inline-flex items-center gap-1.5">
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Needs Review</span>
+                  <span>
+                    {t({
+                      en: 'Needs Review',
+                      ar: 'يحتاج مراجعة',
+                      fr: 'À revoir',
+                      es: 'Por repasar',
+                      de: 'Wiederholen',
+                      tr: 'Tekrar Gerekli',
+                    })}
+                  </span>
                 </span>
                 <button
                   type="button"
                   onClick={() => flagTopicForReview(activeLesson.title)}
                   className="text-[10px] text-[#9CA3AF] hover:text-amber-200"
                 >
-                  + Flag current
+                  {t({
+                    en: '+ Flag current',
+                    ar: '+ تمييز الحالي',
+                    fr: '+ Signaler actuel',
+                    es: '+ Marcar para repaso',
+                    de: '+ Aktuelle vormerken',
+                    tr: '+ Mevcut olanı işaretle',
+                  })}
                 </button>
               </div>
               {learningMemory.needsReviewTopics.length > 0 ? (
@@ -966,18 +1552,39 @@ export function AiLearningStudioPage() {
                           disabled={isLoading}
                           onClick={() =>
                             void sendStudioMessage(
-                              `Help me close my knowledge gap on "${topic}".`,
+                              t({
+                                en: `Help me close my knowledge gap on "${topic}".`,
+                                ar: `ساعدني على سد فجوتي المعرفية في موضوع "${topic}".`,
+                                fr: `Aide-moi à combler mes lacunes sur « ${topic} ».`,
+                                es: `Ayúdame a reforzar mis dudas sobre "${topic}".`,
+                                de: `Hilf mir, meine Wissenslücke zu „${topic}“ zu schließen.`,
+                                tr: `"${topic}" konusundaki bilgi eksiğimi kapatmama yardım et.`,
+                              }),
                               'coach-me'
                             )
                           }
                           className="text-[10px] font-semibold text-[#C4B5FD] hover:text-[#B6F36A]"
                         >
-                          Coach
+                          {t({
+                            en: 'Coach',
+                            ar: 'درّبني',
+                            fr: 'Coacher',
+                            es: 'Guiar',
+                            de: 'Coach',
+                            tr: 'Koç',
+                          })}
                         </button>
                         <button
                           type="button"
                           onClick={() => markTopicUnderstood(topic)}
-                          title="Mark understood"
+                          title={t({
+                            en: 'Mark understood',
+                            ar: 'تحديد كمتقَن',
+                            fr: 'Marquer comme maîtrisé',
+                            es: 'Marcar como dominado',
+                            de: 'Als verstanden markieren',
+                            tr: 'Kavrandı olarak işaretle',
+                          })}
                           className="text-[10px] text-[#9CA3AF] hover:text-[#B6F36A]"
                         >
                           ✓
@@ -988,8 +1595,14 @@ export function AiLearningStudioPage() {
                 </div>
               ) : (
                 <p className="text-[11px] text-[#9CA3AF]">
-                  No flagged knowledge gaps right now. Ask Coach Me anytime for a diagnostic
-                  review.
+                  {t({
+                    en: 'No flagged knowledge gaps right now. Ask Coach Me anytime for a diagnostic review.',
+                    ar: 'لا توجد فجوات مسجّلة حالياً. اطلب تقييماً تشخيصياً من المدرّب في أي وقت.',
+                    fr: 'Aucune lacune signalée pour le moment. Demandez un bilan à tout instant.',
+                    es: 'No hay brechas marcadas por ahora. Pide una revisión cuando quieras.',
+                    de: 'Aktuell keine offenen Lücken. Frage jederzeit deinen Coach.',
+                    tr: 'Şu an işaretli bilgi eksiği yok. İstediğin zaman koçtan analiz iste.',
+                  })}
                 </p>
               )}
             </div>
@@ -997,14 +1610,30 @@ export function AiLearningStudioPage() {
             {/* Assessment & Quiz Snapshot */}
             <div className="rounded-xl border border-white/10 bg-[#0B1022]/80 p-3 space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#DDD6FE]">Assessment &amp; Quizzes</span>
+                <span className="font-semibold text-[#DDD6FE]">
+                  {t({
+                    en: 'Assessment & Quizzes',
+                    ar: 'التقييم والاختبارات',
+                    fr: 'Évaluation & Quiz',
+                    es: 'Evaluación y Cuestionarios',
+                    de: 'Einstufung & Quizze',
+                    tr: 'Değerlendirme & Testler',
+                  })}
+                </span>
                 {!profile.assessmentResult && (
                   <button
                     type="button"
                     onClick={() => navigate('assessment')}
                     className="text-[10px] text-[#B6F36A] hover:underline"
                   >
-                    Take Assessment
+                    {t({
+                      en: 'Take Assessment',
+                      ar: 'بدء التقييم',
+                      fr: 'Passer le test',
+                      es: 'Hacer evaluación',
+                      de: 'Test starten',
+                      tr: 'Teste Başla',
+                    })}
                   </button>
                 )}
               </div>
@@ -1014,7 +1643,14 @@ export function AiLearningStudioPage() {
                 </p>
               ) : (
                 <p className="text-[#9CA3AF]">
-                  Calibrate your career goal via Skill Assessment to sharpen AI recommendations.
+                  {t({
+                    en: 'Calibrate your career goal via Skill Assessment to sharpen AI recommendations.',
+                    ar: 'حدّد هدفك عبر تقييم المهارات لتوجيه توصيات الذكاء الاصطناعي بدقة.',
+                    fr: 'Précisez votre objectif via l’évaluation pour affiner les conseils IA.',
+                    es: 'Calibra tu meta en la evaluación para afinar las recomendaciones.',
+                    de: 'Kalibriere dein Ziel per Einstufungstest für präzisere KI-Tipps.',
+                    tr: 'Yapay zeka önerilerini keskinleştirmek için seviye testini tamamla.',
+                  })}
                 </p>
               )}
               {recentQuizEntries.length > 0 && (
@@ -1034,7 +1670,14 @@ export function AiLearningStudioPage() {
             {/* Recommended Next Step */}
             <div className="rounded-xl border border-[#8B5CF6]/35 bg-[#121936]/90 p-3 space-y-2">
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#C4B5FD]">
-                Next Recommendation
+                {t({
+                  en: 'Next Recommendation',
+                  ar: 'التوصية التالية',
+                  fr: 'Prochaine étape conseillée',
+                  es: 'Siguiente recomendación',
+                  de: 'Nächste Empfehlung',
+                  tr: 'Sonraki Öneri',
+                })}
               </p>
               <p className="text-xs text-[#F3F4F6] leading-relaxed">
                 {learningMemory.recommendedNextStep}
@@ -1044,8 +1687,17 @@ export function AiLearningStudioPage() {
                 onClick={() => openSubSkillLesson(subSkill.id, activeLesson.id)}
                 className="text-[11px] font-semibold text-[#B6F36A] hover:underline inline-flex items-center gap-1"
               >
-                <span>Open active lesson</span>
-                <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                <span>
+                  {t({
+                    en: 'Open active lesson',
+                    ar: 'فتح الدرس النشط',
+                    fr: 'Ouvrir la leçon active',
+                    es: 'Abrir lección activa',
+                    de: 'Aktive Lektion öffnen',
+                    tr: 'Aktif dersi aç',
+                  })}
+                </span>
+                <ArrowRight className="w-3 h-3 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           </section>

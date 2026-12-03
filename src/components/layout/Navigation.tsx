@@ -17,18 +17,28 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSkillQuest } from '../../context/SkillQuestContext';
-import { ACHIEVEMENTS, QUESTS } from '../../data/catalog';
+import {
+  ACHIEVEMENTS,
+  getLocalizedAchievement,
+  getLocalizedQuest,
+  getLocalizedRankTier,
+  QUESTS,
+} from '../../data/catalog';
+import { getUiCopy } from '../../lib/i18n';
+import { translateTriOrMulti } from '../../lib/languages';
 import { usePiUser } from '../../pi/PiAuth';
 import { ViewRoute } from '../../types/skillquest';
 import { LevelEmblem } from '../gamification/LevelEmblem';
+import { LanguageSelector } from '../ui/LanguageSelector';
 import { SafeImage } from '../ui/SafeImage';
 import { SkillQuestLogo } from '../ui/SkillQuestLogo';
 
-export function LandingTopBar() {
-  const { currentView, navigate } = useSkillQuest();
-  const { isAuthenticated, profileRecord, user: authUser } = useAuth();
+export function LandingTopBar({ onGetStarted }: { onGetStarted?: () => void }) {
+  const { currentView, navigate, preferredLanguage } = useSkillQuest();
+  const { isAuthenticated, profileRecord, user: authUser, googleUser } = useAuth();
   const { user: piUser } = usePiUser();
   const [isScrolled, setIsScrolled] = useState(false);
+  const copy = getUiCopy(preferredLanguage);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -42,14 +52,18 @@ export function LandingTopBar() {
   const signedInLabel = piUser
     ? `@${piUser.username}`
     : isAuthenticated
-      ? profileRecord?.display_name?.split(' ')[0] || authUser?.email?.split('@')[0] || 'Account'
+      ? googleUser?.displayName?.split(' ')[0] ||
+        profileRecord?.display_name?.split(' ')[0] ||
+        googleUser?.email?.split('@')[0] ||
+        authUser?.email?.split('@')[0] ||
+        copy.nav.account
       : null;
 
   const links: { id: ViewRoute; label: string }[] = [
-    { id: 'landing', label: 'Home' },
-    { id: 'explore', label: 'Learn' },
-    { id: 'quests', label: 'Quests' },
-    { id: 'portfolio', label: 'Portfolio' },
+    { id: 'landing', label: copy.nav.home },
+    { id: 'explore', label: copy.nav.learn },
+    { id: 'quests', label: copy.nav.quests },
+    { id: 'portfolio', label: copy.nav.portfolio },
   ];
 
   return (
@@ -60,11 +74,11 @@ export function LandingTopBar() {
           : 'border-transparent bg-transparent shadow-none'
       }`}
     >
-      <div className="max-w-7xl mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-6">
+      <div className="max-w-7xl mx-auto h-full px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-6">
         <button
           type="button"
           onClick={() => navigate('landing')}
-          className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8B5CF6] rounded-lg"
+          className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8B5CF6] rounded-lg shrink-0"
         >
           <SkillQuestLogo variant="horizontal" size="md" />
         </button>
@@ -89,24 +103,25 @@ export function LandingTopBar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <LanguageSelector compact />
           {signedInLabel ? (
             <button
               type="button"
               onClick={() => navigate('dashboard')}
-              className="sq-btn-primary min-h-[40px] px-4 py-1.5 rounded-full text-xs md:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+              className="sq-btn-primary min-h-[38px] px-3.5 sm:px-4 py-1.5 rounded-full text-xs md:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
             >
               <span>{signedInLabel}</span>
               <span aria-hidden="true">·</span>
-              <span>Dashboard</span>
+              <span>{copy.nav.dashboard}</span>
             </button>
           ) : (
             <button
               type="button"
-              onClick={() => navigate('assessment')}
-              className="sq-btn-primary min-h-[40px] px-5 py-1.5 rounded-full text-xs md:text-sm font-semibold whitespace-nowrap shrink-0"
+              onClick={() => (onGetStarted ? onGetStarted() : navigate('assessment'))}
+              className="sq-btn-primary min-h-[38px] px-4 sm:px-5 py-1.5 rounded-full text-xs md:text-sm font-semibold whitespace-nowrap shrink-0"
             >
-              Get Started
+              {copy.nav.getStarted}
             </button>
           )}
         </div>
@@ -137,49 +152,97 @@ interface PrimaryNavItem {
   matchViews: ViewRoute[];
 }
 
-const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: Home, matchViews: ['dashboard'] },
-  {
-    id: 'explore',
-    label: 'Learn',
-    icon: LayoutGrid,
-    matchViews: ['explore', 'my-learning', 'skill-map', 'sub-skill', 'assessment'],
-  },
-  { id: 'ai-studio', label: 'AI Studio', icon: Sparkles, matchViews: ['ai-studio'] },
-  { id: 'quests', label: 'Quests', icon: Target, matchViews: ['quests', 'quest-detail'] },
-  {
-    id: 'portfolio',
-    label: 'Portfolio',
-    icon: Briefcase,
-    matchViews: ['portfolio', 'achievements', 'levels'],
-  },
-];
+function getPrimaryNavItems(copy: ReturnType<typeof getUiCopy>): PrimaryNavItem[] {
+  return [
+    { id: 'dashboard', label: copy.nav.dashboard, icon: Home, matchViews: ['dashboard'] },
+    {
+      id: 'explore',
+      label: copy.nav.learn,
+      icon: LayoutGrid,
+      matchViews: ['explore', 'my-learning', 'skill-map', 'sub-skill', 'assessment'],
+    },
+    { id: 'ai-studio', label: copy.nav.aiStudio, icon: Sparkles, matchViews: ['ai-studio'] },
+    { id: 'quests', label: copy.nav.quests, icon: Target, matchViews: ['quests', 'quest-detail'] },
+    {
+      id: 'portfolio',
+      label: copy.nav.portfolio,
+      icon: Briefcase,
+      matchViews: ['portfolio', 'achievements', 'levels'],
+    },
+  ];
+}
 
-const SECONDARY_TOOLS: {
+function getSecondaryTools(copy: ReturnType<typeof getUiCopy>): {
   id: ViewRoute;
   label: string;
-  group: 'Learning Tools' | 'Progress & Identity';
+  groupKey: 'learning' | 'progress';
+  groupLabel: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-}[] = [
-  { id: 'my-learning', label: 'My Learning', group: 'Learning Tools', icon: GraduationCap },
-  { id: 'skill-map', label: 'Skill Map', group: 'Learning Tools', icon: Radar },
-  { id: 'assessment', label: 'Skill Assessment', group: 'Learning Tools', icon: Sparkles },
-  { id: 'achievements', label: 'Achievements', group: 'Progress & Identity', icon: Trophy },
-  { id: 'levels', label: 'Level & Ranks', group: 'Progress & Identity', icon: Crown },
-  { id: 'profile', label: 'Profile', group: 'Progress & Identity', icon: User },
-];
+}[] {
+  return [
+    {
+      id: 'my-learning',
+      label: copy.nav.myLearning,
+      groupKey: 'learning',
+      groupLabel: copy.nav.learningTools,
+      icon: GraduationCap,
+    },
+    {
+      id: 'skill-map',
+      label: copy.nav.skillMap,
+      groupKey: 'learning',
+      groupLabel: copy.nav.learningTools,
+      icon: Radar,
+    },
+    {
+      id: 'assessment',
+      label: copy.nav.assessment,
+      groupKey: 'learning',
+      groupLabel: copy.nav.learningTools,
+      icon: Sparkles,
+    },
+    {
+      id: 'achievements',
+      label: copy.nav.achievements,
+      groupKey: 'progress',
+      groupLabel: copy.nav.progressIdentity,
+      icon: Trophy,
+    },
+    {
+      id: 'levels',
+      label: copy.nav.levels,
+      groupKey: 'progress',
+      groupLabel: copy.nav.progressIdentity,
+      icon: Crown,
+    },
+    {
+      id: 'profile',
+      label: copy.nav.profile,
+      groupKey: 'progress',
+      groupLabel: copy.nav.progressIdentity,
+      icon: User,
+    },
+  ];
+}
 
 export function WorkspaceSidebar() {
-  const { currentView, navigate, profile, levelInfo } = useSkillQuest();
+  const { currentView, navigate, profile, levelInfo, preferredLanguage } = useSkillQuest();
+  const copy = getUiCopy(preferredLanguage);
+  const primaryItems = getPrimaryNavItems(copy);
+  const secondaryTools = getSecondaryTools(copy);
+  const localizedRank = getLocalizedRankTier(levelInfo.rank, preferredLanguage);
   const isInLearnGroup = LEARN_VIEWS.has(currentView);
   const isInPortfolioGroup = PORTFOLIO_VIEWS.has(currentView);
+  const isRtl = preferredLanguage === 'ar';
 
   return (
     <aside
       aria-label="Workspace navigation"
-      className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-white/10 bg-[#070B18]/92 backdrop-blur-xl min-h-screen sticky top-0 h-screen justify-between p-5 z-20"
+      className={`hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 ${
+        isRtl ? 'border-l' : 'border-r'
+      } border-white/10 bg-[#070B18]/92 backdrop-blur-xl min-h-screen sticky top-0 h-screen justify-between p-5 z-20`}
     >
-      <div className="space-y-6 overflow-y-auto pr-1">
+      <div className="space-y-6 overflow-y-auto pe-1">
         <div className="px-2 pt-1">
           <button
             type="button"
@@ -190,9 +253,8 @@ export function WorkspaceSidebar() {
           </button>
         </div>
 
-        {/* 5 Primary Destinations */}
         <nav aria-label="Primary workspace destinations" className="space-y-1.5">
-          {PRIMARY_NAV_ITEMS.map((item) => {
+          {primaryItems.map((item) => {
             const Icon = item.icon;
             const active = item.matchViews.includes(currentView);
             return (
@@ -213,55 +275,55 @@ export function WorkspaceSidebar() {
                   <span>{item.label}</span>
                 </button>
 
-                {/* Contextual Learning sub-links when Learn is active */}
                 {item.id === 'explore' && isInLearnGroup && (
-                  <div className="pl-6 space-y-1 pt-0.5 pb-1">
-                    {SECONDARY_TOOLS.filter((t) => t.group === 'Learning Tools').map((sub) => {
-                      const SubIcon = sub.icon;
-                      const subActive = currentView === sub.id;
-                      return (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() => navigate(sub.id)}
-                          className={`w-full min-h-[34px] px-3 py-1.5 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                            subActive
-                              ? 'bg-[#8B5CF6]/20 text-[#F3F4F6] border border-[#8B5CF6]/40'
-                              : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5'
-                          }`}
-                        >
-                          <SubIcon className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
-                          <span>{sub.label}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="ps-6 space-y-1 pt-0.5 pb-1">
+                    {secondaryTools
+                      .filter((t) => t.groupKey === 'learning')
+                      .map((sub) => {
+                        const SubIcon = sub.icon;
+                        const subActive = currentView === sub.id;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => navigate(sub.id)}
+                            className={`w-full min-h-[34px] px-3 py-1.5 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                              subActive
+                                ? 'bg-[#8B5CF6]/20 text-[#F3F4F6] border border-[#8B5CF6]/40'
+                                : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5'
+                            }`}
+                          >
+                            <SubIcon className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+                            <span>{sub.label}</span>
+                          </button>
+                        );
+                      })}
                   </div>
                 )}
 
-                {/* Contextual Progress sub-links when Portfolio/Progress is active */}
                 {item.id === 'portfolio' && isInPortfolioGroup && (
-                  <div className="pl-6 space-y-1 pt-0.5 pb-1">
-                    {SECONDARY_TOOLS.filter(
-                      (t) => t.group === 'Progress & Identity' && t.id !== 'profile'
-                    ).map((sub) => {
-                      const SubIcon = sub.icon;
-                      const subActive = currentView === sub.id;
-                      return (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() => navigate(sub.id)}
-                          className={`w-full min-h-[34px] px-3 py-1.5 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                            subActive
-                              ? 'bg-[#8B5CF6]/20 text-[#F3F4F6] border border-[#8B5CF6]/40'
-                              : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5'
-                          }`}
-                        >
-                          <SubIcon className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
-                          <span>{sub.label}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="ps-6 space-y-1 pt-0.5 pb-1">
+                    {secondaryTools
+                      .filter((t) => t.groupKey === 'progress' && t.id !== 'profile')
+                      .map((sub) => {
+                        const SubIcon = sub.icon;
+                        const subActive = currentView === sub.id;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => navigate(sub.id)}
+                            className={`w-full min-h-[34px] px-3 py-1.5 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                              subActive
+                                ? 'bg-[#8B5CF6]/20 text-[#F3F4F6] border border-[#8B5CF6]/40'
+                                : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-white/5'
+                            }`}
+                          >
+                            <SubIcon className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+                            <span>{sub.label}</span>
+                          </button>
+                        );
+                      })}
                   </div>
                 )}
               </div>
@@ -275,7 +337,7 @@ export function WorkspaceSidebar() {
         <button
           type="button"
           onClick={() => navigate('profile')}
-          className={`w-full rounded-xl border p-2.5 flex items-center gap-3 text-left transition-colors ${
+          className={`w-full rounded-xl border p-2.5 flex items-center gap-3 text-start transition-colors ${
             currentView === 'profile'
               ? 'border-[#38BDF8]/55 bg-[#38BDF8]/12'
               : 'border-white/10 bg-[#0D1326] hover:border-[#38BDF8]/40'
@@ -285,7 +347,7 @@ export function WorkspaceSidebar() {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-[#F3F4F6] truncate">{profile.displayName}</p>
             <p className="font-mono-num text-[11px] text-[#B6F36A] tabular-nums truncate">
-              {levelInfo.rank.label} · {profile.xp.toLocaleString()} XP
+              {localizedRank.label} · {profile.xp.toLocaleString()} XP
             </p>
           </div>
         </button>
@@ -294,29 +356,26 @@ export function WorkspaceSidebar() {
   );
 }
 
-const VIEW_LABELS: Record<ViewRoute, string> = {
-  landing: 'Overview',
-  dashboard: 'Dashboard',
-  'skill-map': 'My Skill Map',
-  explore: 'Learn · Explore Skills',
-  'sub-skill': 'Active Lesson',
-  'my-learning': 'Learn · My Learning',
-  assessment: 'Learn · Skill Assessment',
-  quests: 'Quests',
-  'quest-detail': 'Quest Details',
-  portfolio: 'Project Portfolio',
-  achievements: 'Achievements & Badges',
-  levels: 'Level & Ranks',
-  profile: 'User Profile',
-  'ai-studio': 'AI Learning Studio',
-};
-
 export function WorkspaceTopBar() {
-  const { currentView, navigate, profile, levelInfo } = useSkillQuest();
+  const {
+    currentView,
+    navigate,
+    profile,
+    levelInfo,
+    preferredLanguage,
+    cloudNotifications,
+    markCloudNotificationRead,
+    setDailyCheckInModalOpen,
+  } = useSkillQuest();
+  const { piNotifications, markPiNotificationsRead } = usePiUser();
   const [notifOpen, setNotifOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [unreadRead, setUnreadRead] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const copy = getUiCopy(preferredLanguage);
+  const primaryItems = getPrimaryNavItems(copy);
+  const secondaryTools = getSecondaryTools(copy);
+  const isRtl = preferredLanguage === 'ar';
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -332,16 +391,48 @@ export function WorkspaceTopBar() {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  const dailyQuest = QUESTS.find((q) => q.isDailyQuest) ?? QUESTS[0];
-  const latestAchievement = ACHIEVEMENTS.find((a) =>
-    profile.unlockedAchievementIds.includes(a.id)
-  );
+  const rawDailyQuest = QUESTS.find((q) => q.isDailyQuest) ?? QUESTS[0];
+  const dailyQuest = getLocalizedQuest(rawDailyQuest, preferredLanguage);
+  const rawLatestAch = ACHIEVEMENTS.find((a) => profile.unlockedAchievementIds.includes(a.id));
+  const latestAchievement = rawLatestAch
+    ? getLocalizedAchievement(rawLatestAch, preferredLanguage)
+    : undefined;
 
   const notifications = [
+    ...cloudNotifications.slice(0, 4).map((cn) => ({
+      id: cn.id,
+      title: cn.title,
+      meta: cn.body,
+      unread: !cn.read,
+      action: () => {
+        markCloudNotificationRead(cn.id);
+        setNotifOpen(false);
+        if (cn.category === 'streak') setDailyCheckInModalOpen(true);
+      },
+    })),
+    ...piNotifications.slice(0, 4).map((pn) => ({
+      id: pn.id,
+      title: `π · ${pn.title}`,
+      meta: pn.body,
+      unread: !pn.read,
+      action: () => {
+        markPiNotificationsRead();
+        setNotifOpen(false);
+        setDailyCheckInModalOpen(true);
+      },
+    })),
     {
       id: 'notif-daily',
-      title: `Daily Quest Ready: ${dailyQuest.title}`,
-      meta: `+${dailyQuest.xpReward} XP · ${dailyQuest.estimatedMinutes} min`,
+      title: translateTriOrMulti(preferredLanguage, {
+        en: `Daily Quest Ready: ${dailyQuest.title}`,
+        ar: `مهمة اليوم جاهزة: ${dailyQuest.title}`,
+        fr: `Quête du jour : ${dailyQuest.title}`,
+        es: `Misión diaria lista: ${dailyQuest.title}`,
+        de: `Tages-Quest bereit: ${dailyQuest.title}`,
+        tr: `Günlük Görev Hazır: ${dailyQuest.title}`,
+      }),
+      meta: `+${dailyQuest.xpReward} XP · ${dailyQuest.estimatedMinutes} ${copy.common.minutes}`,
+      unread: !unreadRead,
       action: () => {
         setNotifOpen(false);
         navigate('quest-detail', { questId: dailyQuest.id });
@@ -351,8 +442,16 @@ export function WorkspaceTopBar() {
       ? [
           {
             id: 'notif-ach',
-            title: `Achievement Unlocked: ${latestAchievement.title}`,
-            meta: `+${latestAchievement.xpBonus} XP bonus`,
+            title: translateTriOrMulti(preferredLanguage, {
+              en: `Achievement Unlocked: ${latestAchievement.title}`,
+              ar: `إنجاز مفتوح: ${latestAchievement.title}`,
+              fr: `Succès débloqué : ${latestAchievement.title}`,
+              es: `Logro desbloqueado: ${latestAchievement.title}`,
+              de: `Erfolg freigeschaltet: ${latestAchievement.title}`,
+              tr: `Başarı Açıldı: ${latestAchievement.title}`,
+            }),
+            meta: `+${latestAchievement.xpBonus} XP`,
+            unread: !unreadRead,
             action: () => {
               setNotifOpen(false);
               navigate('achievements');
@@ -362,8 +461,16 @@ export function WorkspaceTopBar() {
       : [
           {
             id: 'notif-assess',
-            title: 'Calibrate your starter learning path',
-            meta: '2-minute skill assessment',
+            title: translateTriOrMulti(preferredLanguage, {
+              en: 'Calibrate your starter learning path',
+              ar: 'حدّد مستواك واختر مسار البداية',
+              fr: 'Calibrez votre parcours',
+              es: 'Calibra tu ruta de inicio',
+              de: 'Start-Lernpfad festlegen',
+              tr: 'Başlangıç yolunu belirle',
+            }),
+            meta: copy.nav.assessment,
+            unread: !unreadRead,
             action: () => {
               setNotifOpen(false);
               navigate('assessment');
@@ -372,13 +479,15 @@ export function WorkspaceTopBar() {
         ]),
   ];
 
-  const isSecondaryActive = SECONDARY_TOOLS.some(
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
+  const isSecondaryActive = secondaryTools.some(
     (t) => t.id === currentView && t.id !== 'profile'
   );
 
   return (
     <header className="sticky top-0 z-30 h-[52px] lg:h-16 border-b border-white/10 bg-[#070B18]/88 backdrop-blur-xl">
-      <div className="h-full px-4 md:px-6 lg:px-8 flex items-center justify-between gap-3">
+      <div className="h-full px-3 sm:px-4 md:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -388,13 +497,12 @@ export function WorkspaceTopBar() {
             <SkillQuestLogo variant="horizontal" size="sm" />
           </button>
           <span className="hidden lg:inline-block font-display text-sm font-semibold text-[#D1D5DB] whitespace-nowrap">
-            {VIEW_LABELS[currentView]}
+            {copy.views[currentView]}
           </span>
         </div>
 
-        {/* Tablet Primary Destinations (5 clean links, zero clutter) */}
         <nav aria-label="Tablet navigation" className="hidden md:flex lg:hidden items-center gap-5">
-          {PRIMARY_NAV_ITEMS.map((item) => {
+          {primaryItems.map((item) => {
             const active = item.matchViews.includes(currentView);
             return (
               <button
@@ -413,8 +521,9 @@ export function WorkspaceTopBar() {
           })}
         </nav>
 
-        {/* Right Controls: Contextual Tools Menu + Notification Bell + Profile Avatar */}
-        <div ref={menuContainerRef} className="relative flex items-center gap-2 shrink-0">
+        <div ref={menuContainerRef} className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <LanguageSelector compact />
+
           <button
             type="button"
             onClick={() => {
@@ -422,14 +531,14 @@ export function WorkspaceTopBar() {
               setNotifOpen(false);
             }}
             aria-expanded={toolsOpen}
-            aria-label="Open learning tools and progress menu"
-            className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            aria-label={copy.nav.tools}
+            className={`min-h-[38px] px-2 sm:px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               isSecondaryActive
                 ? 'border-[#38BDF8]/55 bg-[#38BDF8]/15 text-[#F3F4F6]'
                 : 'border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-[#D1D5DB]'
             }`}
           >
-            <span>Tools</span>
+            <span className="hidden sm:inline">{copy.nav.tools}</span>
             <ChevronDown className="w-3.5 h-3.5 text-[#38BDF8]" />
           </button>
 
@@ -439,14 +548,14 @@ export function WorkspaceTopBar() {
               setNotifOpen((prev) => !prev);
               setToolsOpen(false);
             }}
-            aria-label="Open notifications"
+            aria-label={copy.nav.notificationsTitle}
             aria-expanded={notifOpen}
-            className="relative w-10 h-10 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 flex items-center justify-center text-[#D1D5DB] transition-colors shrink-0"
+            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 flex items-center justify-center text-[#D1D5DB] transition-colors shrink-0"
           >
-            <Bell className={`w-4 h-4 ${!unreadRead ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}`} strokeWidth={1.85} />
-            {!unreadRead && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B6F36A] text-[#070B18] font-mono-num text-[10px] font-bold flex items-center justify-center tabular-nums">
-                {notifications.length}
+            <Bell className={`w-4 h-4 ${unreadCount > 0 ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}`} strokeWidth={1.85} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -end-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B6F36A] text-[#070B18] font-mono-num text-[10px] font-bold flex items-center justify-center tabular-nums">
+                {unreadCount}
               </span>
             )}
           </button>
@@ -454,7 +563,7 @@ export function WorkspaceTopBar() {
           <button
             type="button"
             onClick={() => navigate('profile')}
-            className="min-h-[40px] pl-1.5 pr-3 py-1 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[38px] sm:min-h-[40px] ps-1.5 pe-2.5 sm:pe-3 py-1 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
           >
             {profile.avatarUrl ? (
               <SafeImage
@@ -471,71 +580,91 @@ export function WorkspaceTopBar() {
               </span>
             )}
             <span className="hidden sm:inline">{profile.displayName.split(' ')[0]}</span>
-            <span className="font-mono-num text-[#B6F36A]">Lv.{levelInfo.level}</span>
+            <span className="font-mono-num text-[#B6F36A] tabular-nums">
+              {isRtl ? `م${levelInfo.level}` : `Lv.${levelInfo.level}`}
+            </span>
           </button>
 
-          {/* Contextual Secondary Tools Dropdown */}
           {toolsOpen && (
-            <div className="absolute right-0 top-12 w-64 rounded-2xl sq-card p-3 z-50 space-y-3 border border-[#8B5CF6]/35 shadow-[0_18px_40px_-10px_rgba(4,6,18,0.95)]">
-              {(['Learning Tools', 'Progress & Identity'] as const).map((groupName) => (
-                <div key={groupName} className="space-y-1">
-                  <p className="px-2 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                    {groupName}
-                  </p>
-                  {SECONDARY_TOOLS.filter((t) => t.group === groupName).map((tool) => {
-                    const Icon = tool.icon;
-                    const active = currentView === tool.id;
-                    return (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        onClick={() => {
-                          setToolsOpen(false);
-                          navigate(tool.id);
-                        }}
-                        className={`w-full min-h-[38px] px-2.5 py-2 rounded-xl flex items-center gap-2.5 text-xs font-medium transition-colors ${
-                          active
-                            ? 'bg-[#8B5CF6]/25 text-[#F3F4F6] border border-[#8B5CF6]/45'
-                            : 'text-[#D1D5DB] hover:bg-white/5 hover:text-[#F3F4F6]'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4 text-[#B6F36A] shrink-0" />
-                        <span>{tool.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
+            <div
+              className={`absolute ${
+                isRtl ? 'left-0' : 'right-0'
+              } top-12 w-64 rounded-2xl sq-card p-3 z-50 space-y-3 border border-[#8B5CF6]/35 shadow-[0_18px_40px_-10px_rgba(4,6,18,0.95)]`}
+            >
+              {(['learning', 'progress'] as const).map((groupKey) => {
+                const groupTools = secondaryTools.filter((t) => t.groupKey === groupKey);
+                const groupLabel = groupTools[0]?.groupLabel ?? '';
+                return (
+                  <div key={groupKey} className="space-y-1">
+                    <p className="px-2 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+                      {groupLabel}
+                    </p>
+                    {groupTools.map((tool) => {
+                      const Icon = tool.icon;
+                      const active = currentView === tool.id;
+                      return (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          onClick={() => {
+                            setToolsOpen(false);
+                            navigate(tool.id);
+                          }}
+                          className={`w-full min-h-[38px] px-2.5 py-2 rounded-xl flex items-center gap-2.5 text-xs font-medium transition-colors ${
+                            active
+                              ? 'bg-[#8B5CF6]/25 text-[#F3F4F6] border border-[#8B5CF6]/45'
+                              : 'text-[#D1D5DB] hover:bg-white/5 hover:text-[#F3F4F6]'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 text-[#B6F36A] shrink-0" />
+                          <span>{tool.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           )}
 
-          {/* Notifications Dropdown */}
           {notifOpen && (
-            <div className="absolute right-0 top-12 w-80 rounded-2xl sq-card p-4 z-50 space-y-3">
+            <div
+              className={`absolute ${
+                isRtl ? 'left-0' : 'right-0'
+              } top-12 w-80 rounded-2xl sq-card p-4 z-50 space-y-3`}
+            >
               <div className="flex items-center justify-between pb-2 border-b border-white/10">
                 <span className="font-display text-xs font-bold text-[#F3F4F6] inline-flex items-center gap-1.5">
                   <Trophy className="w-3.5 h-3.5 text-[#B6F36A]" />
-                  <span>Activity &amp; Quests</span>
+                  <span>{copy.nav.notificationsTitle}</span>
                 </span>
                 <button
                   type="button"
-                  onClick={() => setUnreadRead(true)}
+                  onClick={() => {
+                    setUnreadRead(true);
+                    markPiNotificationsRead();
+                    cloudNotifications.forEach((cn) => {
+                      if (!cn.read) markCloudNotificationRead(cn.id);
+                    });
+                  }}
                   className="text-[11px] text-[#A78BFA] hover:text-[#B6F36A] inline-flex items-center gap-1"
                 >
                   <Check className="w-3 h-3" />
-                  <span>Mark read</span>
+                  <span>{copy.nav.markRead}</span>
                 </button>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 max-h-72 overflow-y-auto pe-0.5">
                 {notifications.map((n) => (
                   <button
                     key={n.id}
                     type="button"
                     onClick={n.action}
-                    className="w-full text-left rounded-xl border border-white/10 bg-[#0D1222]/80 hover:border-[#8B5CF6]/50 p-3 transition-colors"
+                    className="w-full text-start rounded-xl border border-white/10 bg-[#0D1222]/80 hover:border-[#8B5CF6]/50 p-3 transition-colors"
                   >
                     <p className="text-xs font-semibold text-[#F3F4F6] leading-snug">{n.title}</p>
-                    <p className="font-mono-num text-[11px] text-[#B6F36A] mt-1">{n.meta}</p>
+                    <p className="font-mono-num text-[11px] text-[#B6F36A] mt-1 line-clamp-2">
+                      {n.meta}
+                    </p>
                   </button>
                 ))}
               </div>
@@ -548,7 +677,8 @@ export function WorkspaceTopBar() {
 }
 
 export function MobileBottomNav() {
-  const { currentView, navigate } = useSkillQuest();
+  const { currentView, navigate, preferredLanguage } = useSkillQuest();
+  const copy = getUiCopy(preferredLanguage);
 
   if (currentView === 'landing') {
     return null;
@@ -560,18 +690,18 @@ export function MobileBottomNav() {
     icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
     matchViews: ViewRoute[];
   }[] = [
-    { id: 'dashboard', label: 'Home', icon: Home, matchViews: ['dashboard'] },
+    { id: 'dashboard', label: copy.nav.home, icon: Home, matchViews: ['dashboard'] },
     {
       id: 'explore',
-      label: 'Learn',
+      label: copy.nav.learn,
       icon: LayoutGrid,
       matchViews: ['explore', 'my-learning', 'skill-map', 'sub-skill', 'assessment'],
     },
-    { id: 'ai-studio', label: 'AI Studio', icon: Sparkles, matchViews: ['ai-studio'] },
-    { id: 'quests', label: 'Quests', icon: Zap, matchViews: ['quests', 'quest-detail'] },
+    { id: 'ai-studio', label: copy.nav.aiStudio, icon: Sparkles, matchViews: ['ai-studio'] },
+    { id: 'quests', label: copy.nav.quests, icon: Zap, matchViews: ['quests', 'quest-detail'] },
     {
       id: 'portfolio',
-      label: 'Portfolio',
+      label: copy.nav.portfolio,
       icon: Briefcase,
       matchViews: ['portfolio', 'achievements', 'levels'],
     },

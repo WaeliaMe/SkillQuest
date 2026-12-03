@@ -1,5 +1,7 @@
 import React, { useId } from 'react';
-import { normalizeCategoryId } from '../../data/taxonomy';
+import { useSkillQuest } from '../../context/SkillQuestContext';
+import { getLocalizedCategory, normalizeCategoryId, SKILL_CATEGORIES_10 } from '../../data/taxonomy';
+import { translateDifficulty } from '../../lib/i18n';
 import { AnySkillCategoryId, DifficultyLevel, SkillCategoryId } from '../../types/skillquest';
 
 export type AssetIconName =
@@ -524,8 +526,14 @@ export function KitCategoryBadge({
   label?: string;
   className?: string;
 }) {
+  const { preferredLanguage } = useSkillQuest();
   const normalized = normalizeCategoryId(categoryId);
   const isTech = TECH_CYAN_CATEGORIES.has(normalized);
+  const rawCat = SKILL_CATEGORIES_10.find((c) => c.id === normalized);
+  const localizedName = rawCat
+    ? getLocalizedCategory(rawCat, preferredLanguage).shortName
+    : CATEGORY_SHORT_LABELS[normalized];
+
   return (
     <span
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide border whitespace-nowrap ${
@@ -534,7 +542,7 @@ export function KitCategoryBadge({
           : 'bg-gradient-to-b from-[#2E1B62]/85 to-[#1B113C]/95 text-[#EDE9FE] border-[#8B5CF6]/45'
       } ${className}`}
     >
-      {label ?? CATEGORY_SHORT_LABELS[normalized]}
+      {label ?? localizedName}
     </span>
   );
 }
@@ -546,6 +554,7 @@ export function KitDifficultyBadge({
   difficulty: DifficultyLevel;
   className?: string;
 }) {
+  const { preferredLanguage } = useSkillQuest();
   const styles =
     difficulty === 'Beginner'
       ? 'from-[#1E351A]/90 to-[#122012]/95 text-[#D9F99D] border-[#B6F36A]/45'
@@ -557,7 +566,7 @@ export function KitDifficultyBadge({
     <span
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gradient-to-b border whitespace-nowrap ${styles} ${className}`}
     >
-      {difficulty}
+      {translateDifficulty(difficulty, preferredLanguage)}
     </span>
   );
 }

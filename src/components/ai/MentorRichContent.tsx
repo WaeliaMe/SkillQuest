@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { translateTriOrMulti } from '../../lib/languages';
 import { splitMarkdownSegments } from '../../services/voiceTeacherService';
+import type { LearningLanguage } from '../../types/skillquest';
 
-function CodeBlockCard({ language, code }: { language: string; code: string }) {
+function CodeBlockCard({
+  language,
+  code,
+  uiLanguage = 'en',
+}: {
+  language: string;
+  code: string;
+  uiLanguage?: LearningLanguage;
+}) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -13,6 +23,23 @@ function CodeBlockCard({ language, code }: { language: string; code: string }) {
       });
     }
   };
+
+  const copyLabel = translateTriOrMulti(uiLanguage, {
+    en: 'Copy',
+    ar: 'نسخ',
+    fr: 'Copier',
+    es: 'Copiar',
+    de: 'Kopieren',
+    tr: 'Kopyala',
+  });
+  const copiedLabel = translateTriOrMulti(uiLanguage, {
+    en: 'Copied',
+    ar: 'تم النسخ',
+    fr: 'Copié',
+    es: 'Copiado',
+    de: 'Kopiert',
+    tr: 'Kopyalandı',
+  });
 
   return (
     <div
@@ -29,7 +56,7 @@ function CodeBlockCard({ language, code }: { language: string; code: string }) {
           className="text-[11px] text-[#9CA3AF] hover:text-[#B6F36A] inline-flex items-center gap-1 transition-colors"
         >
           {copied ? <Check className="w-3 h-3 text-[#B6F36A]" /> : <Copy className="w-3 h-3" />}
-          <span>{copied ? 'Copied' : 'Copy'}</span>
+          <span>{copied ? copiedLabel : copyLabel}</span>
         </button>
       </div>
       <pre className="p-3 overflow-x-auto text-xs font-mono text-[#E5E7EB] leading-relaxed">
@@ -179,6 +206,7 @@ interface MentorRichContentProps {
   activeWordIndex?: number;
   enableWordSync?: boolean;
   dir?: 'ltr' | 'rtl';
+  uiLanguage?: LearningLanguage;
   onWordClick?: (wordIndex: number) => void;
 }
 
@@ -187,6 +215,7 @@ export function MentorRichContent({
   activeWordIndex = -1,
   enableWordSync = false,
   dir = 'ltr',
+  uiLanguage = 'en',
   onWordClick,
 }: MentorRichContentProps) {
   const segments = splitMarkdownSegments(content);
@@ -206,6 +235,7 @@ export function MentorRichContent({
               key={`seg-${segIdx}`}
               language={seg.language || 'code'}
               code={seg.content}
+              uiLanguage={uiLanguage}
             />
           );
         }

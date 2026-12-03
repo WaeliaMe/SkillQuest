@@ -25,6 +25,7 @@ import {
   resolveWordIndexByProgress,
   VoicePlaybackStatus,
 } from '../../services/voiceTeacherService';
+import { getDefaultSpeedForLanguage, translateTriOrMulti } from '../../lib/languages';
 import type { LearningLanguage } from '../../types/skillquest';
 
 interface VoiceTeacherPlayerProps {
@@ -50,7 +51,7 @@ interface VoiceTeacherPlayerProps {
   onPlaybackStatusChange?: (status: VoicePlaybackStatus) => void;
 }
 
-const SPEED_OPTIONS: VoiceSpeed[] = [0.85, 1, 1.15, 1.3];
+const SPEED_OPTIONS: VoiceSpeed[] = [0.85, 1, 1.1, 1.15, 1.3];
 
 export function VoiceTeacherPlayer({
   text,
@@ -76,7 +77,7 @@ export function VoiceTeacherPlayer({
   const wordPlan = useMemo(() => extractSpokenWordPlan(text), [text]);
 
   const [status, setStatus] = useState<EnginePlaybackStatus>('idle');
-  const [speed, setSpeed] = useState<VoiceSpeed>(1);
+  const [speed, setSpeed] = useState<VoiceSpeed>(() => getDefaultSpeedForLanguage(language));
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [progressRatio, setProgressRatio] = useState(0);
@@ -163,6 +164,13 @@ export function VoiceTeacherPlayer({
     };
   }, []);
 
+  // Apply per-language default speed (Arabic 1.15x, English 1x, others 1.1x)
+  useEffect(() => {
+    const nextDefault = getDefaultSpeedForLanguage(language);
+    setSpeed(nextDefault);
+    engineRef.current?.setSpeed(nextDefault);
+  }, [language]);
+
   // Stop & auto-play when scene narration text or language changes
   const lastPlayKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -181,9 +189,10 @@ export function VoiceTeacherPlayer({
     if (lastPlayKeyRef.current === key) return;
     lastPlayKeyRef.current = key;
 
+    const effectiveSpeed = getDefaultSpeedForLanguage(language);
     const tId = window.setTimeout(() => {
       void engine.play(text, language, {
-        speed,
+        speed: effectiveSpeed,
         volume: effectiveVolume,
         prefetchNextText: prefetchText,
       });
@@ -220,8 +229,6 @@ export function VoiceTeacherPlayer({
 
   if (wordPlan.words.length === 0) return null;
 
-  const isAr = language === 'ar';
-  const isFr = language === 'fr';
   const displayedTotal = durationSec > 0 ? durationSec : estimatedDurationSec;
 
   const handlePlayPause = () => {
@@ -319,32 +326,49 @@ export function VoiceTeacherPlayer({
             {(status === 'blocked' || status === 'loading' || !compact) && (
               <span className={status === 'blocked' ? 'inline' : 'hidden sm:inline'}>
                 {status === 'loading'
-                  ? isAr
-                    ? 'جاري...'
-                    : isFr
-                      ? 'Chargement...'
-                      : 'Loading...'
+                  ? translateTriOrMulti(language, {
+                      en: 'Loading...',
+                      ar: 'جاري...',
+                      fr: 'Chargement...',
+                      es: 'Cargando...',
+                      de: 'Lädt...',
+                      tr: 'Yükleniyor...',
+                    })
                   : status === 'blocked'
-                    ? isAr
-                      ? 'اضغط لتشغيل الصوت'
-                      : isFr
-                        ? 'Activer le son'
-                        : 'Enable Voice'
+                    ? translateTriOrMulti(language, {
+                        en: 'Enable Voice',
+                        ar: 'اضغط لتشغيل الصوت',
+                        fr: 'Activer le son',
+                        es: 'Activar voz',
+                        de: 'Ton aktivieren',
+                        tr: 'Sesi Etkinleştir',
+                      })
                     : status === 'playing'
-                      ? isAr
-                        ? 'إيقاف'
-                        : 'Pause'
+                      ? translateTriOrMulti(language, {
+                          en: 'Pause',
+                          ar: 'إيقاف',
+                          fr: 'Pause',
+                          es: 'Pausa',
+                          de: 'Pause',
+                          tr: 'Duraklat',
+                        })
                       : status === 'paused'
-                        ? isAr
-                          ? 'متابعة'
-                          : isFr
-                            ? 'Reprendre'
-                            : 'Resume'
-                        : isAr
-                          ? 'استماع'
-                          : isFr
-                            ? 'Écouter'
-                            : 'Listen'}
+                        ? translateTriOrMulti(language, {
+                            en: 'Resume',
+                            ar: 'متابعة',
+                            fr: 'Reprendre',
+                            es: 'Reanudar',
+                            de: 'Fortsetzen',
+                            tr: 'Devam Et',
+                          })
+                        : translateTriOrMulti(language, {
+                            en: 'Listen',
+                            ar: 'استماع',
+                            fr: 'Écouter',
+                            es: 'Escuchar',
+                            de: 'Anhören',
+                            tr: 'Dinle',
+                          })}
               </span>
             )}
           </button>
@@ -404,7 +428,14 @@ export function VoiceTeacherPlayer({
             type="button"
             onClick={handleReplay}
             aria-label="Replay"
-            title={isAr ? 'إعادة' : isFr ? 'Rejouer' : 'Replay'}
+            title={translateTriOrMulti(language, {
+              en: 'Replay',
+              ar: 'إعادة',
+              fr: 'Rejouer',
+              es: 'Repetir',
+              de: 'Wiederholen',
+              tr: 'Tekrarla',
+            })}
             className="min-h-[36px] min-w-[36px] rounded-full border border-white/10 bg-[#121933] hover:border-[#8B5CF6]/60 text-[#D1D5DB] inline-flex items-center justify-center shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -415,7 +446,14 @@ export function VoiceTeacherPlayer({
               type="button"
               onClick={handleStop}
               aria-label="Stop"
-              title={isAr ? 'إيقاف' : 'Stop'}
+              title={translateTriOrMulti(language, {
+                en: 'Stop',
+                ar: 'إيقاف',
+                fr: 'Arrêter',
+                es: 'Detener',
+                de: 'Stoppen',
+                tr: 'Durdur',
+              })}
               className="min-h-[36px] min-w-[36px] rounded-full border border-rose-400/40 bg-rose-500/15 text-rose-200 inline-flex items-center justify-center shrink-0"
             >
               <Square className="w-3 h-3 fill-current" aria-hidden="true" />
