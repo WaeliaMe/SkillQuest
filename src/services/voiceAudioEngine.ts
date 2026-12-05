@@ -19,9 +19,20 @@ export interface VoiceEngineCallbacks {
   onError?: (message: string) => void;
 }
 
-const SINGLE_GEMINI_VOICE = 'Kore' as const;
+const SINGLE_GEMINI_VOICE = 'Charon' as const;
 const wavBytesCache = new Map<string, ArrayBuffer>();
 const pendingFetches = new Map<string, Promise<ArrayBuffer>>();
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  try {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+      window.speechSynthesis.getVoices();
+    });
+  } catch {
+    // Ignore early browser speech init quirk
+  }
+}
 
 let sharedAudioCtx: AudioContext | null = null;
 let silentPrimed = false;
@@ -77,7 +88,7 @@ export function cleanTextForTts(raw: string): string {
     .replace(/https?:\/\/\S+/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 1750);
+    .slice(0, 2800);
 }
 
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
@@ -89,9 +100,64 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+const MAX_WAV_CACHE_ENTRIES = 200;
+const MAX_HIGH_CONCURRENT_TTS = 1;
+let activeHighTtsCount = 0;
+let activeBgTtsCount = 0;
+const highTtsWaitQueue: Array<() => void> = [];
+const bgTtsWaitQueue: Array<() => void> = [];
+
+function pumpTtsWaitQueues() {
+  while (activeHighTtsCount < MAX_HIGH_CONCURRENT_TTS && highTtsWaitQueue.length > 0) {
+    const nextHigh = highTtsWaitQueue.shift();
+    if (nextHigh) nextHigh();
+  }
+  if (
+    activeHighTtsCount === 0 &&
+    highTtsWaitQueue.length === 0 &&
+    activeBgTtsCount === 0 &&
+    bgTtsWaitQueue.length > 0
+  ) {
+    const nextBg = bgTtsWaitQueue.shift();
+    if (nextBg) nextBg();
+  }
+}
+
+async function withTtsConcurrencySlot<T>(
+  priority: 'high' | 'background',
+  task: () => Promise<T>
+): Promise<T> {
+  if (priority === 'high') {
+    if (activeHighTtsCount >= MAX_HIGH_CONCURRENT_TTS) {
+      await new Promise<void>((resolve) => highTtsWaitQueue.push(resolve));
+    }
+    activeHighTtsCount += 1;
+    try {
+      return await task();
+    } finally {
+      activeHighTtsCount = Math.max(0, activeHighTtsCount - 1);
+      pumpTtsWaitQueues();
+    }
+  }
+
+  if (activeHighTtsCount > 0 || highTtsWaitQueue.length > 0 || activeBgTtsCount > 0) {
+    await new Promise<void>((resolve) => bgTtsWaitQueue.push(resolve));
+  }
+  activeBgTtsCount += 1;
+  try {
+    return await task();
+  } finally {
+    activeBgTtsCount = Math.max(0, activeBgTtsCount - 1);
+    pumpTtsWaitQueues();
+  }
+}
+
+let cloudTtsCooldownUntil = 0;
+
 export async function fetchTtsWavBuffer(
   text: string,
-  language: LearningLanguage
+  language: LearningLanguage,
+  priority: 'high' | 'background' = 'high'
 ): Promise<ArrayBuffer> {
   const cleaned = cleanTextForTts(text);
   if (!cleaned) {
@@ -102,23 +168,76 @@ export async function fetchTtsWavBuffer(
   const cached = wavBytesCache.get(cacheKey);
   if (cached) return cached;
 
+  if (Date.now() < cloudTtsCooldownUntil) {
+    const quotaErr = new Error('Cloud TTS in cooldown; using consistent local voice.') as Error & {
+      code?: string;
+      status?: number;
+    };
+    quotaErr.code = 'TTS_QUOTA_EXCEEDED';
+    quotaErr.status = 429;
+    throw quotaErr;
+  }
+
   const existing = pendingFetches.get(cacheKey);
   if (existing) return existing;
 
-  const promise = aiTutorService
-    .requestSpeechAudio(cleaned, SINGLE_GEMINI_VOICE, language, 'lite')
-    .then((res) => {
-      const buf = base64ToArrayBuffer(res.audioBase64);
-      if (wavBytesCache.size >= 24) {
-        const oldest = wavBytesCache.keys().next().value;
-        if (oldest) wavBytesCache.delete(oldest);
+  const promise = withTtsConcurrencySlot(priority, async () => {
+    const cachedAfterWait = wavBytesCache.get(cacheKey);
+    if (cachedAfterWait) return cachedAfterWait;
+
+    if (Date.now() < cloudTtsCooldownUntil) {
+      const quotaErr = new Error('Cloud TTS in cooldown.') as Error & {
+        code?: string;
+        status?: number;
+      };
+      quotaErr.code = 'TTS_QUOTA_EXCEEDED';
+      quotaErr.status = 429;
+      throw quotaErr;
+    }
+
+    const retryDelays = priority === 'high' ? [0, 300] : [0];
+    let lastErr: unknown;
+
+    for (let attempt = 0; attempt < retryDelays.length; attempt += 1) {
+      if (retryDelays[attempt] > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, retryDelays[attempt]));
       }
-      wavBytesCache.set(cacheKey, buf);
-      return buf;
-    })
-    .finally(() => {
-      pendingFetches.delete(cacheKey);
-    });
+      try {
+        const res = await aiTutorService.requestSpeechAudio(
+          cleaned,
+          SINGLE_GEMINI_VOICE,
+          language,
+          'lite'
+        );
+        const buf = base64ToArrayBuffer(res.audioBase64);
+        if (wavBytesCache.size >= MAX_WAV_CACHE_ENTRIES) {
+          const oldest = wavBytesCache.keys().next().value;
+          if (oldest) wavBytesCache.delete(oldest);
+        }
+        wavBytesCache.set(cacheKey, buf);
+        return buf;
+      } catch (err: unknown) {
+        lastErr = err;
+        const status = (err as { status?: number })?.status;
+        const code = (err as { code?: string })?.code;
+        if (code === 'TTS_QUOTA_EXCEEDED' || status === 429) {
+          cloudTtsCooldownUntil = Date.now() + 10 * 60 * 1000;
+          throw err;
+        }
+        if (code === 'TTS_UNAVAILABLE') {
+          throw err;
+        }
+        const retryable = status === 502 || status === 503 || status === 504 || code === 'TTS_BUSY';
+        if (!retryable) {
+          throw err;
+        }
+      }
+    }
+
+    throw lastErr;
+  }).finally(() => {
+    pendingFetches.delete(cacheKey);
+  });
 
   pendingFetches.set(cacheKey, promise);
   return promise;
@@ -127,7 +246,76 @@ export async function fetchTtsWavBuffer(
 export function prefetchTtsSpeech(text: string, language: LearningLanguage): void {
   const cleaned = cleanTextForTts(text);
   if (!cleaned) return;
-  void fetchTtsWavBuffer(cleaned, language).catch(() => undefined);
+  const cacheKey = `${language}::${cleaned}`;
+  if (wavBytesCache.has(cacheKey) || pendingFetches.has(cacheKey)) return;
+  void fetchTtsWavBuffer(cleaned, language, 'background').catch(() => undefined);
+}
+
+/**
+ * Waits until the active foreground session audio is cached (or quiet window passes),
+ * then gently and sequentially preloads up to the next 3 upcoming sessions so scene
+ * transitions feel instant without tripping Gemini free-tier RPM limits mid-lesson.
+ */
+export function prewarmSessionAudioQueue(
+  texts: string[],
+  language: LearningLanguage,
+  startIndex = 0
+): () => void {
+  let cancelled = false;
+  if (texts.length === 0) return () => undefined;
+
+  const safeStart = Math.max(0, Math.min(texts.length - 1, startIndex));
+  const orderedIndices: number[] = [];
+  const horizonEnd = Math.min(texts.length, safeStart + 4);
+  for (let i = safeStart + 1; i < horizonEnd; i += 1) orderedIndices.push(i);
+
+  const runQueue = async () => {
+    const activeCleaned = texts[safeStart] ? cleanTextForTts(texts[safeStart]) : '';
+    const activeKey = activeCleaned ? `${language}::${activeCleaned}` : '';
+    const waitStartedAt = Date.now();
+    while (!cancelled && activeKey && !wavBytesCache.has(activeKey)) {
+      if (Date.now() - waitStartedAt > 5500 && activeHighTtsCount === 0) {
+        break;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+    }
+
+    // Small breathing room so Session 1 audio playback settles smoothly first
+    if (!cancelled) {
+      await new Promise((resolve) => window.setTimeout(resolve, 750));
+    }
+
+    for (const idx of orderedIndices) {
+      if (cancelled || Date.now() < cloudTtsCooldownUntil) break;
+      const raw = texts[idx];
+      const cleaned = raw ? cleanTextForTts(raw) : '';
+      if (!cleaned) continue;
+
+      const cacheKey = `${language}::${cleaned}`;
+      if (wavBytesCache.has(cacheKey)) continue;
+
+      try {
+        await fetchTtsWavBuffer(cleaned, language, 'background');
+        if (!cancelled) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1100));
+        }
+      } catch (err: unknown) {
+        const code = (err as { code?: string })?.code;
+        if (code === 'TTS_UNAVAILABLE' || code === 'TTS_QUOTA_EXCEEDED') {
+          cancelled = true;
+          break;
+        }
+        if (!cancelled) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1800));
+        }
+      }
+    }
+  };
+
+  void runQueue();
+  return () => {
+    cancelled = true;
+  };
 }
 
 export class VoiceAudioEngine {
@@ -532,6 +720,121 @@ export class VoiceAudioEngine {
     });
   }
 
+  private static lockedVoiceURIByLang = new Map<string, string>();
+
+  private async ensureBrowserVoicesLoaded(timeoutMs = 350): Promise<void> {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (window.speechSynthesis.getVoices().length > 0) return;
+
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        try {
+          window.speechSynthesis.removeEventListener?.('voiceschanged', onVoices);
+        } catch {
+          // Ignore listener cleanup errors
+        }
+        resolve();
+      };
+      const onVoices = () => {
+        if (window.speechSynthesis.getVoices().length > 0) done();
+      };
+      try {
+        window.speechSynthesis.addEventListener?.('voiceschanged', onVoices);
+      } catch {
+        // Ignore if addEventListener unsupported
+      }
+      window.setTimeout(done, timeoutMs);
+    });
+  }
+
+  private pickConsistentBrowserVoice(language: LearningLanguage): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    const cachedUri = VoiceAudioEngine.lockedVoiceURIByLang.get(language);
+    if (cachedUri) {
+      const exact = voices.find((v) => v.voiceURI === cachedUri);
+      if (exact) return exact;
+    }
+
+    const prefix = language.toLowerCase();
+    const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+    const pool = matching.length > 0 ? matching : voices;
+
+    // Deterministically pick the clearest natural/male educator voice and lock it per language
+    const naturalMaleKeywords = [
+      'hamed',
+      'shakir',
+      'maged',
+      'majed',
+      'tarik',
+      'bassel',
+      'omar',
+      'karim',
+      'rami',
+      'male',
+      'andrew',
+      'brian',
+      'daniel',
+      'alex',
+      'guy',
+      'ryan',
+      'henri',
+      'thomas',
+      'alvaro',
+      'diego',
+      'conrad',
+      'florian',
+      'ahmet',
+    ];
+    const roboticDeprioritizedKeywords = [
+      'laila',
+      'hoda',
+      'mariam',
+      'salma',
+      'zeina',
+      'naayf',
+      'zira',
+      'espeak',
+      'festival',
+      'eloquence',
+      'pico',
+    ];
+
+    const ranked = [...pool].sort((a, b) => {
+      const score = (v: SpeechSynthesisVoice) => {
+        const n = v.name.toLowerCase();
+        let s = 0;
+        if (v.lang.toLowerCase().startsWith(prefix)) s += 100;
+        if (n.includes('natural') || n.includes('neural') || n.includes('online') || n.includes('enhanced') || n.includes('wavenet') || n.includes('studio')) {
+          s += 60;
+        }
+        if (naturalMaleKeywords.some((kw) => n.includes(kw))) {
+          s += 45;
+        }
+        if (n.includes('google')) {
+          s += 35;
+        }
+        if (!v.localService) s += 12;
+        if (roboticDeprioritizedKeywords.some((kw) => n.includes(kw))) {
+          s -= 40;
+        }
+        return s;
+      };
+      return score(b) - score(a);
+    });
+
+    const chosen = ranked[0] ?? null;
+    if (chosen) {
+      VoiceAudioEngine.lockedVoiceURIByLang.set(language, chosen.voiceURI);
+    }
+    return chosen;
+  }
+
   private playWithBrowserSpeechFallback(
     expectedRunId: number,
     text: string,
@@ -564,12 +867,6 @@ export class VoiceAudioEngine {
     const queue = rawSentences.slice(startIdx);
     const approxTotal = this.estimateSpeechDuration(cleaned);
     const locale = getLanguageMeta(language).speechLocale;
-    const voices = window.speechSynthesis.getVoices();
-    const prefix = language;
-    const pickedVoice =
-      voices.find((v) => v.lang.toLowerCase().startsWith(prefix) && v.localService) ??
-      voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ??
-      null;
 
     const speakIdx = (idx: number) => {
       if (this.runId !== expectedRunId) return;
@@ -582,10 +879,17 @@ export class VoiceAudioEngine {
         return;
       }
 
-      const utt = new SpeechSynthesisUtterance(chunk);
+      const pickedVoice = this.pickConsistentBrowserVoice(language);
+      const naturalChunk = chunk
+        .replace(/،/g, ', ')
+        .replace(/؛/g, ', ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const utt = new SpeechSynthesisUtterance(naturalChunk);
       utt.lang = locale;
       if (pickedVoice) utt.voice = pickedVoice;
-      utt.rate = this.speed;
+      utt.rate = Math.min(1.25, Math.max(0.85, this.speed));
+      utt.pitch = 0.96;
       utt.volume = this.volume;
 
       const globalChunkIdx = startIdx + idx;
@@ -666,18 +970,10 @@ export class VoiceAudioEngine {
     this.setStatus('loading');
 
     try {
-      let wavBuffer: ArrayBuffer;
-      try {
-        wavBuffer = await fetchTtsWavBuffer(cleaned, language);
-      } catch {
-        if (this.runId !== myRunId) return;
-        await new Promise((resolve) => window.setTimeout(resolve, 350));
-        if (this.runId !== myRunId) return;
-        wavBuffer = await fetchTtsWavBuffer(cleaned, language);
-      }
+      const wavBuffer = await fetchTtsWavBuffer(cleaned, language);
       if (this.runId !== myRunId) return;
 
-      if (options?.prefetchNextText) {
+      if (options?.prefetchNextText && Date.now() >= cloudTtsCooldownUntil) {
         prefetchTtsSpeech(options.prefetchNextText, language);
       }
 
@@ -724,25 +1020,29 @@ export class VoiceAudioEngine {
       if (this.runId !== myRunId) return;
     }
 
-    // Emergency Web Speech fallback only if TTS endpoint is completely unreachable
+    // Seamless fallback to one deterministically locked local speech voice per language
+    // so audio ALWAYS plays reliably and never switches speaker across sessions
+    await this.ensureBrowserVoicesLoaded(350);
+    if (this.runId !== myRunId) return;
+
     const startedBrowser = this.playWithBrowserSpeechFallback(
       myRunId,
       cleaned,
       language,
       options?.startRatio ?? 0
     );
-    if (!startedBrowser) {
-      this.setStatus('error');
-      this.callbacks.onError?.(
-        translateTriOrMulti(language, {
-          en: 'Voice playback unavailable.',
-          ar: 'تعذّر تشغيل الصوت في هذا المتصفح.',
-          fr: 'Lecture vocale indisponible.',
-          es: 'Reproducción de voz no disponible.',
-          de: 'Sprachwiedergabe nicht verfügbar.',
-          tr: 'Sesli oynatma kullanılamıyor.',
-        })
-      );
-    }
+    if (startedBrowser) return;
+
+    this.setStatus('error');
+    this.callbacks.onError?.(
+      translateTriOrMulti(language, {
+        en: 'Voice playback unavailable in this browser — press Listen to retry.',
+        ar: 'تعذّر تشغيل الصوت في هذا المتصفح — اضغط استماع للمحاولة.',
+        fr: 'Lecture vocale indisponible dans ce navigateur.',
+        es: 'Audio no disponible en este navegador — pulsa Escuchar.',
+        de: 'Sprachausgabe in diesem Browser nicht verfügbar.',
+        tr: 'Bu tarayıcıda ses çalma kullanılamıyor.',
+      })
+    );
   }
 }

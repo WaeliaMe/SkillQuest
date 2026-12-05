@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Compass, GraduationCap } from 'lucide-react';
 import { AchievementBadge } from '../components/gamification/AchievementBadge';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
+import { DailyMiningCard } from '../components/gamification/DailyMiningCard';
 import { LevelRankCard } from '../components/gamification/LevelEmblem';
 import { DailyQuestSpotlightCard } from '../components/gamification/QuestCard';
 import { SkillMapSection } from '../components/gamification/SkillMapSection';
@@ -33,12 +34,10 @@ export function DashboardPage() {
     profile,
     levelInfo,
     navigate,
-    switchPersona,
     toggleWeeklyDay,
     hasClaimedDailyToday,
     claimDailyReward,
     setDailyCheckInModalOpen,
-    isSwitchingProfile,
     preferredLanguage,
   } = useSkillQuest();
 
@@ -72,11 +71,7 @@ export function DashboardPage() {
   ).length;
 
   return (
-    <div
-      className={`max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6 transition-opacity duration-200 ${
-        isSwitchingProfile ? 'opacity-50' : 'opacity-100'
-      }`}
-    >
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
       {/* Immersive Home Hero Banner with Standing Traveler Landscape */}
       <section className="relative rounded-3xl overflow-hidden border border-white/12 bg-[#080D1F] p-5 sm:p-7 md:p-8 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
         <SectionBackdrop section="home" variant="banner" />
@@ -102,7 +97,7 @@ export function DashboardPage() {
                   })}
                 </h1>
                 <p className="text-sm text-[#D1D5DB] mt-1 leading-relaxed">
-                  {profile.personaId === 'fresh'
+                  {profile.xp === 0 && profile.completedQuestIds.length === 0
                     ? t({
                         en: 'Start your skill assessment or pick a starter quest to earn your first XP.',
                         ar: 'ابدأ تقييم المهارات أو اختر مهمة بداية لتكسب أولى نقاط الخبرة.',
@@ -124,49 +119,6 @@ export function DashboardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <div
-                role="group"
-                aria-label="Switch demo profile"
-                className="inline-flex items-center p-1 rounded-xl sq-tab-group"
-              >
-                <button
-                  type="button"
-                  onClick={() => switchPersona('experienced')}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    profile.personaId === 'experienced'
-                      ? 'sq-btn-primary text-white'
-                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                  }`}
-                >
-                  {t({
-                    en: 'Experienced (Lv.4)',
-                    ar: 'متمرس (م.4)',
-                    fr: 'Expérimenté (Nv.4)',
-                    es: 'Avanzado (Nv.4)',
-                    de: 'Erfahren (Lv.4)',
-                    tr: 'Deneyimli (Sv.4)',
-                  })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchPersona('fresh')}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    profile.personaId === 'fresh'
-                      ? 'sq-btn-primary text-white'
-                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                  }`}
-                >
-                  {t({
-                    en: 'Fresh Start (Lv.1)',
-                    ar: 'بداية جديدة (م.1)',
-                    fr: 'Départ neuf (Nv.1)',
-                    es: 'Inicio nuevo (Nv.1)',
-                    de: 'Neustart (Lv.1)',
-                    tr: 'Yeni Başlangıç (Sv.1)',
-                  })}
-                </button>
-              </div>
-
               <button
                 type="button"
                 onClick={() => navigate('assessment')}
@@ -313,6 +265,9 @@ export function DashboardPage() {
           />
         </div>
       </div>
+
+      {/* Daily SQT Token Mining Hub */}
+      <DailyMiningCard />
 
       {/* Daily Quest Spotlight */}
       <DailyQuestSpotlightCard

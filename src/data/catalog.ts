@@ -2,7 +2,6 @@ import {
   Achievement,
   AssessmentAnswers,
   AssessmentResult,
-  DemoPersonaId,
   LearnerProfile,
   LearningLanguage,
   LearningPath,
@@ -26,7 +25,6 @@ export { LEGACY_CATEGORY_MAP, normalizeCategoryId, SKILL_CATEGORIES_10 as SKILL_
 export const HERO_IMAGE_URL = '/src/assets/images/hero_skillquest_workspace_1795638972022.jpg';
 export const AI_CATEGORY_IMAGE_URL = '/src/assets/images/category_ai_productivity_1795638972373.jpg';
 export const MARKETING_CATEGORY_IMAGE_URL = '/src/assets/images/category_digital_marketing_1795638972798.jpg';
-export const EXPERIENCED_AVATAR_URL = '/src/assets/images/avatar_learner_experienced_1795638973298.jpg';
 
 export const LEARNING_PATHS: LearningPath[] = [
   {
@@ -57,20 +55,21 @@ export const LEARNING_PATHS: LearningPath[] = [
   },
   {
     id: 'path-executive-comms',
-    title: 'Languages Mastery Track (A1 -> C1)',
+    title: 'Languages Mastery Tracks (Alphabet to Fluency)',
     categoryId: 'languages-communication',
     difficulty: 'Beginner',
     estimatedHours: 6,
     description:
-      'Progress step-by-step from Level 1 Beginner Foundations (A1) to everyday conversation and executive communication.',
-    skillsFocused: ['Beginner A1', 'Daily Conversation', 'Executive Fluency'],
+      'Choose English, Arabic, French, Spanish, or German and progress from alphabet & phonics to everyday conversations.',
+    skillsFocused: ['Alphabet & Sounds', 'Daily Vocabulary', 'Real Dialogues'],
     questIds: ['quest-decision-memo', 'quest-stakeholder-brief'],
-    careerOutcome: 'Bilingual Specialist / Global Team Communicator',
+    careerOutcome: 'Multilingual Speaker / Global Communicator',
     subSkillIds: [
-      'sub-lang-beginner-a1',
-      'sub-lang-elementary-a2',
-      'sub-lang-intermediate-b1',
-      'sub-lang-executive-c1',
+      'sub-lang-english',
+      'sub-lang-arabic',
+      'sub-lang-french',
+      'sub-lang-spanish',
+      'sub-lang-german',
     ],
   },
   {
@@ -1053,7 +1052,7 @@ export function computeAssessmentRecommendation(
       if (b.difficulty === answers.experienceLevel && a.difficulty !== answers.experienceLevel) {
         return 1;
       }
-      return a.estimatedMinutes - b.estimatedMinutes;
+      return a.xpReward - b.xpReward;
     })
     .slice(0, 3)
     .map((q) => q.id);
@@ -1126,166 +1125,14 @@ export function computeAssessmentRecommendation(
   };
 }
 
-export const INITIAL_EXPERIENCED_PROFILE: LearnerProfile = {
-  personaId: 'experienced',
-  displayName: 'Maya Lin',
-  handle: 'mayalin.pi',
-  headline: 'Digital Operations & Growth Strategist',
-  bio: 'Transitioning 4 years of project coordination into AI-enabled operations and conversion strategy. Focused on shipping measurable deliverables every week.',
-  avatarUrl: EXPERIENCED_AVATAR_URL,
-  xp: 1760,
-  skillTokens: 120,
-  miningStreakDays: 4,
-  miningPowerLevel: 2,
-  tokenHistory: [
-    {
-      id: 'tx-init-1',
-      amount: 40,
-      source: 'quest',
-      label: 'Conversion Teardown Quest',
-      createdAt: '2026-11-24T10:00:00.000Z',
-    },
-    {
-      id: 'tx-init-2',
-      amount: 25,
-      source: 'mining',
-      label: 'Daily SQT Mining Vault',
-      createdAt: '2026-11-25T09:15:00.000Z',
-    },
-  ],
-  streakDays: 6,
-  lastDailyClaimDate: undefined,
-  weeklyGoalXp: 600,
-  weeklyEarnedXp: 460,
-  weeklyDays: [
-    { day: 'Mon', minutes: 45, completed: true },
-    { day: 'Tue', minutes: 35, completed: true },
-    { day: 'Wed', minutes: 50, completed: true },
-    { day: 'Thu', minutes: 30, completed: true },
-    { day: 'Fri', minutes: 40, completed: true },
-    { day: 'Sat', minutes: 20, completed: true },
-    { day: 'Sun', minutes: 0, completed: false },
-  ],
-  enrolledPathIds: ['path-ai-operator', 'path-growth-strategist'],
-  completedQuestIds: [
-    'quest-prompt-sop',
-    'quest-landing-teardown',
-    'quest-decision-memo',
-    'quest-validation-canvas',
-  ],
-  questChecklist: {
-    'quest-prompt-sop': ['req-sop-1', 'req-sop-2', 'req-sop-3'],
-    'quest-landing-teardown': ['req-land-1', 'req-land-2', 'req-land-3'],
-    'quest-decision-memo': ['req-memo-1', 'req-memo-2', 'req-memo-3'],
-    'quest-validation-canvas': ['req-val-1', 'req-val-2', 'req-val-3'],
-    'quest-research-matrix': ['req-mat-1', 'req-mat-2'],
-  },
-  completedLessonIds: ['sub-ai-prompts-m1-l1', 'sub-ai-prompts-m1-l2'],
-  lessonQuizScores: {
-    'sub-ai-prompts-m1-l1': 100,
-    'sub-ai-prompts-m1-l2': 100,
-  },
-  lastLessonBySubSkill: {
-    'sub-ai-prompts': 'sub-ai-prompts-m1-l2',
-  },
-  activeSubSkillId: 'sub-ai-prompts',
-  unlockedAchievementIds: [
-    'ach-first-assessment',
-    'ach-first-quest',
-    'ach-learning-enrolled',
-    'ach-streak-5',
-    'ach-multi-domain',
-    'ach-portfolio-3',
-    'ach-skill-75',
-  ],
-  claimedRewardMilestones: [3],
-  portfolioProjects: [
-    {
-      id: 'proj-1',
-      questId: 'quest-prompt-sop',
-      title: 'Client Discovery-to-Brief 3-Stage Prompt SOP',
-      categoryId: 'artificial-intelligence',
-      summary:
-        'Built a modular extraction, synthesis, and verification prompt chain that compresses 45-minute discovery calls into structured client scopes in under 8 minutes.',
-      deliverableUrl: 'https://portfolio.skillquest.demo/maya/discovery-sop',
-      reflection:
-        'Separating fact extraction from tone calibration eliminated fabricated metrics during testing.',
-      status: 'Verified',
-      submittedAt: '2026-11-18',
-      evaluationFeedback:
-        'Strong guardrail design. Your 5-point human QA checklist clearly addresses hallucination risk on budget figures.',
-      evaluatorRole: 'Operations Curriculum Reviewer',
-      skillsDemonstrated: ['Prompt Systems', 'SOP Design', 'Output Verification'],
-      xpEarned: 250,
-    },
-    {
-      id: 'proj-2',
-      questId: 'quest-landing-teardown',
-      title: 'B2B Payroll SaaS Above-the-Fold Teardown',
-      categoryId: 'digital-marketing',
-      summary:
-        'Audited 3 messaging friction points on a remote payroll platform and drafted two outcome-anchored hero rewrites with a 14-day split-test plan.',
-      deliverableUrl: 'https://portfolio.skillquest.demo/maya/payroll-teardown',
-      reflection:
-        'Replacing generic feature slogans with payroll-close time savings immediately clarified the target buyer.',
-      status: 'Verified',
-      submittedAt: '2026-11-21',
-      evaluationFeedback:
-        'Sharp diagnosis of cognitive load. Hypothesis #1 ties directly to a measurable signup-start metric.',
-      evaluatorRole: 'Growth Strategy Mentor',
-      skillsDemonstrated: ['Positioning Copy', 'Conversion Audit', 'A/B Framing'],
-      xpEarned: 240,
-    },
-    {
-      id: 'proj-3',
-      questId: 'quest-decision-memo',
-      title: 'Async Onboarding Shift — 1-Page Decision Memo',
-      categoryId: 'languages-communication',
-      summary:
-        'Framed a cross-team tradeoff between live onboarding calls and self-serve interactive checklists for 300+ monthly signups.',
-      deliverableUrl: 'https://portfolio.skillquest.demo/maya/async-onboarding-memo',
-      reflection:
-        'Leading with the 3-sentence BLUF recommendation cut alignment debate time in half.',
-      status: 'Under Review',
-      submittedAt: '2026-11-24',
-      evaluationFeedback:
-        'Queued for mentor rubric evaluation. Initial structure and option tradeoff matrix meet all checklist criteria.',
-      evaluatorRole: 'Peer & Mentor Review Queue',
-      skillsDemonstrated: ['Decision Memos', 'Tradeoff Analysis', 'Executive Clarity'],
-      xpEarned: 220,
-    },
-  ],
-  skillsProgress: [
-    { skillName: 'Prompt Systems & QA', categoryId: 'artificial-intelligence', proficiency: 78, questsCompleted: 2 },
-    { skillName: 'Conversion Positioning', categoryId: 'digital-marketing', proficiency: 64, questsCompleted: 1 },
-    { skillName: 'Executive Decision Writing', categoryId: 'languages-communication', proficiency: 72, questsCompleted: 1 },
-    { skillName: 'Customer Discovery', categoryId: 'entrepreneurship-pm', proficiency: 52, questsCompleted: 1 },
-  ],
-  assessmentResult: {
-    completedAt: '2026-11-12',
-    answers: {
-      careerGoal: 'advancement',
-      experienceLevel: 'Intermediate',
-      weeklyHours: '5-8',
-      focusCategory: 'artificial-intelligence',
-    },
-    recommendedPathId: 'path-ai-operator',
-    secondaryPathId: 'path-growth-strategist',
-    starterQuestIds: ['quest-prompt-sop', 'quest-research-matrix', 'quest-landing-teardown'],
-    weeklyTargetXp: 600,
-    readinessSummary:
-      'Calibrated for intermediate-level pacing (5-8 hrs/week) to demonstrate senior operational clarity and systems thinking at work.',
-  },
-};
-
-export const INITIAL_FRESH_PROFILE: LearnerProfile = {
-  personaId: 'fresh',
-  displayName: 'Alex Rivera',
-  handle: 'alexrivera.pi',
-  headline: 'Aspiring Digital Specialist',
-  bio: 'Starting from scratch to build practical, employer-ready proof across AI, software, and modern digital skills.',
+export const INITIAL_LEARNER_PROFILE: LearnerProfile = {
+  personaId: 'learner',
+  displayName: 'SkillQuest Learner',
+  handle: 'learner',
+  headline: 'SkillQuest Explorer',
+  bio: 'Starting from Level 1 to master practical skills, build verified deliverables, and earn SQT through daily learning.',
   xp: 0,
-  skillTokens: 25,
+  skillTokens: 0,
   miningStreakDays: 0,
   miningPowerLevel: 1,
   tokenHistory: [],
@@ -1307,14 +1154,13 @@ export const INITIAL_FRESH_PROFILE: LearnerProfile = {
   completedLessonIds: [],
   lessonQuizScores: {},
   lastLessonBySubSkill: {},
+  lessonSessionProgress: {},
   unlockedAchievementIds: [],
   portfolioProjects: [],
   skillsProgress: [],
   assessmentResult: null,
 };
 
-export function getInitialProfile(personaId: DemoPersonaId): LearnerProfile {
-  return structuredClone(
-    personaId === 'experienced' ? INITIAL_EXPERIENCED_PROFILE : INITIAL_FRESH_PROFILE
-  );
+export function getInitialProfile(): LearnerProfile {
+  return structuredClone(INITIAL_LEARNER_PROFILE);
 }

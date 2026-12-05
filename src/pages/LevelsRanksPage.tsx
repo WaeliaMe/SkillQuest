@@ -90,9 +90,6 @@ export function LevelsRanksPage() {
     levelInfo,
     preferredLanguage,
     navigate,
-    switchPersona,
-    previewLevelUp,
-    isSwitchingProfile,
   } = useSkillQuest();
 
   const ui = getUiCopy(preferredLanguage);
@@ -152,11 +149,7 @@ export function LevelsRanksPage() {
   };
 
   return (
-    <div
-      className={`max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6 transition-opacity duration-200 ${
-        isSwitchingProfile ? 'opacity-50' : 'opacity-100'
-      }`}
-    >
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
       {/* Top Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -169,15 +162,7 @@ export function LevelsRanksPage() {
                 {ui.nav.levels}
               </h1>
               <span className="text-xs text-[#9CA3AF]">
-                {profile.displayName.split(' ')[0]} ·{' '}
-                {t({
-                  en: 'Demo Profile',
-                  ar: 'ملف تجريبي',
-                  fr: 'Profil démo',
-                  es: 'Perfil demo',
-                  de: 'Demoprofil',
-                  tr: 'Demo Profili',
-                })}
+                {profile.displayName.split(' ')[0]} · {currentRankLocalized.label}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1">
@@ -191,82 +176,6 @@ export function LevelsRanksPage() {
               })}
             </p>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="group"
-            aria-label={t({
-              en: 'Switch demo profile',
-              ar: 'تبديل الملف التجريبي',
-              fr: 'Changer de profil démo',
-              es: 'Cambiar perfil demo',
-              de: 'Demoprofil wechseln',
-              tr: 'Demo profili değiştir',
-            })}
-            className="inline-flex items-center p-1 rounded-xl border border-[#8B5CF6]/25 bg-[#0B0F1E]"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                switchPersona('experienced');
-                setInspectedTierId('starter');
-              }}
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                profile.personaId === 'experienced'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              {t({
-                en: 'Experienced',
-                ar: 'متقدّم',
-                fr: 'Expérimenté',
-                es: 'Con experiencia',
-                de: 'Erfahren',
-                tr: 'Deneyimli',
-              })}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                switchPersona('fresh');
-                setInspectedTierId('starter');
-              }}
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                profile.personaId === 'fresh'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              {t({
-                en: 'Fresh Start',
-                ar: 'بداية جديدة',
-                fr: 'Nouveau départ',
-                es: 'Inicio fresco',
-                de: 'Neustart',
-                tr: 'Yeni Başlangıç',
-              })}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={previewLevelUp}
-            className="sq-glass-btn min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold text-[#DDD6FE] hover:text-white inline-flex items-center gap-2 whitespace-nowrap"
-          >
-            <Sparkles className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
-            <span>
-              {t({
-                en: 'Preview Level-Up',
-                ar: 'معاينة الترقية',
-                fr: 'Aperçu montée de niveau',
-                es: 'Vista previa de nivel',
-                de: 'Level-Up Vorschau',
-                tr: 'Seviye Atlama Önizleme',
-              })}
-            </span>
-          </button>
         </div>
       </div>
 

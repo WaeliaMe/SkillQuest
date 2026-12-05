@@ -73,7 +73,8 @@ export function AuthModal({ isOpen, initialMode = 'login', onClose, onAuthSucces
     clearPasswordRecovery,
   } = useAuth();
   const { user: piUser, busy: piBusy, signIn: piSignIn } = usePiUser();
-  const { preferredLanguage, navigate, showToast } = useSkillQuest();
+  const { preferredLanguage, navigate, showToast, hasCompletedOnboarding, markOnboardingCompleted } =
+    useSkillQuest();
 
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [showEmailForm, setShowEmailForm] = useState<boolean>(false);
@@ -144,11 +145,13 @@ export function AuthModal({ isOpen, initialMode = 'login', onClose, onAuthSucces
   const handleContinueWithPi = async () => {
     setErrorMessage(null);
     if (piUser) {
+      markOnboardingCompleted();
       finishSuccess('dashboard');
       return;
     }
     const verified = await piSignIn();
     if (verified) {
+      markOnboardingCompleted();
       finishSuccess('dashboard');
     }
   };
@@ -156,6 +159,7 @@ export function AuthModal({ isOpen, initialMode = 'login', onClose, onAuthSucces
   const handleContinueWithGoogle = async () => {
     setErrorMessage(null);
     if (googleUser) {
+      markOnboardingCompleted();
       finishSuccess('dashboard');
       return;
     }
@@ -165,6 +169,9 @@ export function AuthModal({ isOpen, initialMode = 'login', onClose, onAuthSucces
       if (result.error) {
         setErrorMessage(result.error);
         return;
+      }
+      if (!result.isNewUser || hasCompletedOnboarding) {
+        markOnboardingCompleted();
       }
       showToast(
         translateTriOrMulti(preferredLanguage, {
@@ -265,7 +272,7 @@ export function AuthModal({ isOpen, initialMode = 'login', onClose, onAuthSucces
           }),
           'success'
         );
-        finishSuccess('assessment');
+        finishSuccess(hasCompletedOnboarding ? 'dashboard' : 'assessment');
         return;
       }
 
@@ -521,12 +528,12 @@ export function AuthModal({ isOpen, initialMode = 'login', onClose, onAuthSucces
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder={translateTriOrMulti(preferredLanguage, {
-                          en: 'Alex Rivera',
-                          ar: 'اسم المتعلم',
-                          fr: 'Alex Rivera',
-                          es: 'Alex Rivera',
-                          de: 'Alex Rivera',
-                          tr: 'Alex Rivera',
+                          en: 'Your full name',
+                          ar: 'الاسم الكامل',
+                          fr: 'Votre nom complet',
+                          es: 'Tu nombre completo',
+                          de: 'Dein vollständiger Name',
+                          tr: 'Adınız ve soyadınız',
                         })}
                         className="w-full min-h-[42px] ps-10 pe-3.5 rounded-xl border border-[#8B5CF6]/30 bg-[#0D1322] text-sm text-[#F3F4F6]"
                       />

@@ -13,6 +13,8 @@ import {
   LESSON_UI_BY_LANG,
   SUBSKILL_TRANSLATIONS,
 } from './taxonomyTranslations';
+import { buildLanguageModules } from './languageCurricula';
+import { buildDomainModules } from './domainCurricula';
 
 const ALL_SUBSKILL_TRANSLATIONS = {
   ...SUBSKILL_TRANSLATIONS,
@@ -37,22 +39,25 @@ export const LEGACY_CATEGORY_MAP: Record<string, SkillCategoryId> = {
 };
 
 export const LEGACY_SUBSKILL_ALIAS: Record<string, string> = {
-  'sub-lang-memos': 'sub-lang-executive-c1',
-  'sub-lang-async': 'sub-lang-intermediate-b1',
-  'sub-lang-english': 'sub-lang-beginner-a1',
-  'sub-lang-techdocs': 'sub-lang-elementary-a2',
+  'sub-lang-memos': 'sub-lang-english',
+  'sub-lang-async': 'sub-lang-english',
+  'sub-lang-techdocs': 'sub-lang-english',
+  'sub-lang-beginner-a1': 'sub-lang-english',
+  'sub-lang-elementary-a2': 'sub-lang-arabic',
+  'sub-lang-intermediate-b1': 'sub-lang-french',
+  'sub-lang-executive-c1': 'sub-lang-spanish',
 };
 
 export const SKILL_CATEGORIES_10: SkillCategory[] = [
   {
     id: 'languages-communication',
     order: 1,
-    name: 'Languages (Leveled Curriculum)',
+    name: 'Languages (Alphabet to Fluency)',
     shortName: 'Languages',
     description:
-      'Structured language mastery starting from Level 1 Beginner Foundations (A1) through Elementary (A2), Intermediate Fluency (B1), and Executive Communication (C1).',
-    outcomeSummary: 'Progress step-by-step from Beginner A1 to confident real-world fluency',
-    skillCount: 4,
+      'Learn English, Arabic, French, Spanish, or German step by step from alphabet & sounds to vocabulary, grammar, and real conversations—explained in your interface language.',
+    outcomeSummary: 'Master your chosen language from alphabet & core words to real-world conversation',
+    skillCount: 5,
     questCount: 2,
   },
   {
@@ -170,61 +175,75 @@ export function normalizeCategoryId(id: AnySkillCategoryId | string): SkillCateg
 }
 
 export const SUB_SKILLS: SubSkill[] = [
-  // 1. Languages (Leveled Tracks starting from Beginner A1)
+  // 1. Languages (5 Independent Language Tracks from Alphabet to Fluency)
   {
-    id: 'sub-lang-beginner-a1',
+    id: 'sub-lang-english',
     categoryId: 'languages-communication',
-    name: 'Level 1 · Beginner Language Foundations (A1)',
+    name: 'Learn English (Alphabet to Fluency)',
     shortDescription:
-      'Master essential greetings, core everyday vocabulary, sentence order, and confident pronunciation from day one.',
+      'Start from English A–Z letters, phonics, articles (a/an/the), core verbs, and real travel & workplace dialogues.',
     difficulty: 'Beginner',
     estimatedHours: 6,
-    tags: ['Level A1', 'Core Vocabulary', 'Pronunciation'],
-    learningPathTitle: 'Level 1 · Beginner Foundations (A1)',
+    tags: ['English A-Z', 'Phonics', 'Daily English'],
+    learningPathTitle: 'English Mastery Track',
     learningPathSummary:
-      'Build a rock-solid beginner foundation in core vocabulary, numbers, questions, and short dialogues.',
+      'Alphabet, core vocabulary, daily tenses, and practical conversations in English.',
     questIds: ['quest-decision-memo'],
   },
   {
-    id: 'sub-lang-elementary-a2',
+    id: 'sub-lang-arabic',
     categoryId: 'languages-communication',
-    name: 'Level 2 · Everyday Conversations & Grammar (A2)',
+    name: 'Learn Arabic (Alphabet to Fluency)',
     shortDescription:
-      'Handle travel, shopping, scheduling, past/future tenses, and natural everyday back-and-forth exchanges.',
+      'Master the 28 Arabic letters & vowels (Fatha/Kasra/Damma), connected script, greetings, verbs, and fluent paragraphs.',
     difficulty: 'Beginner',
     estimatedHours: 7,
-    tags: ['Level A2', 'Daily Dialogue', 'Verb Tenses'],
-    learningPathTitle: 'Level 2 · Elementary Fluency (A2)',
+    tags: ['Arabic 28 Letters', 'Harakat', 'Daily Arabic'],
+    learningPathTitle: 'Arabic Mastery Track',
     learningPathSummary:
-      'Move beyond single phrases into connected daily conversations across practical situations.',
+      'Arabic alphabet, Harakat pronunciation, core nouns & verbs, and connected formal expression.',
     questIds: ['quest-stakeholder-brief'],
   },
   {
-    id: 'sub-lang-intermediate-b1',
+    id: 'sub-lang-french',
     categoryId: 'languages-communication',
-    name: 'Level 3 · Intermediate Fluency & Storytelling (B1)',
+    name: 'Learn French (Alphabet to Fluency)',
     shortDescription:
-      'Express opinions, explain reasoning clearly, summarize articles, and speak smoothly in longer discussions.',
-    difficulty: 'Intermediate',
-    estimatedHours: 8,
-    tags: ['Level B1', 'Fluency', 'Structured Speech'],
-    learningPathTitle: 'Level 3 · Intermediate Fluency (B1)',
+      'Learn French alphabet, accent marks (é, è, ç), nasal vowels, le/la articles, être/avoir, and café & travel dialogue.',
+    difficulty: 'Beginner',
+    estimatedHours: 6,
+    tags: ['French Accents', 'Le / La', 'Café Dialogue'],
+    learningPathTitle: 'French Mastery Track',
     learningPathSummary:
-      'Develop spontaneous speaking confidence, nuanced connectors, and clear structured explanations.',
+      'French phonics & accents, gendered nouns, essential verbs, and polite everyday French.',
     questIds: ['quest-stakeholder-brief'],
   },
   {
-    id: 'sub-lang-executive-c1',
+    id: 'sub-lang-spanish',
     categoryId: 'languages-communication',
-    name: 'Level 4 · Business, Academic & Executive Fluency (C1)',
+    name: 'Learn Spanish (Alphabet to Fluency)',
     shortDescription:
-      'Lead high-stakes meetings, write executive decision memos, present proposals persuasively, and handle negotiations.',
-    difficulty: 'Advanced',
-    estimatedHours: 9,
-    tags: ['Level C1', 'Business Fluency', 'Executive Memos'],
-    learningPathTitle: 'Level 4 · Executive Mastery (C1)',
+      'Start with Spanish letters (ñ, ll, rr), clear vowel sounds, ser vs. estar, regular verbs, and natural street dialogues.',
+    difficulty: 'Beginner',
+    estimatedHours: 6,
+    tags: ['Spanish Ñ & Sounds', 'Ser vs Estar', 'Travel Spanish'],
+    learningPathTitle: 'Spanish Mastery Track',
     learningPathSummary:
-      'Communicate ideas concisely across global teams, stakeholder updates, and technical documents.',
+      'Spanish pronunciation rules, el/la nouns, ser/estar conjugation, and fluent travel conversations.',
+    questIds: ['quest-decision-memo'],
+  },
+  {
+    id: 'sub-lang-german',
+    categoryId: 'languages-communication',
+    name: 'Learn German (Alphabet to Fluency)',
+    shortDescription:
+      'Master German alphabet & Umlaute (ä, ö, ü, ß), der/die/das nouns, V2 word order, and polite real conversations.',
+    difficulty: 'Beginner',
+    estimatedHours: 7,
+    tags: ['German Umlaute', 'Der / Die / Das', 'V2 Word Order'],
+    learningPathTitle: 'German Mastery Track',
+    learningPathSummary:
+      'German sound patterns, der/die/das gender memory, V2 sentence order, and real dialogues.',
     questIds: ['quest-decision-memo'],
   },
 
@@ -751,7 +770,18 @@ export function getModulesForSubSkill(
   subSkillId: string,
   language: LearningLanguage = 'en'
 ): LearningModule[] {
-  const rawSub = getSubSkillById(subSkillId, language) ?? getLocalizedSubSkill(SUB_SKILLS[0], language);
+  const resolvedId = LEGACY_SUBSKILL_ALIAS[subSkillId] ?? subSkillId;
+  const languageModules = buildLanguageModules(resolvedId, language);
+  if (languageModules) {
+    return languageModules;
+  }
+
+  const domainModules = buildDomainModules(resolvedId, language);
+  if (domainModules) {
+    return domainModules;
+  }
+
+  const rawSub = getSubSkillById(resolvedId, language) ?? getLocalizedSubSkill(SUB_SKILLS[0], language);
   const copy = LESSON_UI_BY_LANG[language] ?? LESSON_UI_BY_LANG.en;
   const [t1 = rawSub.name, t2 = rawSub.learningPathTitle, t3 = rawSub.name] = rawSub.tags;
   const baseId = rawSub.id;
@@ -766,7 +796,6 @@ export function getModulesForSubSkill(
   const modTitles = copy.moduleTitlePatterns(t1, t2, t3);
   const modSummaries = copy.moduleSummaryPatterns(rawSub.name, t1, t2, t3);
 
-  const durations = [14, 16, 18, 17, 15, 20];
   const rewards = [40, 45, 55, 55, 60, 75];
 
   const lessons: Lesson[] = [0, 1, 2, 3, 4, 5].map((idx) => {
@@ -774,6 +803,17 @@ export function getModulesForSubSkill(
     const lessonInMod = (idx % 2) + 1;
     const exerciseData = copy.buildExercise(idx, rawSub.name, t1, t2, t3);
     const quizData = copy.buildQuiz(idx, rawSub.name, t1, t2, t3);
+    const outline = copy.buildSessionOutline
+      ? copy.buildSessionOutline(idx, rawSub.name, t1, t2, t3)
+      : [
+          titles[idx],
+          t1,
+          t2,
+          exerciseData.steps[0] ?? t1,
+          exerciseData.steps[1] ?? t2,
+          exerciseData.steps[2] ?? t3,
+          t3,
+        ];
 
     return {
       id: `${baseId}-m${modIndex}-l${lessonInMod}`,
@@ -781,7 +821,8 @@ export function getModulesForSubSkill(
       subSkillId: rawSub.id,
       order: idx + 1,
       title: titles[idx],
-      durationMinutes: durations[idx],
+      sessionCount: outline.length,
+      sessionOutline: outline,
       xpReward: rewards[idx],
       objectives: copy.buildObjectives(idx, rawSub.name, t1, t2, t3),
       conceptSummary: copy.buildConcept(idx, rawSub.name, rawSub.shortDescription, t1, t2, t3),

@@ -931,8 +931,8 @@ export function SkillUniverseSection() {
                         </p>
                       </div>
                       <KitStatChip
-                        icon="clock"
-                        label={`${path.estimatedHours}${t({ en: 'h', ar: 'س', fr: 'h', es: 'h', de: 'Std.', tr: 'sa' })}`}
+                        icon="target"
+                        label={`${path.questIds.length} ${t({ en: 'quests', ar: 'مهام', fr: 'quêtes', es: 'misiones', de: 'Quests', tr: 'görev' })}`}
                         className="relative z-10 shrink-0"
                       />
                     </div>
@@ -979,8 +979,8 @@ export function SkillUniverseSection() {
                               <span>{translateDifficulty(quest.difficulty, preferredLanguage)}</span>
                               <span aria-hidden="true">·</span>
                               <span>
-                                {quest.estimatedMinutes}{' '}
-                                {t({ en: 'min', ar: 'د', fr: 'min', es: 'min', de: 'Min.', tr: 'dk' })}
+                                {quest.requirements.length}{' '}
+                                {t({ en: 'steps', ar: 'خطوات', fr: 'étapes', es: 'pasos', de: 'Schritte', tr: 'adım' })}
                               </span>
                             </p>
                           </div>

@@ -166,7 +166,6 @@ export function SubSkillDetailPage() {
   }
 
   const assetName = getCategoryAssetName(subSkill.categoryId);
-  const hrsLabel = t({ en: 'hrs', ar: 'ساعات', fr: 'h', es: 'h', de: 'Std.', tr: 'saat' });
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-6">
@@ -230,7 +229,17 @@ export function SubSkillDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <KitCategoryBadge categoryId={subSkill.categoryId} label={category.shortName} />
                 <KitDifficultyBadge difficulty={subSkill.difficulty} />
-                <KitStatChip icon="clock" label={`${subSkill.estimatedHours} ${hrsLabel}`} />
+                <KitStatChip
+                  icon="project-layers"
+                  label={`${modules.length} ${t({
+                    en: 'modules',
+                    ar: 'وحدات',
+                    fr: 'modules',
+                    es: 'módulos',
+                    de: 'Module',
+                    tr: 'modül',
+                  })}`}
+                />
                 <KitStatChip
                   icon="learn-books"
                   label={`${continueInfo.completedCount}/${continueInfo.totalCount} ${ui.common.lessons}`}
@@ -400,6 +409,7 @@ export function SubSkillDetailPage() {
                   const done = completedSet.has(lesson.id);
                   const isRecommendedNext = lesson.id === continueInfo.nextLesson.id;
                   const score = profile.lessonQuizScores?.[lesson.id];
+                  const savedSessionIdx = profile.lessonSessionProgress?.[lesson.id] ?? 0;
 
                   return (
                     <button
@@ -448,10 +458,22 @@ export function SubSkillDetailPage() {
                                 })}
                               </span>
                             )}
+                            {savedSessionIdx > 0 && !done && (
+                              <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#7DD3FC]">
+                                {t({
+                                  en: `Session ${savedSessionIdx + 1}`,
+                                  ar: `الجلسة ${savedSessionIdx + 1}`,
+                                  fr: `Session ${savedSessionIdx + 1}`,
+                                  es: `Sesión ${savedSessionIdx + 1}`,
+                                  de: `Einheit ${savedSessionIdx + 1}`,
+                                  tr: `Oturum ${savedSessionIdx + 1}`,
+                                })}
+                              </span>
+                            )}
                           </div>
                           <p className="font-mono-num text-[11px] text-[#9CA3AF] mt-0.5 tabular-nums">
-                            {lesson.durationMinutes} {ui.common.minutes} · +{lesson.xpReward}{' '}
-                            {ui.common.xp}
+                            {lesson.sessionCount} {ui.common.sessions} · +{lesson.xpReward}{' '}
+                            {ui.common.xp} · +5 {ui.common.sqt}
                             {score !== undefined
                               ? ` · ${ui.classroom.scoreLabel} ${score}%`
                               : ''}

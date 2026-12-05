@@ -102,7 +102,7 @@ function HexSkillNode({
       onClick={onSelect}
       className={`group flex flex-col items-center text-center focus:outline-none transition-transform duration-200 hover:scale-105 ${positionClass}`}
     >
-      <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center">
+      <div className="relative w-10 h-10 sm:w-16 sm:h-16 flex items-center justify-center">
         <svg
           viewBox="0 0 72 72"
           fill="none"
@@ -138,26 +138,26 @@ function HexSkillNode({
         </svg>
         <AssetIcon
           name={axis.asset}
-          size="sm"
+          size="xs"
           glow={selected ? 'lime' : 'purple'}
-          className="relative z-10"
+          className="relative z-10 sm:w-6 sm:h-6"
         />
       </div>
 
       <div
-        className={`mt-1.5 flex flex-col ${
+        className={`mt-1 sm:mt-1.5 flex flex-col ${
           align === 'left'
             ? 'sm:items-end sm:text-right'
             : align === 'right'
             ? 'sm:items-start sm:text-left'
             : 'items-center text-center'
-        }`}
+        } items-center text-center`}
       >
-        <span className="text-[11px] sm:text-xs font-semibold text-[#F3F4F6] group-hover:text-[#B6F36A] transition-colors leading-tight max-w-[116px]">
+        <span className="text-[10px] sm:text-xs font-semibold text-[#F3F4F6] group-hover:text-[#B6F36A] transition-colors leading-tight max-w-[78px] sm:max-w-[116px] truncate">
           {axis.shortLabel}
         </span>
         <span
-          className={`mt-1 font-mono-num text-[11px] font-bold px-2.5 py-0.5 rounded-full transition-colors ${
+          className={`mt-0.5 sm:mt-1 font-mono-num text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-full transition-colors ${
             selected
               ? 'bg-[#B6F36A] text-[#0B0F1E] shadow-[0_0_14px_rgba(182,243,106,0.7)]'
               : 'bg-[#B6F36A]/90 text-[#0B0F1E]'
@@ -180,33 +180,20 @@ export function SkillMapSection() {
 
   const [timeRange, setTimeRange] = useState<TimeRange>('30D');
   const [selectedAxisId, setSelectedAxisId] = useState<string>('artificial-intelligence');
-  const [previewSampleOnFresh, setPreviewSampleOnFresh] = useState(false);
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
   const uid = useId().replace(/:/g, '');
 
   const isFreshEmpty =
-    profile.personaId === 'fresh' &&
     profile.completedQuestIds.length === 0 &&
-    profile.skillsProgress.length === 0;
+    profile.skillsProgress.length === 0 &&
+    (profile.completedLessonIds?.length ?? 0) === 0;
 
-  const usingSampleDemo = isFreshEmpty && previewSampleOnFresh;
-
-  // Compute the 6 Skill Map axes directly from user profile data (or clearly flagged demo preview)
+  // Compute the 6 Skill Map axes directly from user profile data
   const axes: SkillAxisItem[] = useMemo(() => {
     const findSkillEntry = (catId: SkillCategoryId) =>
       profile.skillsProgress.find((s) => normalizeCategoryId(s.categoryId) === catId);
 
     const getCategoryScore = (catId: SkillCategoryId, fallbackIfAssessed: number) => {
-      if (usingSampleDemo) {
-        const sampleMap: Partial<Record<SkillCategoryId, number>> = {
-          'artificial-intelligence': 76,
-          'digital-marketing': 58,
-          'entrepreneurship-pm': 52,
-          'programming-software': 46,
-          'languages-communication': 68,
-        };
-        return sampleMap[catId] ?? 50;
-      }
 
       const skillEntry = findSkillEntry(catId);
       const questsInCat = QUESTS.filter((q) => q.categoryId === catId);
@@ -230,14 +217,12 @@ export function SkillMapSection() {
       return Math.min(100, baseline + completedInCat * 28 + checklistBonus);
     };
 
-    const problemSolvingScore = usingSampleDemo
-      ? 72
-      : Math.min(
-          100,
-          profile.completedQuestIds.length * 14 +
-            profile.portfolioProjects.length * 6 +
-            (profile.assessmentResult ? 12 : 0)
-        );
+    const problemSolvingScore = Math.min(
+      100,
+      profile.completedQuestIds.length * 14 +
+        profile.portfolioProjects.length * 6 +
+        (profile.assessmentResult ? 12 : 0)
+    );
 
     const nextQuestForCat = (catId: SkillCategoryId) =>
       QUESTS.find((q) => q.categoryId === catId && !profile.completedQuestIds.includes(q.id))?.id ??
@@ -314,7 +299,6 @@ export function SkillMapSection() {
     profile.portfolioProjects.length,
     profile.questChecklist,
     profile.skillsProgress,
-    usingSampleDemo,
   ]);
 
   const overallMastery = useMemo(() => {
@@ -350,9 +334,7 @@ export function SkillMapSection() {
 
   // Dynamic Growth Trend bars responsive to 7D / 30D / 90D / All and actual user XP
   const trendData = useMemo(() => {
-    const activityScale = usingSampleDemo
-      ? 0.85
-      : Math.max(0.18, Math.min(1.15, (profile.xp + 250) / 2200));
+    const activityScale = Math.max(0.18, Math.min(1.15, (profile.xp + 250) / 2200));
 
     const presets: Record<
       TimeRange,
@@ -360,7 +342,7 @@ export function SkillMapSection() {
     > = {
       '7D': {
         label: t({ en: 'vs. last 7 days', ar: 'مقارنة بآخر 7 أيام', fr: 'sur 7 jours', es: 'últimos 7 días', de: 'letzte 7 Tage', tr: 'son 7 gün' }),
-        delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(18 * activityScale),
+        delta: isFreshEmpty ? 0 : Math.round(18 * activityScale),
         bars: [
           { label: translateDay('Mon', preferredLanguage), pct: 24, xp: Math.round(60 * activityScale) },
           { label: translateDay('Tue', preferredLanguage), pct: 34, xp: Math.round(85 * activityScale) },
@@ -372,7 +354,7 @@ export function SkillMapSection() {
       },
       '30D': {
         label: t({ en: 'vs. last 30 days', ar: 'مقارنة بآخر 30 يوماً', fr: 'sur 30 jours', es: 'últimos 30 días', de: 'letzte 30 Tage', tr: 'son 30 gün' }),
-        delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(36 * activityScale),
+        delta: isFreshEmpty ? 0 : Math.round(36 * activityScale),
         bars: [
           { label: 'W1', pct: 20, xp: Math.round(180 * activityScale) },
           { label: 'W2', pct: 34, xp: Math.round(310 * activityScale) },
@@ -384,7 +366,7 @@ export function SkillMapSection() {
       },
       '90D': {
         label: t({ en: 'vs. last 90 days', ar: 'مقارنة بآخر 90 يوماً', fr: 'sur 90 jours', es: 'últimos 90 días', de: 'letzte 90 Tage', tr: 'son 90 gün' }),
-        delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(62 * activityScale),
+        delta: isFreshEmpty ? 0 : Math.round(62 * activityScale),
         bars: [
           { label: 'M1', pct: 18, xp: Math.round(410 * activityScale) },
           { label: 'M1+', pct: 32, xp: Math.round(680 * activityScale) },
@@ -396,7 +378,7 @@ export function SkillMapSection() {
       },
       All: {
         label: t({ en: 'all-time progression', ar: 'التقدم الإجمالي', fr: 'progression totale', es: 'progreso total', de: 'Gesamtverlauf', tr: 'tüm zamanlar' }),
-        delta: isFreshEmpty && !usingSampleDemo ? 0 : Math.round(94 * activityScale),
+        delta: isFreshEmpty ? 0 : Math.round(94 * activityScale),
         bars: [
           { label: '1', pct: 14, xp: 150 },
           { label: '2', pct: 30, xp: 500 },
@@ -409,14 +391,14 @@ export function SkillMapSection() {
     };
 
     const current = presets[timeRange];
-    if (isFreshEmpty && !usingSampleDemo) {
+    if (isFreshEmpty) {
       return {
         ...current,
         bars: current.bars.map((b) => ({ ...b, pct: 10, xp: 0 })),
       };
     }
     return current;
-  }, [isFreshEmpty, levelInfo.nextLevelThreshold, preferredLanguage, profile.xp, timeRange, usingSampleDemo]);
+  }, [isFreshEmpty, levelInfo.nextLevelThreshold, preferredLanguage, profile.xp, timeRange]);
 
   // SVG Radar geometry helpers (center 180,180; radius 128)
   const cx = 180;
@@ -473,9 +455,7 @@ export function SkillMapSection() {
             </h2>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border border-[#38BDF8]/35 bg-[#0B142C]/90 text-[#BAE6FD]">
               <Info className="w-3 h-3 text-[#B6F36A]" aria-hidden="true" />
-              {usingSampleDemo
-                ? t({ en: 'Sample Radar', ar: 'معاينة نموذجية', fr: 'Aperçu démo', es: 'Vista previa', de: 'Beispiel-Radar', tr: 'Örnek Görünüm' })
-                : `${profile.displayName.split(' ')[0]}`}
+              {profile.displayName.split(' ')[0]}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[#D1D5DB] mt-1">
@@ -491,18 +471,6 @@ export function SkillMapSection() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
-          {isFreshEmpty && (
-            <button
-              type="button"
-              onClick={() => setPreviewSampleOnFresh((prev) => !prev)}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#B6F36A]/40 bg-[#B6F36A]/10 hover:bg-[#B6F36A]/20 text-xs font-semibold text-[#B6F36A] transition-colors whitespace-nowrap shrink-0"
-            >
-              {previewSampleOnFresh
-                ? t({ en: 'Show Actual (0%)', ar: 'إظهار الفعلي (0%)', fr: 'Afficher réel (0%)', es: 'Ver real (0%)', de: 'Echtwerte (0%)', tr: 'Gerçek (0%)' })
-                : t({ en: 'Preview Sample Radar', ar: 'معاينة رادار تجريبي', fr: 'Aperçu radar démo', es: 'Previsualizar radar', de: 'Radar-Vorschau', tr: 'Örnek Radar' })}
-            </button>
-          )}
-
           <div
             role="group"
             aria-label="Growth trend timeframe"
@@ -658,18 +626,18 @@ export function SkillMapSection() {
         {/* CENTER STAGE: Interactive Glowing Skill Radar + 6 Hex Nodes + Holographic Pedestal */}
         <div className="xl:col-span-6 flex flex-col items-center justify-between py-2 order-1 xl:order-2">
           <div className="relative w-full max-w-[540px] mx-auto">
-            {/* Desktop & Tablet Orbital Stage */}
-            <div className="relative h-[440px] sm:h-[490px] flex items-center justify-center">
+            {/* Orbital Stage (Mobile & Desktop — 6 nodes surround the central radar) */}
+            <div className="relative h-[340px] sm:h-[490px] flex items-center justify-center">
               {/* Rising Holographic Light Cone from Pedestal */}
               <div
-                className="pointer-events-none absolute bottom-12 left-1/2 -translate-x-1/2 w-64 h-64 bg-gradient-to-t from-[#8B5CF6]/30 via-[#8B5CF6]/10 to-transparent blur-2xl"
+                className="pointer-events-none absolute bottom-12 left-1/2 -translate-x-1/2 w-48 sm:w-64 h-48 sm:h-64 bg-gradient-to-t from-[#8B5CF6]/30 via-[#8B5CF6]/10 to-transparent blur-2xl"
                 aria-hidden="true"
               />
 
               {/* Central SVG Radar */}
               <svg
                 viewBox="0 0 360 360"
-                className="w-[260px] h-[260px] sm:w-[320px] sm:h-[320px] overflow-visible relative z-10"
+                className="w-[154px] h-[154px] sm:w-[320px] sm:h-[320px] overflow-visible relative z-10"
                 role="img"
                 aria-label="Interactive 6-axis Skill Radar Chart"
               >
@@ -766,8 +734,8 @@ export function SkillMapSection() {
                 })}
               </svg>
 
-              {/* 6 Surrounding Hexagonal Nodes (desktop/tablet orbital positions) */}
-              <div className="hidden sm:block absolute inset-0 pointer-events-none">
+              {/* 6 Surrounding Hexagonal Nodes (orbital positions around radar on mobile & desktop) */}
+              <div className="block absolute inset-0 pointer-events-none z-20">
                 <div className="pointer-events-auto">
                   <HexSkillNode
                     axis={axes[0]}
@@ -779,51 +747,38 @@ export function SkillMapSection() {
                     axis={axes[1]}
                     selected={selectedAxisId === axes[1].id}
                     onSelect={() => setSelectedAxisId(axes[1].id)}
-                    positionClass="absolute top-[19%] right-1 md:right-3"
+                    positionClass="absolute top-[16%] sm:top-[19%] right-0 sm:right-1 md:right-3"
                     align="right"
                   />
                   <HexSkillNode
                     axis={axes[2]}
                     selected={selectedAxisId === axes[2].id}
                     onSelect={() => setSelectedAxisId(axes[2].id)}
-                    positionClass="absolute bottom-[19%] right-1 md:right-3"
+                    positionClass="absolute bottom-[16%] sm:bottom-[19%] right-0 sm:right-1 md:right-3"
                     align="right"
                   />
                   <HexSkillNode
                     axis={axes[3]}
                     selected={selectedAxisId === axes[3].id}
                     onSelect={() => setSelectedAxisId(axes[3].id)}
-                    positionClass="absolute bottom-2 left-1/2 -translate-x-1/2"
+                    positionClass="absolute bottom-0 sm:bottom-2 left-1/2 -translate-x-1/2"
                   />
                   <HexSkillNode
                     axis={axes[4]}
                     selected={selectedAxisId === axes[4].id}
                     onSelect={() => setSelectedAxisId(axes[4].id)}
-                    positionClass="absolute bottom-[19%] left-1 md:left-3"
+                    positionClass="absolute bottom-[16%] sm:bottom-[19%] left-0 sm:left-1 md:left-3"
                     align="left"
                   />
                   <HexSkillNode
                     axis={axes[5]}
                     selected={selectedAxisId === axes[5].id}
                     onSelect={() => setSelectedAxisId(axes[5].id)}
-                    positionClass="absolute top-[19%] left-1 md:left-3"
+                    positionClass="absolute top-[16%] sm:top-[19%] left-0 sm:left-1 md:left-3"
                     align="left"
                   />
                 </div>
               </div>
-            </div>
-
-            {/* Mobile 6-Node Interactive Selector Grid (< sm) */}
-            <div className="grid grid-cols-3 gap-3 sm:hidden mt-1 mb-4">
-              {axes.map((axis) => (
-                <HexSkillNode
-                  key={axis.id}
-                  axis={axis}
-                  selected={selectedAxisId === axis.id}
-                  onSelect={() => setSelectedAxisId(axis.id)}
-                  positionClass=""
-                />
-              ))}
             </div>
 
             {/* Extracted 3D Glowing SkillQuest Pedestal Base */}

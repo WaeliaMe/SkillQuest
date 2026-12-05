@@ -54,6 +54,8 @@ export interface TutorContextSnapshot {
   lessonId: string;
   lessonTitle: string;
   lessonObjectives: string[];
+  sessionCount: number;
+  sessionOutline?: string[];
   conceptSummary: string;
   practicalExample: string;
   exerciseTitle: string;
@@ -336,6 +338,8 @@ export function buildTutorContextSnapshot({
     lessonId: lesson.id,
     lessonTitle: lesson.title,
     lessonObjectives: lesson.objectives,
+    sessionCount: lesson.sessionCount,
+    sessionOutline: lesson.sessionOutline,
     conceptSummary: lesson.conceptSummary,
     practicalExample: lesson.practicalExample,
     exerciseTitle: lesson.exercise.title,
@@ -666,10 +670,100 @@ export function buildLessonDefaultScenes(
       tr: 'Uygulama',
     });
 
-  const scene3Kind =
-    cat === 'data-analytics' || cat === 'finance-business'
-      ? ('chart' as const)
-      : ('comparison' as const);
+  const extraSystematicSteps = [
+    translateTriOrMulti(language, {
+      en: 'Deep Worked Example & Guided Breakdown',
+      ar: 'مثال تطبيقي معمّق خطوة بخطوة',
+      fr: 'Exemple détaillé étape par étape',
+      es: 'Ejemplo profundo paso a paso',
+      de: 'Vertieftes Praxisbeispiel',
+      tr: 'Derinlemesine Çözümlü Örnek',
+    }),
+    translateTriOrMulti(language, {
+      en: 'Error Diagnosis & Edge Cases',
+      ar: 'تشخيص الأخطاء الدقيقة والحالات الخاصة',
+      fr: 'Diagnostic des erreurs et cas limites',
+      es: 'Diagnóstico de errores y casos límite',
+      de: 'Fehlerdiagnose & Sonderfälle',
+      tr: 'Hata Analizi ve Özel Durumlar',
+    }),
+    translateTriOrMulti(language, {
+      en: 'Progressive Guided Mastery Drill',
+      ar: 'تدريب إتقان متدرّج وموجّه',
+      fr: 'Exercice guidé progressif',
+      es: 'Práctica guiada progresiva',
+      de: 'Schrittweises Meisterschaftstraining',
+      tr: 'Kademeli Rehberli Alıştırma',
+    }),
+    translateTriOrMulti(language, {
+      en: 'Comprehensive Synthesis & Pre-Practice Check',
+      ar: 'الربط التطبيقي الشامل والاستعداد للتمرين',
+      fr: 'Synthèse complète et préparation',
+      es: 'Síntesis integral y preparación práctica',
+      de: 'Gesamtsynthese & Praxis-Check',
+      tr: 'Kapsamlı Özet ve Alıştırmaya Hazırlık',
+    }),
+  ];
+
+  const baseOutline =
+    lesson.sessionOutline && lesson.sessionOutline.length >= 6
+      ? lesson.sessionOutline.slice(0, 100)
+      : [
+          translateTriOrMulti(language, {
+            en: 'Core Concept & Mental Model',
+            ar: 'الفكرة الأساسية والنموذج الذهني',
+            fr: 'Concept clé et modèle mental',
+            es: 'Concepto clave y modelo mental',
+            de: 'Kernkonzept & Denkmodell',
+            tr: 'Temel Kavram ve Zihinsel Model',
+          }),
+          translateTriOrMulti(language, {
+            en: 'Building Blocks & Terminology',
+            ar: 'المكونات والمصطلحات الأساسية',
+            fr: 'Éléments et terminologie',
+            es: 'Componentes y terminología',
+            de: 'Bausteine & Begriffe',
+            tr: 'Yapı Taşları ve Terimler',
+          }),
+          translateTriOrMulti(language, {
+            en: 'Step-by-Step Mechanism',
+            ar: 'آلية العمل خطوة بخطوة',
+            fr: 'Mécanisme étape par étape',
+            es: 'Mecanismo paso a paso',
+            de: 'Schritt-für-Schritt-Ablauf',
+            tr: 'Adım Adım İşleyiş',
+          }),
+          translateTriOrMulti(language, {
+            en: 'Real-World Illustrated Example',
+            ar: 'مثال واقعي مصوّر وواضح',
+            fr: 'Exemple concret illustré',
+            es: 'Ejemplo práctico ilustrado',
+            de: 'Anschauliches Praxisbeispiel',
+            tr: 'Gerçek Hayat Örneği',
+          }),
+          translateTriOrMulti(language, {
+            en: 'Common Mistakes vs Best Practice',
+            ar: 'الأخطاء الشائعة مقابل الأسلوب الصحيح',
+            fr: 'Erreurs courantes vs bonnes pratiques',
+            es: 'Errores comunes vs buenas prácticas',
+            de: 'Typische Fehler vs. Best Practice',
+            tr: 'Yaygın Hatalar ve Doğru Yaklaşım',
+          }),
+          translateTriOrMulti(language, {
+            en: 'Guided Walkthrough & Application',
+            ar: 'تطبيق عملي موجّه خطوة بخطوة',
+            fr: 'Mise en pratique guidée',
+            es: 'Práctica guiada paso a paso',
+            de: 'Geführte Anwendung',
+            tr: 'Rehberli Uygulama',
+          }),
+        ];
+
+  const outline = [...baseOutline];
+  for (const extraStep of extraSystematicSteps) {
+    if (outline.length >= 10) break;
+    outline.push(extraStep);
+  }
 
   const badgeInput = translateTriOrMulti(language, {
     en: 'Input',
@@ -696,119 +790,227 @@ export function buildLessonDefaultScenes(
     tr: 'Sonuç',
   });
 
-  return [
-    {
-      id: `${lesson.id}-scene-1`,
-      title: translateTriOrMulti(language, {
-        en: `1. Foundations: ${lesson.title}`,
-        ar: `١. الأساس الذهني: ${lesson.title}`,
-        fr: `1. Fondations : ${lesson.title}`,
-        es: `1. Fundamentos: ${lesson.title}`,
-        de: `1. Grundlagen: ${lesson.title}`,
-        tr: `1. Temeller: ${lesson.title}`,
-      }),
-      narration: lesson.conceptSummary,
-      visualKind: 'nano_image',
-      imagePrompt: `Clean educational presentation slide explaining "${lesson.title}" (${localizedSub.name}) in ${language === 'ar' ? 'Arabic RTL layout' : 'clear structured layout'} showing core mental model blocks and relationships.`,
-      keyword: tag0,
-      takeaway: lesson.objectives[0] ?? lesson.conceptSummary,
-      accentColor: 'purple',
-      highlights: lesson.objectives.slice(0, 3),
-      analogyBlocks: [
-        { badge: badgeInput, label: tag0, sublabel: lesson.objectives[0]?.slice(0, 26), accent: 'cyan' },
-        { badge: badgeCore, label: tag1, sublabel: lesson.objectives[1]?.slice(0, 26), accent: 'amber' },
-        { badge: badgeResult, label: tag2, sublabel: lesson.exercise.title.slice(0, 26), accent: 'purple' },
-      ],
-    },
-    {
-      id: `${lesson.id}-scene-2`,
-      title: translateTriOrMulti(language, {
-        en: `2. Step-by-Step Mechanics: ${tag0}`,
-        ar: `٢. آلية العمل خطوة بخطوة: ${tag0}`,
-        fr: `2. Mécanisme pas à pas : ${tag0}`,
-        es: `2. Mecánica paso a paso: ${tag0}`,
-        de: `2. Schritt-für-Schritt-Ablauf: ${tag0}`,
-        tr: `2. Adım Adım Mekanik: ${tag0}`,
-      }),
-      narration:
-        lesson.objectives.slice(0, 2).join('. ') ||
-        `${lesson.conceptSummary} ${lesson.exercise.deliverableSteps.join('. ')}`,
-      visualKind: 'diagram',
-      imagePrompt: `Structured educational flow diagram breaking ${tag0} and ${tag1} into three sequential steps with labeled stages.`,
-      keyword: tag1,
-      takeaway: lesson.objectives[1] ?? lesson.objectives[0] ?? lesson.title,
-      accentColor: 'cyan',
-      highlights: lesson.exercise.deliverableSteps.slice(0, 3),
-    },
-    {
-      id: `${lesson.id}-scene-3`,
-      title: translateTriOrMulti(language, {
-        en: `3. Visual Architecture & Comparison`,
-        ar: `٣. المقارنة والبنية التطبيقية`,
-        fr: `3. Architecture & Comparaison`,
-        es: `3. Arquitectura y Comparación`,
-        de: `3. Architektur & Vergleich`,
-        tr: `3. Görsel Yapı ve Karşılaştırma`,
-      }),
-      narration: translateTriOrMulti(language, {
-        en: `Let us compare effective ${tag1} practice against common beginner mistakes. Focus on keeping every step explicit, measurable, and easy to verify before moving to ${tag2}.`,
-        ar: `لنُقارن الآن بين التطبيق الصحيح لمهارة ${tag1} وبين الأخطاء الشائعة للمبتدئين. ركّز على وضوح الخطوات وسهولة التحقق قبل الانتقال إلى مرحلة ${tag2}.`,
-        fr: `Comparons la bonne pratique de ${tag1} aux erreurs courantes. Gardez chaque étape claire et vérifiable avant ${tag2}.`,
-        es: `Comparemos la práctica efectiva de ${tag1} frente a errores comunes. Mantén cada paso claro antes de avanzar a ${tag2}.`,
-        de: `Vergleichen wir saubere Praxis bei ${tag1} mit typischen Anfängerfehlern. Halte jeden Schritt vor ${tag2} klar prüfbar.`,
-        tr: `${tag1} için doğru yaklaşımı yaygın hatalarla karşılaştıralım. ${tag2} aşamasına geçmeden her adımı net tutun.`,
-      }),
-      visualKind: scene3Kind,
-      imagePrompt: `Clear visual comparison slide contrasting structured best-practice workflow vs ad-hoc mistakes for "${lesson.title}".`,
-      keyword: tag1,
-      takeaway: lesson.objectives[2] ?? lesson.objectives[0] ?? lesson.title,
-      accentColor: 'amber',
-      highlights: lesson.objectives.slice(0, 3),
-    },
-    {
-      id: `${lesson.id}-scene-4`,
-      title: translateTriOrMulti(language, {
-        en: '4. Real-World Applied Walkthrough',
-        ar: '٤. التطبيق العملي والمثال التوضيحي',
-        fr: '4. Mise en Pratique Réelle',
-        es: '4. Caso Práctico Aplicado',
-        de: '4. Praxisbeispiel Schritt für Schritt',
-        tr: '4. Gerçek Dünya Uygulama Örneği',
-      }),
-      narration: lesson.practicalExample,
-      visualKind: cat === 'finance-business' || cat === 'data-analytics' ? 'pie' : 'example',
-      imagePrompt: `Practical real-world visual scenario illustrating "${lesson.practicalExample.slice(0, 180)}" with highlighted outcomes.`,
-      keyword: tag2,
-      takeaway: lesson.exercise.title,
-      accentColor: 'lime',
-      highlights: lesson.exercise.deliverableSteps.slice(0, 3),
-    },
-    {
-      id: `${lesson.id}-scene-5`,
-      title: translateTriOrMulti(language, {
-        en: '5. Mastery Check & Ready to Practice',
-        ar: '٥. خلاصة الإتقان والاستعداد للتطبيق',
-        fr: '5. Synthèse & Prêt pour la Pratique',
-        es: '5. Resumen y Listo para Practicar',
-        de: '5. Zusammenfassung & Praxis-Start',
-        tr: '5. Ustalık Özeti ve Pratiğe Geçiş',
-      }),
-      narration: translateTriOrMulti(language, {
-        en: `To lock in ${lesson.title}, review the three key rules you just learned, double-check edge cases in ${tag2}, and launch your guided practice exercise: ${lesson.exercise.title}.`,
-        ar: `لتثبيت فهمك في ${lesson.title}، راجع القواعد الأساسية التي تعلمتها، وتحقق من نقاط ${tag2}، ثم انتقل الآن لحل التمرين التطبيقي: ${lesson.exercise.title}.`,
-        fr: `Pour ancrer ${lesson.title}, révisez les points clés de ${tag2} puis lancez votre exercice guidé : ${lesson.exercise.title}.`,
-        es: `Para consolidar ${lesson.title}, repasa las claves de ${tag2} y pasa al ejercicio práctico: ${lesson.exercise.title}.`,
-        de: `Um ${lesson.title} zu festigen, prüfe die Kernpunkte von ${tag2} und starte jetzt die Übung: ${lesson.exercise.title}.`,
-        tr: `${lesson.title} dersini pekiştirmek için ${tag2} kurallarını gözden geçirin ve uygulamalı alıştırmaya başlayın: ${lesson.exercise.title}.`,
-      }),
-      visualKind: 'nano_image',
-      imagePrompt: `Clean mastery summary infographic recapping ${tag0}, ${tag1}, and ${tag2} leading into practical exercise execution.`,
-      keyword: lesson.exercise.title,
-      takeaway: lesson.exercise.prompt,
-      accentColor: 'purple',
-      highlights: lesson.exercise.deliverableSteps.slice(0, 3),
-    },
+  const isLangTrack = cat === 'languages-communication' || subSkill.id.startsWith('sub-lang-');
+  const isEcomTrack = cat === 'ecommerce';
+  const isCodeTrack =
+    cat === 'programming-software' || cat === 'artificial-intelligence' || cat === 'cybersecurity';
+  const isQuantTrack =
+    cat === 'finance-business' || cat === 'data-analytics' || cat === 'digital-marketing';
+
+  const domainVisualPrompt = (idx: number, stepTitle: string): string => {
+    if (isLangTrack) {
+      const langPrompts = [
+        `Friendly illustrated alphabet flashcards with a playful orange fox, red apple, and open storybook next to big clear letter forms explaining "${stepTitle}" in "${lesson.title}".`,
+        `Warm illustrated vocabulary board featuring real-world objects — a cute white rabbit, steaming coffee cup, wristwatch, and train ticket — paired cleanly with "${stepTitle}".`,
+        `Vibrant dialogue scene between two friendly travelers greeting each other at a sunny café table with clean speech callouts illustrating "${stepTitle}".`,
+        `Clear pronunciation and syllable wave visual showing mouth rhythm cues, phonetic blocks, and an illustrated bird singing notes for "${stepTitle}".`,
+        `Side-by-side comparison poster contrasting common phrase mistakes vs natural daily phrasing for "${stepTitle}" in ${localizedSub.name}.`,
+        `Everyday street sign, menu card, and train timetable scene teaching real-life reading comprehension for "${stepTitle}".`,
+        `Structured summary cards connecting sound, meaning, and usage for "${lesson.title}" before guided speaking & writing practice.`,
+        `Interactive mini-challenge card recapping target words and grammar patterns for "${lesson.title}".`,
+      ];
+      return langPrompts[idx % langPrompts.length];
+    }
+    if (isEcomTrack) {
+      const ecomPrompts = [
+        `Clean online storefront hero card on dark obsidian backdrop showing a crisp illustrated product bottle, 4.9 star trust badge, price anchor, and Add-to-Cart funnel for "${stepTitle}".`,
+        `Online shopping cart and package fulfillment diagram illustrating shipping thresholds, bundle savings, and net profit breakdown for "${stepTitle}".`,
+        `E-commerce conversion funnel chart from storefront visit -> add-to-cart -> checkout completion with clear growth callouts for "${stepTitle}".`,
+        `Concrete retail unit-economics board displaying "${lesson.practicalExample.slice(0, 140)}" with clear margin and order value callouts.`,
+        `Side-by-side storefront comparison contrasting cluttered untrusted checkout vs streamlined verified checkout for "${stepTitle}".`,
+        `Supplier sourcing, landed-cost, and reorder-point flow chart guiding "${lesson.exercise.title}".`,
+        `Repeat buyer retention loop connecting post-purchase delivery care, cart recovery, and curated bundles for "${lesson.title}".`,
+        `Profitability & contribution margin summary chart for "${lesson.title}".`,
+      ];
+      return ecomPrompts[idx % ecomPrompts.length];
+    }
+    if (isCodeTrack) {
+      const codePrompts = [
+        `Crisp dark-mode IDE code editor panel alongside conceptual architecture blocks introducing "${stepTitle}" in "${lesson.title}".`,
+        `Syntax-highlighted code block inside a sleek developer terminal showing clean variable types, functions, and input-to-output data trace for "${stepTitle}".`,
+        `Step-by-step execution pipeline diagram with glowing cyan arrows tracing how state transforms across steps in "${stepTitle}".`,
+        `Practical real-world code snippet walkthrough for "${lesson.practicalExample.slice(0, 140)}" showing clean output values.`,
+        `Side-by-side code comparison showing buggy pattern on left (amber warning) vs clean production-grade pattern on right (neon lime) for "${stepTitle}".`,
+        `Modular component breakdown diagram linking inputs, core logic handlers, and verified results for "${lesson.exercise.title}".`,
+        `Developer mastery checklist and execution summary preparing the learner to write real code for "${lesson.title}".`,
+        `Debugging and edge-case verification flow for "${lesson.title}".`,
+      ];
+      return codePrompts[idx % codePrompts.length];
+    }
+    if (isQuantTrack) {
+      const quantPrompts = [
+        `Executive presentation slide with sleek financial/analytics bar chart and rising neon-lime trend line explaining "${stepTitle}" in "${lesson.title}".`,
+        `Clean segmented donut chart and KPI metric tiles highlighting proportional breakdown of drivers for "${stepTitle}".`,
+        `Step-by-step conversion and performance funnel flow showing baseline, optimization lever, and verified growth outcome for "${stepTitle}".`,
+        `Real-world business metrics dashboard illustrating "${lesson.practicalExample.slice(0, 140)}" with crisp numeric callouts.`,
+        `Two-column benchmark comparison chart contrasting underperforming vs top-decile KPI execution in "${stepTitle}".`,
+        `Decision tree guiding how analysts allocate budget or debug anomalies during "${stepTitle}".`,
+        `Executive takeaway slide summarizing core formulas, metrics, and action levers for "${lesson.exercise.title}".`,
+        `Forecasting and sensitivity summary chart for "${lesson.title}".`,
+      ];
+      return quantPrompts[idx % quantPrompts.length];
+    }
+    const generalPrompts = [
+      `Museum-grade educational presentation slide introducing "${stepTitle}" inside "${lesson.title}" with concrete everyday icons and clean visual hierarchy.`,
+      `Connected 3-part mental model diagram showing how ${tag0}, ${tag1}, and ${tag2} interact in "${stepTitle}".`,
+      `Clear directional workflow illustration tracing inputs through active transformation steps into measurable outputs for "${stepTitle}".`,
+      `Concrete real-world scenario illustration bringing "${lesson.practicalExample.slice(0, 140)}" to life with clear visual callouts.`,
+      `High-contrast comparison cards contrasting common beginner pitfalls vs expert execution in "${stepTitle}".`,
+      `Guided execution blueprint breaking "${lesson.exercise.title}" into actionable visual milestones.`,
+      `Clean mastery summary slide highlighting the key principles of "${lesson.title}" before starting practice.`,
+      `Real-world transfer checklist showing how to apply "${lesson.title}" immediately.`,
+    ];
+    return generalPrompts[idx % generalPrompts.length];
+  };
+
+  const visualKinds: VideoLessonScene['visualKind'][] =
+    isQuantTrack || isEcomTrack
+      ? ['nano_image', 'pie', 'chart', 'example', 'comparison', 'diagram', 'nano_image', 'chart']
+      : isCodeTrack
+        ? ['nano_image', 'example', 'diagram', 'example', 'comparison', 'diagram', 'nano_image', 'example']
+        : ['nano_image', 'diagram', 'nano_image', 'example', 'comparison', 'diagram', 'nano_image', 'example'];
+
+  const accents: Array<'purple' | 'cyan' | 'lime' | 'amber'> = [
+    'purple',
+    'cyan',
+    'amber',
+    'lime',
+    'purple',
+    'cyan',
+    'lime',
+    'amber',
   ];
+
+  const deliverables = lesson.exercise.deliverableSteps;
+  const objectives = lesson.objectives;
+
+  const examplePrefix = translateTriOrMulti(language, {
+    en: 'Example:',
+    ar: 'مثال عملي:',
+    fr: 'Exemple :',
+    es: 'Ejemplo:',
+    de: 'Beispiel:',
+    tr: 'Örnek:',
+  });
+  const formattedExample = `${examplePrefix} ${lesson.practicalExample}`;
+
+  return outline.map((stepTitle, idx): VideoLessonScene => {
+    const obj = objectives[idx % Math.max(1, objectives.length)] ?? lesson.conceptSummary;
+    const deliv =
+      deliverables[idx % Math.max(1, deliverables.length)] ?? lesson.exercise.prompt;
+
+    const narrations: string[] = [
+      translateTriOrMulti(language, {
+        en: `Welcome to ${lesson.title}, where we start steadily with ${stepTitle}. ${lesson.conceptSummary} Think of ${tag0} as the core anchor behind everything in this module, because once you see how the underlying logic fits together, memorizing details stops feeling difficult. Let us look closely at a concrete example right away: ${lesson.practicalExample}. Keep this mental picture in mind as we break the idea down piece by piece without skipping any foundational step. Next, pay attention to how ${obj} turns this principle into something you can apply with confidence.`,
+        ar: `مرحباً بك في درس "${lesson.title}"، وفي هذه الجلسة الافتتاحية نأخذ وقتنا الكافي لفهم محور "${stepTitle}" بعمق ووضوح. ${lesson.conceptSummary} تذكّر دائماً أن فهم مفهوم ${tag0} من جذوره هو الأساس الذي يسهّل عليك بقية الدروس لأنك تفهم المنطق بدلاً من الحفظ العشوائي. لاحظ هذا المثال العملي المباشر أمامك: ${lesson.practicalExample}. عندما تراقب كيف يعمل هذا المثال خطوة بخطوة، تتضح لك الصورة الكاملة لما ستتدرّب عليه لاحقاً. ومن المهم منذ البداية الانتباه إلى أن ${obj} يربط القاعدة النظرية بالاستخدام الحقيقي.`,
+        fr: `Bienvenue dans « ${lesson.title} », où nous prenons le temps d’explorer calmement ${stepTitle}. ${lesson.conceptSummary} Considérez ${tag0} comme le point d’ancrage qui rend toute la suite logique plutôt que purement mémorisée. Observons immédiatement un exemple concret : ${lesson.practicalExample}. En analysant son fonctionnement pas à pas, vous voyez exactement comment chaque élément interagit. Gardez aussi à l’esprit que ${obj} relie cette notion à la pratique réelle.`,
+        es: `Bienvenido a "${lesson.title}", donde comenzamos paso a paso con ${stepTitle}. ${lesson.conceptSummary} Piensa en ${tag0} como la base lógica que da sentido a todo el tema sin tener que memorizar a ciegas. Analicemos de inmediato este ejemplo concreto: ${lesson.practicalExample}. Al ver cómo encaja cada parte en secuencia, construirás una comprensión sólida desde el primer minuto. Ten presente además cómo ${obj} conecta la teoría con la práctica real.`,
+        de: `Willkommen zu „${lesson.title}“, wo wir uns gründlich und ohne Hektik mit ${stepTitle} befassen. ${lesson.conceptSummary} Betrachte ${tag0} als den logischen Anker dieses Themas, damit du Zusammenhänge wirklich verstehst statt nur auswendig zu lernen. Schau dir dazu direkt dieses konkrete Beispiel an: ${lesson.practicalExample}. Wenn du jeden einzelnen Bestandteil sauber nachvollziehst, entsteht sofort ein klares Gesamtbild. Achte dabei auch darauf, wie ${obj} den Brückenschlag zur Praxis herstellt.`,
+        tr: `"${lesson.title}" dersine hoş geldin; bu açılış oturumunda ${stepTitle} konusunu acele etmeden, adım adım ele alıyoruz. ${lesson.conceptSummary} ${tag0} kavramını tüm modülün temel dayanağı gibi düşün; mantığını kavradığında ezber yapmana gerek kalmaz. Şimdi doğrudan şu somut örneği inceleyelim: ${lesson.practicalExample}. Her parçanın nasıl işlediğini gördüğünde sonraki adımlar kendiliğinden netleşecektir. Ayrıca ${obj} hedefinin bu bilgiyi nasıl uygulamaya dönüştürdüğüne dikkat et.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `Now let us unpack ${stepTitle} and inspect every building block in detail. Specifically, focus on this core principle: ${obj}. When learners struggle with ${lesson.title}, it is usually because ${tag0} and ${tag1} get blended together instead of treated as two distinct layers. By separating them mentally, look at how clearly ${lesson.practicalExample} starts to make sense. Notice what role each piece plays before you try combining them under pressure. This clear structural habit prevents confusion when scenarios become more complex.`,
+        ar: `دعنا الآن نفكّك عناصر "${stepTitle}" ونتعرّف على كل مكوّن من مكوناتها بدقة. ركّز أولاً على هذا الأساس الجوهري: ${obj}. كثيراً ما يواجه المتعلمون صعوبة في درس "${lesson.title}" عندما يخلطون بين دور ${tag0} ودور ${tag1} بدلاً من فصل وظيفة كل منهما بوضوح. أما عندما تفصل بينهما وتنظر إلى هذا المثال: ${lesson.practicalExample}، فستدرك فوراً لماذا جاءت كل خطوة في مكانها الصحيح. تأمّل دور كل عنصر على حدة قبل أن تجمع بينها في التمرين العملي. هذه العادة الذهنية المنظّمة تحميك من الأخطاء عندما تزداد التحديات تعقيداً.`,
+        fr: `Décomposons maintenant ${stepTitle} pour examiner chaque brique fondamentale en détail. Concentrez-vous sur ce principe clé : ${obj}. Les difficultés dans « ${lesson.title} » viennent souvent d’une confusion entre le rôle de ${tag0} et celui de ${tag1}. Dès que vous les séparez clairement, cet exemple prend tout son sens : ${lesson.practicalExample}. Prenez un instant pour identifier la fonction précise de chaque composant avant de les combiner. Cette rigueur structurelle vous évitera bien des erreurs par la suite.`,
+        es: `Desglosemos ahora ${stepTitle} y observemos cada pieza fundamental con detalle. Enfócate en este punto clave: ${obj}. Muchos problemas al estudiar "${lesson.title}" aparecen cuando se mezcla el papel de ${tag0} con el de ${tag1} sin distinguir sus límites. Cuando los separas con claridad y miras este ejemplo: ${lesson.practicalExample}, entiendes al instante por qué funciona así. Identifica qué aporta cada parte antes de combinarlas en un ejercicio completo. Este hábito ordenado evita confusiones en problemas más avanzados.`,
+        de: `Zerlegen wir nun ${stepTitle} sauber in seine einzelnen Bausteine. Richte deinen Blick besonders auf diesen Kernpunkt: ${obj}. Schwierigkeiten entstehen in „${lesson.title}“ meist dann, wenn die Aufgaben von ${tag0} und ${tag1} miteinander vermischt werden. Sobald du beide Ebenen bewusst trennst, erschließt sich auch das Beispiel sofort: ${lesson.practicalExample}. Prüfe genau, welche Funktion jeder Baustein erfüllt, bevor du alles zusammenfügst. Diese strukturierte Sichtweise gibt dir Sicherheit bei komplexeren Aufgaben.`,
+        tr: `Şimdi ${stepTitle} başlığını tüm yapı taşlarıyla ayrıntılı biçimde inceleyelim. Özellikle şu temel noktaya odaklan: ${obj}. Öğrenciler genellikle ${tag0} ile ${tag1} rollerini birbirine karıştırdıkları için zorlanır; oysa her birinin görevini net ayırmak gerekir. Bu ayrımı yaptığında şu örnek hemen anlam kazanır: ${lesson.practicalExample}. Parçaları birleştirmeden önce her birinin ne iş yaptığını tek tek gör. Bu düzenli yaklaşım, ileri seviye problemlerde hata yapmanı önler.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `Next inside ${stepTitle}, let us trace the exact step-by-step sequence from start to finish. Start by identifying your initial input clearly, because skipping this check causes downstream errors in ${tag1}. Then apply the core transformation behind ${obj} steadily while watching how the intermediate state updates. You can see that exact flow reflected in ${lesson.practicalExample}, where every stage prepares the next one cleanly. Before advancing to the final output, pause to verify that nothing was assumed or skipped. Practicing this sequential discipline builds real, repeatable mastery.`,
+        ar: `في هذه المرحلة من "${stepTitle}"، دعنا نتتبّع تسلسل العمل خطوة بخطوة من البداية حتى النتيجة النهائية. ابدأ دائماً بتحديد المعطى الأساسي أو نقطة الانطلاق بوضوح، لأن تجاهل هذه الخطوة يسبّب ارتباكاً في تطبيق ${tag1} لاحقاً. بعد ذلك طبّق الآلية المرتبطة بـ ${obj} بهدوء وراقب كيف تتغيّر الحالة من مرحلة إلى أخرى. هذا التسلسل المنطقي هو ما نراه بوضوح في المثال: ${lesson.practicalExample}، حيث يمهّد كل جزء لما بعده دون قفز. وقبل اعتماد النتيجة النهائية، توقف لحظة للتحقق من سلامة كل خطوة وسيطة. الالتزام بهذا الترتيب يحوّل المعرفة النظرية إلى مهارة ثابتة يمكن تكرارها بثقة.`,
+        fr: `Dans cette étape sur ${stepTitle}, suivons maintenant l’enchaînement exact du début à la fin. Commencez toujours par identifier clairement les données de départ, car négliger ce contrôle fausse l’usage de ${tag1}. Appliquez ensuite la logique de ${obj} étape par étape en observant chaque état intermédiaire. On retrouve exactement ce cheminement dans l’exemple : ${lesson.practicalExample}, où chaque phase prépare la suivante. Avant de valider le résultat final, vérifiez qu’aucune transition n’a été sautée. Cette discipline séquentielle transforme la théorie en maîtrise fiable.`,
+        es: `En esta etapa de ${stepTitle}, sigamos ahora el flujo exacto paso a paso de principio a fin. Empieza identificando con claridad el punto de partida, porque omitir esa comprobación genera errores al aplicar ${tag1}. Después ejecuta la transformación central de ${obj} observando cómo evoluciona cada paso intermedio. Ese mismo recorrido se refleja en nuestro ejemplo: ${lesson.practicalExample}, donde cada fase prepara la siguiente con orden. Antes de dar por terminado el resultado, verifica que ningún detalle haya quedado suelto. Esta disciplina secuencial consolida un dominio duradero.`,
+        de: `Verfolgen wir nun in ${stepTitle} den genauen Ablauf Schritt für Schritt von Anfang bis Ende. Bestimme zuerst sauber die Ausgangsbasis, denn ein flüchtiger Start führt später bei ${tag1} oft zu Folgefehlern. Wende dann die Logik von ${obj} ruhig und gezielt an und beobachte jeden Zwischenschritt. Genau diesen Ablauf zeigt das Beispiel: ${lesson.practicalExample}, in dem ein Schritt logisch auf den nächsten aufbaut. Prüfe am Ende bewusst jedes Zwischenergebnis, bevor du abschließt. Diese schrittweise Disziplin sorgt für verlässliche Sicherheit.`,
+        tr: `Şimdi ${stepTitle} içinde baştan sona adım adım işleyiş sırasını izleyelim. İlk olarak başlangıç verisini netleştir; bu kontrolü atlamak ileride ${tag1} aşamasında hataya yol açar. Ardından ${obj} mantığını sakin ve düzenli biçimde uygulayarak ara çıktıyı gözlemle. Bu akışı şu örnekte net şekilde görebilirsin: ${lesson.practicalExample}; burada her aşama bir sonrakini hazırlar. Sonuca geçmeden önce hiçbir ara adımı varsayımla atlamadığından emin ol. Bu sıralı çalışma disiplini gerçek ustalık kazandırır.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `Here is a full walkthrough of a practical example for ${stepTitle}: ${lesson.practicalExample}. Instead of glancing at it quickly, notice why each detail is structured the way it is. First, see how ${tag0} establishes the context so there is zero ambiguity for the learner or user. Second, look at how ${obj} guides the core decision inside the example without adding unnecessary complexity. Finally, connect that outcome directly to your own upcoming milestone: ${deliv}. Studying worked examples this carefully makes independent problem-solving feel natural.`,
+        ar: `الآن نقف بتأنٍّ مع هذا المثال التطبيقي الكامل لمحور "${stepTitle}": ${lesson.practicalExample}. لا تمرّ على المثال مرور الكرام، بل تأمّل سبب صياغة كل تفصيل فيه بهذه الطريقة بالذات. أولاً، لاحظ كيف يحدّد عنصر ${tag0} السياق الصحيح منذ اللحظة الأولى حتى لا يقع أي التباس في المعنى أو التنفيذ. ثانياً، انتبه إلى كيف يوجّه المبدأ الأساسي "${obj}" القرار الصحيح داخل المثال دون تعقيد غير ضروري. وأخيراً، اربط هذه النتيجة مباشرة بمهمتك القادمة: ${deliv}. التدرّب على قراءة الأمثلة بهذه الطريقة العميقة يجعل حل التمارين بمفردك أمراً طبيعياً وسلساً.`,
+        fr: `Examinons maintenant en détail un exemple concret complet pour ${stepTitle} : ${lesson.practicalExample}. Au lieu de le lire rapidement, observez pourquoi chaque détail a été choisi avec soin. D’abord, ${tag0} pose un contexte limpide afin d’éviter toute ambiguïté. Ensuite, le principe « ${obj} » oriente la décision centrale de façon directe et épurée. Enfin, reliez ce résultat à votre prochain jalon pratique : ${deliv}. Prendre le temps de décortiquer ainsi un exemple vous prépare à résoudre des cas réels seul.`,
+        es: `Veamos ahora un análisis completo de un ejemplo práctico para ${stepTitle}: ${lesson.practicalExample}. En lugar de mirarlo por encima, observa por qué cada detalle está construido justo así. Primero, nota cómo ${tag0} fija el contexto para evitar ambigüedades desde el inicio. Segundo, observa cómo el principio "${obj}" guía la decisión principal con claridad y sin rodeos. Por último, conecta ese resultado con tu próximo reto práctico: ${deliv}. Estudiar ejemplos resueltos con esta calma hace que resolver problemas por tu cuenta resulte natural.`,
+        de: `Gehen wir nun ein vollständiges Praxisbeispiel zu ${stepTitle} im Detail durch: ${lesson.practicalExample}. Überfliege es nicht nur kurz, sondern schau genau hin, warum jedes Detail so aufgebaut ist. Erstens schafft ${tag0} einen eindeutigen Kontext ohne Missverständnisse. Zweitens lenkt das Prinzip „${obj}“ die zentrale Entscheidung direkt und verständlich. Verbinde dieses Ergebnis nun unmittelbar mit deinem nächsten Praxisschritt: ${deliv}. Wer Beispiele so gründlich durchdringt, löst eigene Aufgaben später deutlich souveräner.`,
+        tr: `Şimdi ${stepTitle} için tam bir pratik örneği adım adım inceleyelim: ${lesson.practicalExample}. Örneğe yalnızca göz atıp geçmek yerine her ayrıntının neden bu şekilde kurulduğuna dikkat et. İlk olarak ${tag0}, belirsizliği ortadan kaldıran net bir bağlam oluşturur. İkinci olarak "${obj}" ilkesi gereksiz karmaşıklık eklemeden temel kararı yönlendirir. Son olarak bu sonucu kendi uygulama hedefinle birleştir: ${deliv}. Çözümlü örnekleri bu kadar dikkatli incelemek kendi başına problem çözmeyi çok kolaylaştırır.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `In ${stepTitle}, one of the best ways to sharpen mastery is comparing clean execution against common beginner mistakes. Many learners rush past ${tag1}, assume ${obj} works automatically, or forget to check edge cases in real contexts. When that happens, small inaccuracies accumulate even if the starting idea sounded right. Look back at ${lesson.practicalExample} and notice how disciplined structure eliminates those fragile spots cleanly. Whenever you review your own work, pause to ask whether ${tag0} and ${tag2} both stay clear, accurate, and verifiable.`,
+        ar: `في جلسة "${stepTitle}"، من أقوى طرق ترسيخ الفهم مقارنة التنفيذ المتقن بالأخطاء المتكررة التي يقع فيها المبتدئون. كثيرون يتعجّلون عند التعامل مع ${tag1}، أو يفترضون أن تطبيق ${obj} سيتم تلقائياً دون مراجعة الحالات الدقيقة في الواقع. وعندما يحدث ذلك تتراكم أخطاء صغيرة تقلّل من جودة النتيجة رغم أن الفكرة الأولى كانت صحيحة. عُد بنظرك إلى المثال: ${lesson.practicalExample}، ولاحظ كيف يقضي الانضباط في الترتيب على تلك الثغرات من البداية. لذلك قبل إنهاء أي تمرين، اسأل نفسك دائماً: هل بقي دور ${tag0} و${tag2} واضحاً ودقيقاً وقابلاً للتحقق؟`,
+        fr: `Dans ${stepTitle}, l’un des moyens les plus sûrs de progresser consiste à comparer la bonne pratique aux erreurs classiques des débutants. On a souvent tendance à aller trop vite sur ${tag1} et à négliger le contrôle de ${obj} dans des cas concrets. De petites imprécisions s’accumulent alors même si l’intention de départ était juste. Relisez l’exemple ${lesson.practicalExample} pour voir comment une structure claire évite ces pièges. Avant de valider votre propre travail, vérifiez toujours que ${tag0} et ${tag2} restent précis et cohérents.`,
+        es: `En ${stepTitle}, una de las formas más efectivas de dominar el tema es comparar la ejecución limpia con los errores frecuentes. Muchos principiantes pasan rápido por ${tag1} y dan por sentado que ${obj} funcionará sin revisar los detalles del contexto. Así se acumulan fallos pequeños aunque la idea inicial fuera buena. Vuelve a mirar el ejemplo ${lesson.practicalExample} y comprueba cómo el orden evita esos puntos débiles. Cada vez que revises tu trabajo, asegúrate de que ${tag0} y ${tag2} sean claros, exactos y comprobables.`,
+        de: `In ${stepTitle} lernst du besonders nachhaltig, wenn du saubere Umsetzung direkt mit typischen Anfängerfehlern vergleichst. Häufig wird ${tag1} überhastet behandelt, während man annimmt, ${obj} funktioniere ohne genaue Prüfung im Kontext. Dadurch schleichen sich kleine Ungenauigkeiten ein, obwohl der Grundgedanke eigentlich stimmte. Im Beispiel ${lesson.practicalExample} erkennst du, wie eine klare Struktur genau diese Fehlerquellen verhindert. Prüfe bei deiner eigenen Arbeit immer kurz, ob ${tag0} und ${tag2} wirklich eindeutig und stimmig bleiben.`,
+        tr: `${stepTitle} bölümünde ustalığı artırmanın en etkili yollarından biri doğru uygulamayı yaygın hatalarla karşılaştırmaktır. Çoğu öğrenci ${tag1} adımını acele geçer ve gerçek bağlamda ${obj} ayrıntılarını kontrol etmeyi unutur. Başlangıç fikri doğru olsa bile küçük hatalar birikerek sonucu zayıflatır. Tekrar ${lesson.practicalExample} örneğine baktığında, düzenli yapının bu zayıf noktaları nasıl ortadan kaldırdığını göreceksin. Kendi çalışmanı gözden geçirirken ${tag0} ile ${tag2} kavramlarının açık ve doğrulanabilir kalıp kalmadığını mutlaka kontrol et.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `Now let us bridge straight into guided practice for ${stepTitle}. Your active milestone here is: ${deliv}. Break that goal into small, verifiable actions instead of trying to produce the whole result in one leap. First outline how ${tag0} shapes your approach, then test one step at a time using ${lesson.practicalExample} as a reference check. When you hit any uncertainty, trace which part of ${obj} is responsible rather than guessing blindly. Steady, thoughtful execution will build lasting fluency across ${tag2}.`,
+        ar: `والآن دعنا ننتقل معاً من الشرح إلى التطبيق العملي الموجّه في "${stepTitle}". مهمتك الأساسية في هذه المرحلة هي: ${deliv}. بدلاً من محاولة إنجاز كل شيء دفعة واحدة، قسّم هذا الهدف إلى خطوات صغيرة واضحة يمكنك التحقق من صحة كل واحدة منها. ابدأ بتحديد كيف يوجّه ${tag0} خطتك، ثم جرّب تنفيذ جزء واحد في كل مرة بالاستعانة بالمثال المرجعي: ${lesson.practicalExample}. وإذا واجهت أي تردّد أثناء التطبيق، ارجع إلى القاعدة المرتبطة بـ ${obj} لتعرف السبب بدلاً من التخمين العشوائي. هذا التدرّج الهادئ يبني لديك ثقة حقيقية ومهارة راسخة في ${tag2}.`,
+        fr: `Passons maintenant à la pratique guidée pour ${stepTitle}. Votre objectif concret ici est : ${deliv}. Découpez ce travail en petites étapes vérifiables plutôt que de tout rédiger d’un seul bloc. Déterminez d’abord comment ${tag0} structure votre approche, puis testez progressivement en prenant appui sur ${lesson.practicalExample}. En cas de doute, identifiez la règle liée à ${obj} au lieu de deviner au hasard. Cette méthode progressive ancre durablement votre maîtrise de ${tag2}.`,
+        es: `Pasemos ahora directamente a la práctica guiada de ${stepTitle}. Tu hito principal en este punto es: ${deliv}. Divide esa meta en pasos pequeños y comprobables en lugar de intentar resolver todo de golpe. Define primero cómo orienta ${tag0} tu estrategia y avanza por partes usando ${lesson.practicalExample} como referencia. Si aparece alguna duda, revisa qué parte de ${obj} aplica en ese paso en vez de adivinar. Avanzar con método consolida una soltura real en ${tag2}.`,
+        de: `Schlagen wir jetzt in ${stepTitle} die Brücke zur geführten Praxis. Dein konkreter Meilenstein lautet hier: ${deliv}. Zerlege dieses Ziel in kleine, überprüfbare Arbeitsschritte statt alles auf einmal lösen zu wollen. Lege zuerst fest, wie ${tag0} deinen Ansatz prägt, und teste dann Schritt für Schritt mithilfe von ${lesson.practicalExample}. Falls Unsicherheit entsteht, prüfe gezielt den passenden Aspekt von ${obj}, statt zu raten. Dieses ruhige Vorgehen schafft echte Sicherheit in ${tag2}.`,
+        tr: `Şimdi ${stepTitle} için doğrudan rehberli uygulamaya geçelim. Buradaki temel hedefin şu: ${deliv}. Her şeyi tek seferde tamamlamaya çalışmak yerine hedefi küçük ve doğrulanabilir adımlara böl. Önce ${tag0} kavramının yaklaşımını nasıl şekillendirdiğini belirle, ardından ${lesson.practicalExample} örneğini referans alarak tek tek ilerle. Kararsız kaldığın noktada tahmin yürütmek yerine ${obj} ilkesinin hangi bölümünün devrede olduğunu kontrol et. Bu sistemli ilerleyiş ${tag2} alanında kalıcı akıcılık kazandırır.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `As we deepen ${lesson.title} inside ${stepTitle}, step back and connect all three pillars together: ${tag0}, ${tag1}, and ${tag2}. Understanding each concept in isolation is helpful, yet real fluency comes from seeing how they cooperate inside live situations. Notice how ${obj} ties back to ${lesson.conceptSummary} in a unified system. Look again at ${lesson.practicalExample} with fresh eyes and observe all three pillars working simultaneously. You are building strong readiness for the guided exercise: ${lesson.exercise.title}.`,
+        ar: `مع تعمّقنا في درس "${lesson.title}" ضمن جلسة "${stepTitle}"، توقف قليلاً لتربط الأركان الثلاثة معاً في صورة واحدة: ${tag0} و${tag1} و${tag2}. فهم كل فكرة بمفردها خطوة جيدة، لكن الإتقان الحقيقي يظهر عندما تدرك كيف تتعاون هذه العناصر معاً في المواقف العملية. لاحظ كيف يرتبط هدف "${obj}" مباشرة بجوهر الدرس: ${lesson.conceptSummary}. انظر الآن مرة أخرى إلى المثال: ${lesson.practicalExample}، وستلاحظ أن الأركان الثلاثة تعمل فيه بتناغم كامل. بهذه الرؤية الشاملة تصبح جاهزاً تماماً لخوض التمرين التفاعلي: ${lesson.exercise.title}.`,
+        fr: `En approfondissant « ${lesson.title} » dans ${stepTitle}, prenez un instant pour relier nos trois piliers : ${tag0}, ${tag1} et ${tag2}. Comprendre chaque notion isolément est utile, mais la vraie fluidité naît quand on voit comment elles coopèrent en situation réelle. Remarquez comment ${obj} rejoint directement ${lesson.conceptSummary} dans un ensemble cohérent. Relisez ${lesson.practicalExample} avec ce regard d’ensemble : les trois piliers y travaillent en harmonie. Vous êtes maintenant prêt pour l’exercice guidé : ${lesson.exercise.title}.`,
+        es: `Al profundizar en "${lesson.title}" dentro de ${stepTitle}, conecta los tres pilares en una sola visión: ${tag0}, ${tag1} y ${tag2}. Entender cada concepto por separado ayuda, pero el dominio real llega cuando ves cómo trabajan juntos en escenarios reales. Observa cómo ${obj} se une con ${lesson.conceptSummary} formando un sistema coherente. Vuelve a revisar ${lesson.practicalExample} con esa mirada integral para ver los tres pilares en acción. Así quedas listo para abordar el ejercicio guiado: ${lesson.exercise.title}.`,
+        de: `Wenn wir „${lesson.title}“ in ${stepTitle} weiter vertiefen, verbinde nun die drei Säulen miteinander: ${tag0}, ${tag1} und ${tag2}. Jedes Konzept einzeln zu kennen ist gut, doch echte Souveränität entsteht erst im Zusammenspiel. Beachte, wie ${obj} direkt an ${lesson.conceptSummary} anknüpft und ein geschlossenes Ganzes bildet. Betrachte ${lesson.practicalExample} noch einmal mit diesem Überblick, wie alle drei Elemente zusammenwirken. Damit bist du bestens vorbereitet auf die Übung: ${lesson.exercise.title}.`,
+        tr: `"${lesson.title}" dersini ${stepTitle} içinde derinleştirirken üç temel direği bir arada gör: ${tag0}, ${tag1} ve ${tag2}. Her kavramı tek başına bilmek yararlıdır ancak gerçek ustalık, bunların gerçek senaryolarda nasıl birlikte çalıştığını görmekle gelir. ${obj} ilkesinin ${lesson.conceptSummary} ile nasıl bütünleştiğine dikkat et. Şimdi ${lesson.practicalExample} örneğine bu bütünsel gözle tekrar bak. Böylece rehberli alıştırmaya tamamen hazırsın: ${lesson.exercise.title}.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `Let us run a focused readiness check during ${stepTitle} before you tackle the exercise independently. Ask yourself whether you can explain ${obj} in your own words without peeking at the notes. Next, walk mentally through the prompt for ${lesson.exercise.title}: ${lesson.exercise.prompt}. Identify which part uses ${tag0}, where ${tag1} prevents errors, and how ${lesson.practicalExample} gives you a structural template. Once those answers feel clear, you are genuinely ready to practice.`,
+        ar: `دعنا نجري الآن فحص جاهزية مركّزاً ضمن "${stepTitle}" قبل أن تبدأ التطبيق المستقل. اسأل نفسك أولاً: هل أستطيع شرح فكرة "${obj}" بأسلوبي الخاص دون قراءة النص أمامي؟ ثم تأمّل معي مطلوب التمرين في "${lesson.exercise.title}": ${lesson.exercise.prompt}. حدّد في ذهنك أي جزء يعتمد على ${tag0}، وأين يساعدك ${tag1} على تجنّب الخطأ، وكيف يلهمك المثال (${lesson.practicalExample}) بنية الحل الصحيح. متى اتضحت لك هذه الإجابات، فاعلم أنك مستعد فعلاً للانتقال إلى التطبيق بثقة.`,
+        fr: `Faisons maintenant un bilan de préparation ciblé dans ${stepTitle} avant votre pratique autonome. Demandez-vous d’abord si vous savez expliquer ${obj} avec vos propres mots sans relire les notes. Ensuite, parcourez mentalement la consigne de « ${lesson.exercise.title} » : ${lesson.exercise.prompt}. Repérez où intervient ${tag0}, comment ${tag1} sécurise le résultat et de quelle manière ${lesson.practicalExample} sert de modèle. Dès que cela devient limpide, vous êtes prêt à passer à l’action.`,
+        es: `Hagamos una revisión de preparación en ${stepTitle} antes de pasar a la práctica autónoma. Pregúntate primero si puedes explicar ${obj} con tus propias palabras sin mirar las notas. Luego repasa mentalmente el reto de "${lesson.exercise.title}": ${lesson.exercise.prompt}. Identifica dónde entra ${tag0}, cómo evita fallos ${tag1} y de qué forma te sirve ${lesson.practicalExample} como guía estructural. Cuando tengas claras esas respuestas, estarás listo para practicar con confianza.`,
+        de: `Machen wir in ${stepTitle} noch einen gezielten Bereitschafts-Check vor der eigenständigen Übung. Frage dich zuerst, ob du ${obj} in eigenen Worten erklären kannst, ohne abzulesen. Geh danach gedanklich die Aufgabe zu „${lesson.exercise.title}“ durch: ${lesson.exercise.prompt}. Erkenne, wo ${tag0} greift, wie ${tag1} Fehler verhindert und inwiefern dir ${lesson.practicalExample} als Vorlage dient. Sobald diese Punkte klar sind, kannst du sicher in die Praxis starten.`,
+        tr: `Bağımsız uygulamaya geçmeden önce ${stepTitle} oturumunda odaklanmış bir hazırlık kontrolü yapalım. Önce notlara bakmadan ${obj} ilkesini kendi cümlelerinle anlatıp anlatamadığını test et. Ardından "${lesson.exercise.title}" görevini zihninde canlandır: ${lesson.exercise.prompt}. Hangi adımda ${tag0} gerektiğini, ${tag1} ilkesinin hatayı nasıl önlediğini ve ${lesson.practicalExample} örneğinin nasıl yol gösterdiğini belirle. Bunlar netleştiğinde pratik aşamasına gerçekten hazırsın.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `Now let us go deeper into real-world pattern recognition inside ${stepTitle}. Outside of structured lessons, problems rarely come with labels telling you to apply ${tag0} or ${tag2}. Instead, you learn to notice clues in the situation itself, just as ${lesson.practicalExample} demonstrates clear context cues. Connecting ${obj} to real diagnostic habits ensures you respond quickly and accurately under real-world conditions. Keep reinforcing the link between cause, mechanism, and outcome across every new scenario.`,
+        ar: `الآن نرتقي خطوة أعمق نحو مهارة التعرّف على الأنماط الواقعية ضمن "${stepTitle}". ففي الحياة العملية والمشاريع الحقيقية، لا تأتيك المشكلات وعليها لافتة تخبرك أين تستخدم ${tag0} أو ${tag2}. بل تتعلّم أنت التقاط الإشارات السياقية من الموقف نفسه، تماماً كما يُظهر المثال: ${lesson.practicalExample}. ربط مبدأ "${obj}" بعادات التفكير التشخيصي يضمن لك استجابة دقيقة وسريعة في المواقف الحقيقية دون تردّد. حافظ دائماً على ربط السبب بالآلية وبالنتيجة النهائية في كل حالة جديدة.`,
+        fr: `Allons maintenant plus loin avec la reconnaissance de schémas réels dans ${stepTitle}. Hors du cadre guidé d’un cours, aucun indice ne vous indique d’avance où appliquer ${tag0} ou ${tag2}. C’est en repérant les signaux du contexte, comme le montre ${lesson.practicalExample}, que vous choisissez la bonne approche. Relier ${obj} à ce réflexe d’analyse garantit des décisions rapides et fiables en situation réelle. Gardez toujours ce fil conducteur entre cause, mécanisme et résultat.`,
+        es: `Profundicemos ahora en el reconocimiento de patrones reales dentro de ${stepTitle}. Fuera de una lección guiada, los retos no traen etiquetas que indiquen cuándo usar ${tag0} o ${tag2}. En cambio, aprendes a leer las pistas del contexto real, tal como refleja ${lesson.practicalExample}. Conectar ${obj} con este hábito de análisis asegura respuestas rápidas y precisas en situaciones auténticas. Mantén siempre visible el vínculo entre causa, mecanismo y resultado.`,
+        de: `Gehen wir nun in ${stepTitle} tiefer auf Mustererkennung in realen Situationen ein. Außerhalb eines Kurses steht nirgends angeschrieben, wann du ${tag0} oder ${tag2} anwenden musst. Stattdessen erkennst du die passenden Hinweise direkt am Kontext, genau wie es ${lesson.practicalExample} veranschaulicht. Wenn du ${obj} mit dieser Analyse-Routine verknüpfst, reagierst du auch in der Praxis schnell und treffsicher. Achte dabei stets auf die Kette aus Ursache, Mechanismus und Wirkung.`,
+        tr: `Şimdi ${stepTitle} içinde gerçek dünya kalıplarını tanıma becerisini derinleştirelim. Ders dışında gerçek problemlerde sana nerede ${tag0} veya ${tag2} kullanacağını söyleyen etiketler olmaz. Bunun yerine ${lesson.practicalExample} örneğindeki gibi bağlamsal ipuçlarını okumayı öğrenirsin. ${obj} bilgisini bu analiz alışkanlığıyla birleştirdiğinde gerçek koşullarda hızlı ve doğru kararlar verirsin. Her yeni senaryoda neden, mekanizma ve sonuç bağını canlı tut.`,
+      }),
+      translateTriOrMulti(language, {
+        en: `In this consolidating session for ${stepTitle}, focus on edge cases and long-term retention around ${tag1}. Asking yourself "what changes if the inputs or constraints shift?" turns surface knowledge into resilient skill mastery. Compare your answer against ${lesson.conceptSummary} and double-check how ${deliv} holds up under different conditions. Remember that mastery grows through thoughtful cycles of understanding, practicing, evaluating, and refining. Review your key takeaways once more, then jump confidently into your next lesson or project challenge.`,
+        ar: `في هذه الجلسة التثبيتية لمحور "${stepTitle}"، نركّز على الحالات الخاصة واستبقاء المهارة على المدى الطويل حول ${tag1}. طرح سؤال "ماذا يتغيّر لو اختلفت المعطيات أو الظروف؟" هو ما يحوّل الفهم السطحي إلى احتراف حقيقي ثابت. اختبر فهمك دائماً بمقارنته مع جوهر الدرس (${lesson.conceptSummary}) وتحقّق من صمود مهمتك (${deliv}) أمام الحالات المتنوعة. تذكّر أن الإتقان يُبنى عبر حلقات متواصلة من الفهم ثم التطبيق ثم التقييم والتحسين. راجع خلاصتك الأساسية الآن وانطلق بثقة كاملة إلى التحدي أو الدرس التالي.`,
+        fr: `Pour consolider ${stepTitle}, examinons les cas particuliers et l’ancrage durable autour de ${tag1}. Se demander « que se passe-t-il si les paramètres changent ? » transforme une connaissance fragile en maîtrise solide. Confrontez vos réponses à ${lesson.conceptSummary} et vérifiez la robustesse de votre livrable : ${deliv}. La maîtrise progresse par cycles réguliers de compréhension, pratique, évaluation et amélioration. Gardez ces repères en tête et avancez sereinement vers la suite.`,
+        es: `En esta sesión de cierre para ${stepTitle}, enfocémonos en los casos especiales y la retención duradera en torno a ${tag1}. Preguntarte "¿qué cambia si varían los datos o el contexto?" convierte el conocimiento superficial en dominio real. Contrasta tu criterio con ${lesson.conceptSummary} y comprueba cómo responde ${deliv} ante distintos escenarios. Recuerda que la maestría crece al entender, practicar, evaluar y mejorar de forma constante. Repasa tus conclusiones clave y avanza con seguridad al siguiente reto.`,
+        de: `In dieser abschließenden Einheit zu ${stepTitle} richten wir den Blick auf Sonderfälle und langfristige Beherrschung von ${tag1}. Die Frage „Was ändert sich bei anderen Rahmenbedingungen?“ macht aus bloßem Wissen belastbare Kompetenz. Gleiche deine Lösung mit ${lesson.conceptSummary} ab und prüfe, wie stabil ${deliv} in verschiedenen Fällen bleibt. Wahre Meisterschaft wächst durch Verstehen, Üben, Bewerten und Verfeinern. Nimm diese Kernpunkte mit und starte sicher in die nächste Aufgabe.`,
+        tr: `${stepTitle} için bu pekiştirme oturumunda ${tag1} etrafındaki özel durumlara ve kalıcı öğrenmeye odaklanalım. "Girdiler veya koşullar değişirse ne olur?" sorusunu sormak, yüzeysel bilgiyi sağlam ustalığa dönüştürür. Yaklaşımını ${lesson.conceptSummary} özetiyle karşılaştır ve ${deliv} adımının farklı senaryolarda nasıl işlediğini test et. Ustalığın anlama, uygulama, değerlendirme ve geliştirme döngüsüyle güçlendiğini unutma. Ana çıkarımlarını gözden geçir ve bir sonraki adıma güvenle geç.`,
+      }),
+    ];
+
+    const sceneKind = visualKinds[idx % visualKinds.length];
+    const sceneHighlights = [obj, formattedExample, deliv].filter(Boolean).slice(0, 3);
+    const shouldIncludeAnalogyBlocks =
+      sceneKind === 'diagram' || idx === 0 || idx === outline.length - 1;
+
+    return {
+      id: `${lesson.id}-scene-${idx + 1}`,
+      title: `${idx + 1}. ${stepTitle}`,
+      narration: narrations[idx % narrations.length],
+      visualKind: sceneKind,
+      imagePrompt: domainVisualPrompt(idx, stepTitle),
+      keyword: [tag0, tag1, tag2, stepTitle][idx % 4] ?? tag0,
+      takeaway: idx === 3 ? lesson.practicalExample : obj,
+      accentColor: accents[idx % accents.length],
+      highlights: sceneHighlights,
+      analogyBlocks: shouldIncludeAnalogyBlocks
+        ? [
+            { badge: badgeInput, label: tag0, sublabel: obj.slice(0, 38), accent: 'cyan' },
+            { badge: badgeCore, label: tag1, sublabel: stepTitle.slice(0, 38), accent: 'amber' },
+            {
+              badge: badgeResult,
+              label: tag2,
+              sublabel: (idx % 2 === 0 ? lesson.practicalExample : lesson.exercise.title).slice(0, 38),
+              accent: 'lime',
+            },
+          ]
+        : undefined,
+    };
+  });
 }
 
 export function deriveLearningMemorySummary(
@@ -1096,7 +1298,7 @@ export const aiTutorService: AiTutorServiceAdapter = {
 
   async requestSpeechAudio(
     text: string,
-    voiceName: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr' = 'Kore',
+    voiceName: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr' = 'Charon',
     language: LearningLanguage = 'en',
     voiceTier: 'lite' | 'studio' = 'lite'
   ) {

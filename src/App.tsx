@@ -16,9 +16,11 @@ import {
   SectionBackdrop,
 } from './components/ui/SectionBackdrop';
 import { ToastBanner } from './components/ui/ToastBanner';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SkillQuestProvider, useSkillQuest } from './context/SkillQuestContext';
-import { PiAuthProvider } from './pi/PiAuth';
+import { QUESTS } from './data/catalog';
+import { PiAuthProvider, usePiUser } from './pi/PiAuth';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { AiLearningStudioPage } from './pages/AiLearningStudioPage';
 import { AssessmentPage } from './pages/AssessmentPage';
@@ -41,10 +43,22 @@ function SkillQuestShell() {
     dailyCheckInModalOpen,
     setDailyCheckInModalOpen,
     preferredLanguage,
+    hasCompletedOnboarding,
+    markOnboardingCompleted,
+    navigate,
   } = useSkillQuest();
-  const { isPasswordRecovery } = useAuth();
+  const { isAuthenticated, isPasswordRecovery } = useAuth();
+  const { user: piUser } = usePiUser();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
+
+  const handleOpenGetStarted = () => {
+    if (hasCompletedOnboarding) {
+      navigate('dashboard');
+      return;
+    }
+    setOnboardingModalOpen(true);
+  };
   const isLanding = currentView === 'landing';
   const hideOuterWorkspaceChrome = currentView === 'sub-skill' && isLessonTheaterActive;
   const ambientSection = mapViewToSectionBackdrop(currentView);
@@ -55,13 +69,36 @@ function SkillQuestShell() {
     document.documentElement.lang = preferredLanguage;
   }, [dir, preferredLanguage]);
 
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const pathMatch = window.location.pathname.match(/^\/u\/([^/]+)(?:\/([^/]+))?\/?$/i);
+    const params = new URLSearchParams(window.location.search);
+    const questParam = pathMatch?.[2] ? decodeURIComponent(pathMatch[2]) : params.get('quest');
+    const userParam = pathMatch?.[1] ? decodeURIComponent(pathMatch[1]) : params.get('u');
+
+    if (questParam) {
+      const matchedQuest = QUESTS.find((q) => q.id === questParam);
+      if (matchedQuest) {
+        markOnboardingCompleted();
+        navigate('quest-detail', { questId: matchedQuest.id });
+        return;
+      }
+    }
+    if (userParam) {
+      markOnboardingCompleted();
+      navigate('profile');
+    }
+    // Run once on initial deep link mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const renderView = () => {
     switch (currentView) {
       case 'landing':
         return (
           <LandingPage
             onOpenLogin={() => setAuthModalOpen(true)}
-            onGetStarted={() => setOnboardingModalOpen(true)}
+            onGetStarted={handleOpenGetStarted}
           />
         );
       case 'dashboard':
@@ -94,7 +131,7 @@ function SkillQuestShell() {
         return (
           <LandingPage
             onOpenLogin={() => setAuthModalOpen(true)}
-            onGetStarted={() => setOnboardingModalOpen(true)}
+            onGetStarted={handleOpenGetStarted}
           />
         );
     }
@@ -109,7 +146,12 @@ function SkillQuestShell() {
       />
       <CurriculumOnboardingModal
         isOpen={onboardingModalOpen}
-        onClose={() => setOnboardingModalOpen(false)}
+        onClose={() => {
+          setOnboardingModalOpen(false);
+          if (isAuthenticated || piUser) {
+            markOnboardingCompleted();
+          }
+        }}
       />
       <DailyCheckInModal
         isOpen={dailyCheckInModalOpen}
@@ -123,7 +165,7 @@ function SkillQuestShell() {
       <div dir={dir} className="relative min-h-screen sq-ambient-canvas text-[#F3F4F6] flex flex-col">
         <AmbientBackdrop />
         <div className="relative z-10 flex-1 flex flex-col">
-          <LandingTopBar onGetStarted={() => setOnboardingModalOpen(true)} />
+          <LandingTopBar onGetStarted={handleOpenGetStarted} />
           <main className="flex-1">{renderView()}</main>
         </div>
         {authDialog}
@@ -172,12 +214,14 @@ function SkillQuestShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <SkillQuestProvider>
-        <PiAuthProvider>
-          <SkillQuestShell />
-        </PiAuthProvider>
-      </SkillQuestProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <SkillQuestProvider>
+          <PiAuthProvider>
+            <SkillQuestShell />
+          </PiAuthProvider>
+        </SkillQuestProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

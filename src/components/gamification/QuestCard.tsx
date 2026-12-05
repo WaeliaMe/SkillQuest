@@ -148,7 +148,10 @@ export function QuestCard({
               <span aria-hidden="true" className="text-white/20 text-xs">
                 |
               </span>
-              <KitStatChip icon="clock" label={`${locQuest.estimatedMinutes} ${copy.common.minutes}`} />
+              <KitStatChip
+                icon="quest-checklist"
+                label={`${totalReqs} ${copy.classroom.stepsLabel}`}
+              />
             </div>
           </div>
         </div>
@@ -268,7 +271,10 @@ export function DailyQuestSpotlightCard({
               </span>
               <KitCategoryBadge categoryId={locQuest.categoryId} />
               <KitDifficultyBadge difficulty={locQuest.difficulty} />
-              <KitStatChip icon="clock" label={`${locQuest.estimatedMinutes} ${copy.common.minutes}`} />
+              <KitStatChip
+                icon="quest-checklist"
+                label={`${totalReqs} ${copy.classroom.stepsLabel}`}
+              />
             </div>
 
             <h2 className="text-lg sm:text-xl font-bold text-[#F3F4F6] mt-2">

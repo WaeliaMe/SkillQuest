@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Award,
+  Compass,
   Check,
   CheckCircle2,
   Loader2,
@@ -42,7 +42,8 @@ interface LandingPageProps {
 }
 
 export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
-  const { navigate, switchPersona, profile, preferredLanguage } = useSkillQuest();
+  const { navigate, profile, preferredLanguage, hasCompletedOnboarding, markOnboardingCompleted } =
+    useSkillQuest();
   const {
     isAuthenticated,
     profileRecord,
@@ -179,20 +180,52 @@ export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
     [preferredLanguage]
   );
 
+  const isReturningPiUsername = (username?: string): boolean => {
+    if (typeof window === 'undefined' || !username) return false;
+    try {
+      const raw = window.localStorage.getItem('skillquest.v2.pi_onboarded_users');
+      const list = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(list) && list.includes(username.toLowerCase());
+    } catch {
+      return false;
+    }
+  };
+
+  const rememberPiUsername = (username?: string): void => {
+    if (typeof window === 'undefined' || !username) return;
+    try {
+      const key = 'skillquest.v2.pi_onboarded_users';
+      const raw = window.localStorage.getItem(key);
+      const list = raw ? (JSON.parse(raw) as unknown) : [];
+      const arr = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+      const clean = username.toLowerCase();
+      if (!arr.includes(clean)) {
+        window.localStorage.setItem(key, JSON.stringify([...arr, clean].slice(-20)));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const handleContinueWithPi = async () => {
     if (piUser) {
-      if (onGetStarted) {
+      if (!hasCompletedOnboarding && !isReturningPiUsername(piUser.username) && onGetStarted) {
+        rememberPiUsername(piUser.username);
         onGetStarted();
       } else {
+        markOnboardingCompleted();
         navigate('dashboard');
       }
       return;
     }
     const verified = await piSignIn();
     if (verified) {
-      if (onGetStarted) {
+      const returning = hasCompletedOnboarding || isReturningPiUsername(verified.username);
+      rememberPiUsername(verified.username);
+      if (!returning && onGetStarted) {
         onGetStarted();
       } else {
+        markOnboardingCompleted();
         navigate('dashboard');
       }
     }
@@ -200,9 +233,10 @@ export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
 
   const handleContinueWithGoogle = async () => {
     if (googleUser) {
-      if (onGetStarted) {
+      if (!hasCompletedOnboarding && onGetStarted) {
         onGetStarted();
       } else {
+        markOnboardingCompleted();
         navigate('dashboard');
       }
       return;
@@ -211,9 +245,10 @@ export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
     try {
       const res = await signInWithGoogle();
       if (!res.error) {
-        if (onGetStarted) {
+        if (res.isNewUser && !hasCompletedOnboarding && onGetStarted) {
           onGetStarted();
         } else {
+          markOnboardingCompleted();
           navigate('dashboard');
         }
       }
@@ -311,26 +346,41 @@ export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
               <div className="w-full max-w-sm space-y-3">
                 <button
                   type="button"
-                  onClick={() =>
-                    onGetStarted
-                      ? onGetStarted()
-                      : navigate(isAuthenticated ? 'dashboard' : 'assessment')
-                  }
+                  onClick={() => {
+                    if ((isAuthenticated || piUser) && hasCompletedOnboarding) {
+                      navigate('dashboard');
+                      return;
+                    }
+                    if (onGetStarted) {
+                      onGetStarted();
+                    } else {
+                      navigate(isAuthenticated || piUser ? 'dashboard' : 'assessment');
+                    }
+                  }}
                   className="sq-btn-primary w-full min-h-[50px] px-5 py-3 rounded-full font-semibold text-sm md:text-base flex items-center justify-between gap-3 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6F36A]"
                 >
                   <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
                     <Rocket className="w-4 h-4 text-white" strokeWidth={2} aria-hidden="true" />
                   </span>
                   <span>
-                    {isAuthenticated
-                      ? t({
-                          en: `Choose Curriculum · ${googleUser?.displayName?.split(' ')[0] || profileRecord?.display_name?.split(' ')[0] || 'Continue'}`,
-                          ar: 'اختر المنهج وابدأ التعلم',
-                          fr: 'Choisir un programme',
-                          es: 'Elegir currículo',
-                          de: 'Lehrplan wählen',
-                          tr: 'Müfredat Seç ve Başla',
-                        })
+                    {isAuthenticated || piUser
+                      ? hasCompletedOnboarding
+                        ? t({
+                            en: `Continue Learning · ${googleUser?.displayName?.split(' ')[0] || profileRecord?.display_name?.split(' ')[0] || (piUser ? `@${piUser.username}` : 'Dashboard')}`,
+                            ar: 'متابعة التعلم · لوحة التحكم',
+                            fr: 'Continuer · Tableau de bord',
+                            es: 'Continuar · Panel',
+                            de: 'Weiterlernen · Dashboard',
+                            tr: 'Öğrenmeye Devam · Panel',
+                          })
+                        : t({
+                            en: `Choose Curriculum · ${googleUser?.displayName?.split(' ')[0] || profileRecord?.display_name?.split(' ')[0] || 'Continue'}`,
+                            ar: 'اختر المنهج وابدأ التعلم',
+                            fr: 'Choisir un programme',
+                            es: 'Elegir currículo',
+                            de: 'Lehrplan wählen',
+                            tr: 'Müfredat Seç ve Başla',
+                          })
                       : ui.nav.getStarted}
                   </span>
                   <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" strokeWidth={2} aria-hidden="true" />
@@ -646,64 +696,49 @@ export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
                   </span>
                   <h2 className="font-display text-2xl sm:text-[26px] lg:text-3xl font-bold text-[#F3F4F6] text-balance leading-tight mb-2.5 drop-shadow-[0_2px_14px_rgba(6,9,20,0.9)]">
                     {t({
-                      en: 'Start from Level 1 or explore an active Level 4 workspace',
-                      ar: 'ابدأ من المستوى الأول أو استكشف بيئة متكاملة في المستوى الرابع',
-                      fr: 'Commencez au Niveau 1 ou explorez un profil actif Niveau 4',
-                      es: 'Comienza desde el Nivel 1 o explora un perfil activo Nivel 4',
-                      de: 'Starte bei Level 1 oder erkunde einen aktiven Level-4-Arbeitsbereich',
-                      tr: 'Seviye 1’den başla veya aktif bir Seviye 4 çalışma alanını keşfet',
+                      en: 'Start from Level 1 and build verified real-world skills',
+                      ar: 'ابدأ من المستوى الأول وابنِ مهاراتك الحقيقية خطوة بخطوة',
+                      fr: 'Commencez au Niveau 1 et développez des compétences concrètes',
+                      es: 'Comienza en el Nivel 1 y construye habilidades reales verificadas',
+                      de: 'Starte bei Level 1 und entwickle nachweisbare Praxiskompetenzen',
+                      tr: 'Seviye 1’den başla ve doğrulanmış gerçek beceriler geliştir',
                     })}
                   </h2>
                   <p className="text-sm text-[#D1D5DB] lg:text-[#9CA3AF] leading-relaxed max-w-xl mb-5 drop-shadow-[0_1px_10px_rgba(6,9,20,0.85)]">
                     {t({
-                      en: 'Take the calibration assessment to personalize your curriculum, or explore an active workspace with completed quests, XP, SQT mining, and portfolio proof.',
-                      ar: 'أجرِ تقييم المهارات لتحديد منهجك المناسب، أو تصفّح حساباً تجريبياً متكاملاً يضم المهام المكتملة ونقاط الخبرة وتعدين SQT.',
-                      fr: 'Passez l’évaluation pour personnaliser votre parcours ou explorez un espace actif avec quêtes, XP et portfolio.',
-                      es: 'Realiza la evaluación inicial para personalizar tu ruta o explora un perfil con misiones, XP y portafolio.',
-                      de: 'Mache die Einschätzung für deinen Lehrplan oder entdecke ein aktives Profil mit Quests, XP und Portfolio.',
-                      tr: 'Müfredatını kişiselleştirmek için değerlendirmeye katıl veya tamamlanmış görev ve portfolyolu profili incele.',
+                      en: 'Take the calibration assessment to personalize your curriculum, master lessons with the AI teacher, ship quests, and mine daily SQT rewards.',
+                      ar: 'أجرِ تقييم المهارات لتحديد منهجك المناسب، وتعلّم الدروس التفاعلية مع المعلم الذكي، وأنجز المهام، واجمع مكافآت SQT اليومية.',
+                      fr: 'Passez l’évaluation pour personnaliser votre parcours, apprenez avec le mentor IA, réalisez des quêtes et minez des SQT.',
+                      es: 'Realiza la evaluación inicial para personalizar tu ruta, aprende con el tutor IA, completa misiones y mina SQT diarios.',
+                      de: 'Mache die Einschätzung für deinen Lehrplan, lerne mit dem KI-Lehrer, meistere Quests und schürfe täglich SQT.',
+                      tr: 'Müfredatını kişiselleştirmek için değerlendirmeye katıl, yapay zeka öğretmenle öğren ve günlük SQT madenciliği yap.',
                     })}
                   </p>
                   <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                     <button
                       type="button"
-                      onClick={() => {
-                        if (profile.personaId !== 'fresh') switchPersona('fresh');
-                        navigate('assessment');
-                      }}
+                      onClick={() => navigate('assessment')}
                       className="sq-btn-primary min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0"
                     >
                       <CheckCircle2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                       <span>
                         {t({
-                          en: 'Start Fresh Assessment (Lv.1)',
-                          ar: 'ابدأ التقييم من المستوى 1',
-                          fr: 'Nouvelle évaluation (Niv.1)',
-                          es: 'Nueva evaluación (Nv.1)',
-                          de: 'Neustart-Einschätzung (Lv.1)',
-                          tr: 'Yeni Değerlendirme (Sv.1)',
+                          en: 'Start Assessment (Lv.1)',
+                          ar: 'ابدأ التقييم (المستوى 1)',
+                          fr: 'Démarrer l’évaluation (Niv.1)',
+                          es: 'Iniciar evaluación (Nv.1)',
+                          de: 'Einschätzung starten (Lv.1)',
+                          tr: 'Değerlendirmeyi Başlat (Sv.1)',
                         })}
                       </span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (profile.personaId !== 'experienced') switchPersona('experienced');
-                        navigate('dashboard');
-                      }}
+                      onClick={() => navigate('explore')}
                       className="sq-glass-btn min-h-[44px] px-4 py-2.5 rounded-full text-[#F3F4F6] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0"
                     >
-                      <Award className="w-4 h-4 text-[#B6F36A]" strokeWidth={1.85} aria-hidden="true" />
-                      <span>
-                        {t({
-                          en: 'Explore Level 4 Demo',
-                          ar: 'استكشاف تجربة المستوى 4',
-                          fr: 'Démo Niveau 4',
-                          es: 'Demo Nivel 4',
-                          de: 'Level-4-Demo ansehen',
-                          tr: 'Seviye 4 Demo’yu Keşfet',
-                        })}
-                      </span>
+                      <Compass className="w-4 h-4 text-[#B6F36A]" strokeWidth={1.85} aria-hidden="true" />
+                      <span>{ui.nav.exploreSkills}</span>
                     </button>
                     <button
                       type="button"
@@ -713,12 +748,12 @@ export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
                       <Play className="w-3.5 h-3.5 text-[#C4B5FD]" aria-hidden="true" />
                       <span>
                         {t({
-                          en: 'Watch Demo',
-                          ar: 'جولة سريعة',
-                          fr: 'Voir la démo',
+                          en: 'Platform Tour',
+                          ar: 'جولة تعريفية',
+                          fr: 'Visite guidée',
                           es: 'Ver guía',
-                          de: 'Demo ansehen',
-                          tr: 'Turu İzle',
+                          de: 'Plattform-Tour',
+                          tr: 'Platform Turu',
                         })}
                       </span>
                     </button>
@@ -939,19 +974,11 @@ export function LandingPage({ onOpenLogin, onGetStarted }: LandingPageProps) {
                   type="button"
                   onClick={() => {
                     setDemoModalOpen(false);
-                    if (profile.personaId !== 'experienced') switchPersona('experienced');
-                    navigate('dashboard');
+                    navigate('explore');
                   }}
                   className="sq-glass-btn min-h-[42px] px-4 py-2 rounded-full text-xs font-semibold text-[#F3F4F6]"
                 >
-                  {t({
-                    en: 'Launch Level 4 Demo',
-                    ar: 'فتح تجربة المستوى 4',
-                    fr: 'Lancer démo Niv.4',
-                    es: 'Abrir demo Nv.4',
-                    de: 'Level-4-Demo starten',
-                    tr: 'Seviye 4 Demo Aç',
-                  })}
+                  {ui.nav.exploreSkills}
                 </button>
                 <button
                   type="button"

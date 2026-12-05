@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import {
+  getAdditionalUserInfo,
   onAuthStateChanged,
   signInWithPopup,
   signOut as firebaseSignOut,
@@ -28,6 +29,7 @@ export interface UserProfileRecord {
 export interface AuthActionResult {
   error: string | null;
   needsEmailConfirmation?: boolean;
+  isNewUser?: boolean;
 }
 
 export interface SignUpInput {
@@ -238,8 +240,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
+      const additionalInfo = getAdditionalUserInfo(result);
       setGoogleUser(result.user);
-      return { error: null };
+      return { error: null, isNewUser: Boolean(additionalInfo?.isNewUser) };
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code ?? '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {

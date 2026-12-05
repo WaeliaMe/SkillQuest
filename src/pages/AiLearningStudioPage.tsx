@@ -432,7 +432,7 @@ export function AiLearningStudioPage() {
   useEffect(() => {
     setLiveBoard(null);
     setCycleStage('understand');
-  }, [activeLesson.id, subSkill.id]);
+  }, [activeLesson.id, subSkill.id, preferredLanguage]);
 
   useEffect(() => {
     if (chatScrollRef.current) {
@@ -573,8 +573,10 @@ export function AiLearningStudioPage() {
   return (
     <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8 py-5 md:py-7 space-y-5">
       {/* Top Studio Header */}
-      <header className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/25 bg-[#080D1F] p-5 sm:p-6 shadow-[0_20px_50px_-24px_rgba(56,189,248,0.28)]">
-        <SectionBackdrop section="ai-studio" variant="banner" />
+      <header className="relative rounded-3xl border border-[#38BDF8]/25 bg-[#080D1F] p-5 sm:p-6 shadow-[0_20px_50px_-24px_rgba(56,189,248,0.28)]">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <SectionBackdrop section="ai-studio" variant="banner" />
+        </div>
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">

@@ -1,15 +1,33 @@
 import { getInitialProfile, normalizeCategoryId } from '../data/catalog';
 import { DataRepository, DemoPersonaId, LearnerProfile } from '../types/skillquest';
 
-const ACTIVE_PERSONA_KEY = 'skillquest.v1.activePersona';
-const PROFILE_KEY_PREFIX = 'skillquest.v1.profile.';
+const PROFILE_KEY_V2 = 'skillquest.v2.profile.learner';
+const LEGACY_FRESH_KEY_V1 = 'skillquest.v1.profile.fresh';
 
 function normalizeStoredProfile(rawProfile: LearnerProfile): LearnerProfile {
+  const cleanedName =
+    rawProfile.displayName === 'Alex Rivera' || rawProfile.displayName === 'Maya Lin'
+      ? 'SkillQuest Learner'
+      : rawProfile.displayName || 'SkillQuest Learner';
+  const cleanedHandle =
+    rawProfile.handle === 'alexrivera.pi' || rawProfile.handle === 'mayalin.pi'
+      ? 'learner'
+      : rawProfile.handle || 'learner';
+
   return {
     ...rawProfile,
+    personaId: 'learner',
+    displayName: cleanedName,
+    handle: cleanedHandle,
+    skillTokens: typeof rawProfile.skillTokens === 'number' ? rawProfile.skillTokens : 0,
+    miningStreakDays: typeof rawProfile.miningStreakDays === 'number' ? rawProfile.miningStreakDays : 0,
+    miningPowerLevel: typeof rawProfile.miningPowerLevel === 'number' ? rawProfile.miningPowerLevel : 1,
+    tokenHistory: Array.isArray(rawProfile.tokenHistory) ? rawProfile.tokenHistory : [],
     completedLessonIds: rawProfile.completedLessonIds ?? [],
     lessonQuizScores: rawProfile.lessonQuizScores ?? {},
     lastLessonBySubSkill: rawProfile.lastLessonBySubSkill ?? {},
+    lessonSessionProgress: rawProfile.lessonSessionProgress ?? {},
+    questChecklist: rawProfile.questChecklist ?? {},
     portfolioProjects: (rawProfile.portfolioProjects ?? []).map((p) => ({
       ...p,
       categoryId: normalizeCategoryId(p.categoryId),
@@ -48,33 +66,42 @@ function normalizeStoredProfile(rawProfile: LearnerProfile): LearnerProfile {
 
 /**
  * LocalStorage implementation of DataRepository.
- * Isolated behind the DataRepository interface so future Supabase + Pi Network
- * user persistence can replace this adapter without changing UI components.
+ * Isolated behind the DataRepository interface so Firestore + Pi Network
+ * user persistence syncs cleanly without changing UI components.
  */
 export const storageRepository: DataRepository = {
   getActivePersonaId(): DemoPersonaId {
-    if (typeof window === 'undefined') return 'experienced';
-    const raw = window.localStorage.getItem(ACTIVE_PERSONA_KEY);
-    return raw === 'fresh' ? 'fresh' : 'experienced';
+    return 'learner';
   },
 
-  setActivePersonaId(personaId: DemoPersonaId): void {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(ACTIVE_PERSONA_KEY, personaId);
-  },
-
-  loadProfile(personaId: DemoPersonaId): LearnerProfile {
-    if (typeof window === 'undefined') return getInitialProfile(personaId);
+  loadProfile(): LearnerProfile {
+    if (typeof window === 'undefined') return getInitialProfile();
     try {
-      const raw = window.localStorage.getItem(`${PROFILE_KEY_PREFIX}${personaId}`);
-      if (!raw) {
-        const fresh = getInitialProfile(personaId);
-        this.saveProfile(fresh);
-        return fresh;
+      const rawV2 = window.localStorage.getItem(PROFILE_KEY_V2);
+      if (rawV2) {
+        return normalizeStoredProfile(JSON.parse(rawV2) as LearnerProfile);
       }
-      return normalizeStoredProfile(JSON.parse(raw) as LearnerProfile);
+
+      const rawLegacyFresh = window.localStorage.getItem(LEGACY_FRESH_KEY_V1);
+      if (rawLegacyFresh) {
+        const parsed = JSON.parse(rawLegacyFresh) as LearnerProfile;
+        const hasRealProgress =
+          (parsed.xp ?? 0) > 0 ||
+          (parsed.completedQuestIds?.length ?? 0) > 0 ||
+          (parsed.completedLessonIds?.length ?? 0) > 0 ||
+          Boolean(parsed.assessmentResult);
+        if (hasRealProgress) {
+          const migrated = normalizeStoredProfile(parsed);
+          this.saveProfile(migrated);
+          return migrated;
+        }
+      }
+
+      const fresh = getInitialProfile();
+      this.saveProfile(fresh);
+      return fresh;
     } catch {
-      return getInitialProfile(personaId);
+      return getInitialProfile();
     }
   },
 
@@ -82,16 +109,16 @@ export const storageRepository: DataRepository = {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(
-        `${PROFILE_KEY_PREFIX}${profile.personaId}`,
-        JSON.stringify(profile)
+        PROFILE_KEY_V2,
+        JSON.stringify({ ...profile, personaId: 'learner' })
       );
     } catch {
       // Ignore quota errors in restricted preview modes
     }
   },
 
-  resetProfile(personaId: DemoPersonaId): LearnerProfile {
-    const fresh = getInitialProfile(personaId);
+  resetProfile(): LearnerProfile {
+    const fresh = getInitialProfile();
     this.saveProfile(fresh);
     return fresh;
   },

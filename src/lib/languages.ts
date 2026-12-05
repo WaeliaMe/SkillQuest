@@ -35,7 +35,7 @@ export const SUPPORTED_LANGUAGES: LanguageOptionMeta[] = [
     nativeLabel: 'Français',
     englishName: 'French',
     speechLocale: 'fr-FR',
-    defaultSpeechSpeed: 1.1,
+    defaultSpeechSpeed: 1,
     rtl: false,
   },
   {
@@ -44,7 +44,7 @@ export const SUPPORTED_LANGUAGES: LanguageOptionMeta[] = [
     nativeLabel: 'Español',
     englishName: 'Spanish',
     speechLocale: 'es-ES',
-    defaultSpeechSpeed: 1.1,
+    defaultSpeechSpeed: 1,
     rtl: false,
   },
   {
@@ -53,7 +53,7 @@ export const SUPPORTED_LANGUAGES: LanguageOptionMeta[] = [
     nativeLabel: 'Deutsch',
     englishName: 'German',
     speechLocale: 'de-DE',
-    defaultSpeechSpeed: 1.1,
+    defaultSpeechSpeed: 1,
     rtl: false,
   },
   {
@@ -62,7 +62,7 @@ export const SUPPORTED_LANGUAGES: LanguageOptionMeta[] = [
     nativeLabel: 'Türkçe',
     englishName: 'Turkish',
     speechLocale: 'tr-TR',
-    defaultSpeechSpeed: 1.1,
+    defaultSpeechSpeed: 1,
     rtl: false,
   },
 ];

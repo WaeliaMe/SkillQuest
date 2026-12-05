@@ -53,11 +53,31 @@
           "type": "string",
           "maxLength": 64
         },
+        "activeSubSkillId": {
+          "type": "string",
+          "maxLength": 80
+        },
         "onboardingCompleted": {
           "type": "boolean"
         },
         "xp": {
           "type": "number"
+        },
+        "skillTokens": {
+          "type": "number"
+        },
+        "miningStreakDays": {
+          "type": "number"
+        },
+        "lastMiningClaimDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "miningPowerLevel": {
+          "type": "number"
+        },
+        "tokenHistory": {
+          "type": "array"
         },
         "streakDays": {
           "type": "number"
@@ -83,6 +103,27 @@
         },
         "completedLessonIds": {
           "type": "array"
+        },
+        "lessonQuizScores": {
+          "type": "object"
+        },
+        "lessonSessionProgress": {
+          "type": "object"
+        },
+        "lastLessonBySubSkill": {
+          "type": "object"
+        },
+        "questChecklist": {
+          "type": "object"
+        },
+        "portfolioProjects": {
+          "type": "array"
+        },
+        "assessmentResult": {
+          "type": "object"
+        },
+        "learningMemory": {
+          "type": "object"
         },
         "unlockedAchievementIds": {
           "type": "array"

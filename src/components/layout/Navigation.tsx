@@ -431,7 +431,7 @@ export function WorkspaceTopBar() {
         de: `Tages-Quest bereit: ${dailyQuest.title}`,
         tr: `Günlük Görev Hazır: ${dailyQuest.title}`,
       }),
-      meta: `+${dailyQuest.xpReward} XP · ${dailyQuest.estimatedMinutes} ${copy.common.minutes}`,
+      meta: `+${dailyQuest.xpReward} XP · ${dailyQuest.requirements.length} ${copy.classroom.stepsLabel}`,
       unread: !unreadRead,
       action: () => {
         setNotifOpen(false);

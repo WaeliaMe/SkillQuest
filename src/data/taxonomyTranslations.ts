@@ -20,12 +20,12 @@ export interface LocalizedSubSkillCopy {
 export const CATEGORY_TRANSLATIONS: Partial<Record<SkillCategoryId, LocalizedCategoryCopy>> = {
   'languages-communication': {
     name: {
-      en: 'Languages (Leveled Curriculum)',
-      ar: 'تعلم اللغات (منهج متدرج المستويات)',
-      fr: 'Langues (Programme par Niveaux)',
-      es: 'Idiomas (Currículo por Niveles)',
-      de: 'Sprachen (Stufen-Lehrplan)',
-      tr: 'Diller (Seviyeli Müfredat)',
+      en: 'Languages (Alphabet to Fluency)',
+      ar: 'تعلم اللغات (من الحروف حتى الطلاقة)',
+      fr: 'Langues (De l’Alphabet à la Fluidité)',
+      es: 'Idiomas (Del Alfabeto a la Fluidez)',
+      de: 'Sprachen (Vom Alphabet zur Sprachsicherheit)',
+      tr: 'Diller (Alfabe ile Başlayan Akıcılık)',
     },
     shortName: {
       en: 'Languages',
@@ -36,20 +36,20 @@ export const CATEGORY_TRANSLATIONS: Partial<Record<SkillCategoryId, LocalizedCat
       tr: 'Diller',
     },
     description: {
-      en: 'Structured language mastery starting from Level 1 Beginner Foundations (A1) through Elementary (A2), Intermediate Fluency (B1), and Executive Communication (C1).',
-      ar: 'منهج متكامل لتعلم اللغات يبدأ من مستوى المبتدئين والأساسيات (A1) ويتدرج إلى المحادثات اليومية (A2)، الطلاقة المتوسطة (B1)، والتواصل الاحترافي (C1).',
-      fr: 'Maîtrise linguistique structurée du Niveau Débutant (A1) au Niveau Élémentaire (A2), Intermédiaire (B1) et Communication Exécutive (C1).',
-      es: 'Dominio progresivo de idiomas desde Nivel Principiante (A1) hasta Elemental (A2), Intermedio (B1) y Comunicación Ejecutiva (C1).',
-      de: 'Strukturiertes Sprachtraining von Anfänger-Grundlagen (A1) über Grundstufe (A2) und Mittelstufe (B1) bis Business-Kommunikation (C1).',
-      tr: 'Başlangıç Temellerinden (A1) Temel Konuşmaya (A2), Orta Düzey Akıcılığa (B1) ve Profesyonel İletişime (C1) uzanan aşamalı dil müfredatı.',
+      en: 'Learn English, Arabic, French, Spanish, or German step by step from alphabet & sounds to vocabulary, grammar, and real conversations—explained in your interface language.',
+      ar: 'تعلّم الإنجليزية أو العربية أو الفرنسية أو الإسبانية أو الألمانية من الصفر: الحروف والنطق، ثم المفردات والقواعد، وصولاً للمحادثات الواقعية مع شرح بلغة واجهتك.',
+      fr: 'Apprenez l’anglais, l’arabe, le français, l’espagnol ou l’allemand étape par étape : alphabet, sons, vocabulaire, grammaire et dialogues expliqués dans votre langue.',
+      es: 'Aprende inglés, árabe, francés, español o alemán paso a paso: alfabeto, pronunciación, vocabulario, gramática y conversación explicados en tu idioma.',
+      de: 'Lerne Englisch, Arabisch, Französisch, Spanisch oder Deutsch Schritt für Schritt vom Alphabet bis zu Alltagsdialogen – mit Erklärungen in deiner Sprache.',
+      tr: 'İngilizce, Arapça, Fransızca, İspanyolca veya Almancayı sıfırdan öğrenin: alfabe ve seslerden kelimelere, dilbilgisine ve gerçek diyaloglara arayüz dilinizde anlatımla ulaşın.',
     },
     outcomeSummary: {
-      en: 'Progress step-by-step from Beginner A1 to confident real-world fluency',
-      ar: 'تدرّج من مستوى المبتدئين حتى التحدث والكتابة بطلاقة وثقة',
-      fr: 'Progressez pas à pas du niveau débutant à la fluidité professionnelle',
-      es: 'Avanza paso a paso desde nivel principiante hasta fluidez real',
-      de: 'Schritt für Schritt vom Anfänger bis zur sicheren Sprachbeherrschung',
-      tr: 'Başlangıç seviyesinden günlük ve iş yaşamında akıcılığa ulaşın',
+      en: 'Master your chosen language from alphabet & core words to real-world conversation',
+      ar: 'أتقن لغتك المختارة من الحروف والكلمات الأولى حتى الحوار الواثق',
+      fr: 'Maîtrisez la langue choisie de l’alphabet jusqu’aux conversations réelles',
+      es: 'Domina el idioma elegido desde el alfabeto hasta conversaciones reales',
+      de: 'Beherrsche deine Zielsprache vom Alphabet bis zu sicheren Dialogen',
+      tr: 'Seçtiğiniz dili alfabeden başlayarak gerçek sohbetlere kadar öğrenin',
     },
   },
   'entrepreneurship-pm': {
@@ -361,173 +361,215 @@ export const CATEGORY_TRANSLATIONS: Partial<Record<SkillCategoryId, LocalizedCat
 };
 
 export const SUBSKILL_TRANSLATIONS: Record<string, LocalizedSubSkillCopy> = {
-  // 1. Languages (Leveled Curriculum: Beginner -> Elementary -> Intermediate -> Executive)
-  'sub-lang-beginner-a1': {
+  // 1. 5 Independent Target-Language Tracks (Alphabet -> Vocabulary -> Grammar -> Dialogues)
+  'sub-lang-english': {
     name: {
-      en: 'Level 1 · Beginner Language Foundations (A1)',
-      ar: 'المستوى 1 · أساسيات تعلم اللغة للمبتدئين (A1)',
-      fr: 'Niveau 1 · Bases Linguistiques Débutant (A1)',
-      es: 'Nivel 1 · Fundamentos para Principiantes (A1)',
-      de: 'Stufe 1 · Anfänger-Grundlagen (A1)',
-      tr: 'Seviye 1 · Başlangıç Dil Temelleri (A1)',
+      en: 'Learn English (Alphabet to Fluency)',
+      ar: 'تعلّم اللغة الإنجليزية (من الحروف حتى الطلاقة)',
+      fr: 'Apprendre l’Anglais (Alphabet à Fluidité)',
+      es: 'Aprender Inglés (Del Alfabeto a la Fluidez)',
+      de: 'Englisch lernen (Alphabet bis Sprachsicherheit)',
+      tr: 'İngilizce Öğren (Alfabeden Akıcılığa)',
     },
     shortDescription: {
-      en: 'Master essential greetings, core everyday vocabulary, sentence order, and confident pronunciation from day one.',
-      ar: 'أتقن التحيات الأساسية، المفردات اليومية الشائعة، تركيب الجملة البسيطة، والنطق السليم من اليوم الأول.',
-      fr: 'Maîtrisez les salutations essentielles, le vocabulaire quotidien, la structure de phrase et la prononciation claire.',
-      es: 'Domina saludos esenciales, vocabulario cotidiano, orden de oración y pronunciación segura desde cero.',
-      de: 'Beherrsche wichtige Begrüßungen, Grundwortschatz, einfachen Satzbau und klare Aussprache von Tag eins an.',
-      tr: 'Temel selamlaşmalar, günlük kelimeler, basit cümle yapısı ve doğru telaffuzu ilk günden öğrenin.',
+      en: 'Start from English A–Z letters, phonics, articles (a/an/the), core verbs, and real travel & workplace dialogues.',
+      ar: 'ابدأ من الحروف الإنجليزية A–Z والأصوات، ثم الكلمات وأدوات التعريف والأفعال، وصولاً لمحادثات السفر والعمل.',
+      fr: 'Commencez par l’alphabet anglais A–Z, les sons, les articles et les verbes jusqu’aux dialogues pro.',
+      es: 'Comienza con el alfabeto inglés A–Z, fonética, artículos y verbos hasta conversaciones reales.',
+      de: 'Starte mit dem englischen Alphabet A–Z, Lauten, Artikeln und Verben bis zu echten Dialogen.',
+      tr: 'İngilizce A–Z harfleri ve seslerden başlayıp artikellere, temel fiillere ve iş diyaloglarına ilerleyin.',
     },
     learningPathTitle: {
-      en: 'Level 1 · Beginner Foundations (A1)',
-      ar: 'مسار المستوى الأول للمبتدئين (A1)',
-      fr: 'Parcours Débutant (A1)',
-      es: 'Ruta Principiante (A1)',
-      de: 'Anfänger-Pfad (A1)',
-      tr: 'Başlangıç Seviyesi Yolu (A1)',
+      en: 'English Mastery Track',
+      ar: 'مسار إتقان الإنجليزية',
+      fr: 'Parcours Anglais Complet',
+      es: 'Ruta Completa de Inglés',
+      de: 'Englisch-Komplettpfad',
+      tr: 'Kapsamlı İngilizce Yolu',
     },
     learningPathSummary: {
-      en: 'Build a rock-solid beginner foundation in core vocabulary, numbers, questions, and short dialogues.',
-      ar: 'ابنِ قاعدة لغوية متينة في المفردات الأساسية، الأرقام، طرح الأسئلة، والحوارات القصيرة.',
-      fr: 'Construisez une base solide en vocabulaire de base, chiffres, questions et courts dialogues.',
-      es: 'Construye una base sólida en vocabulario clave, números, preguntas y diálogos breves.',
-      de: 'Schaffe ein starkes Fundament aus Basisvokabeln, Zahlen, Fragen und kurzen Dialogen.',
-      tr: 'Temel kelimeler, sayılar, soru kalıpları ve kısa diyaloglarda sağlam bir temel oluşturun.',
+      en: 'Alphabet, core vocabulary, daily tenses, and practical conversations in English.',
+      ar: 'منهج متكامل للحروف الإنجليزية والمفردات والأزمنة والمحادثات العملية.',
+      fr: 'Alphabet, vocabulaire clé, temps du quotidien et conversations en anglais.',
+      es: 'Alfabeto, vocabulario base, tiempos verbales y conversación en inglés.',
+      de: 'Alphabet, Grundwortschatz, Zeitformen und Alltagsgespräche auf Englisch.',
+      tr: 'İngilizce alfabe, temel kelimeler, zamanlar ve günlük diyaloglar.',
     },
     tags: {
-      en: ['Level A1', 'Core Vocabulary', 'Pronunciation'],
-      ar: ['المستوى A1', 'مفردات أساسية', 'النطق'],
-      fr: ['Niveau A1', 'Vocabulaire', 'Prononciation'],
-      es: ['Nivel A1', 'Vocabulario', 'Pronunciación'],
-      de: ['Stufe A1', 'Grundwortschatz', 'Aussprache'],
-      tr: ['Seviye A1', 'Temel Kelimeler', 'Telaffuz'],
+      en: ['English A-Z', 'Phonics', 'Daily English'],
+      ar: ['حروف الإنجليزية', 'النطق', 'المحادثة'],
+      fr: ['Alphabet A-Z', 'Phonétique', 'Anglais courant'],
+      es: ['Alfabeto A-Z', 'Fonética', 'Inglés diario'],
+      de: ['Alphabet A-Z', 'Aussprache', 'Alltagsenglisch'],
+      tr: ['İngilizce A-Z', 'Telaffuz', 'Günlük İngilizce'],
     },
   },
-  'sub-lang-elementary-a2': {
+  'sub-lang-arabic': {
     name: {
-      en: 'Level 2 · Everyday Conversations & Grammar (A2)',
-      ar: 'المستوى 2 · المحادثات اليومية والقواعد العملية (A2)',
-      fr: 'Niveau 2 · Conversations Courantes & Grammaire (A2)',
-      es: 'Nivel 2 · Conversación Cotidiana y Gramática (A2)',
-      de: 'Stufe 2 · Alltagsgespräche & Grammatik (A2)',
-      tr: 'Seviye 2 · Günlük Konuşma ve Dilbilgisi (A2)',
+      en: 'Learn Arabic (Alphabet to Fluency)',
+      ar: 'تعلّم اللغة العربية (من الأبجدية حتى الفصاحة)',
+      fr: 'Apprendre l’Arabe (Alphabet à Fluidité)',
+      es: 'Aprender Árabe (Del Alfabeto a la Fluidez)',
+      de: 'Arabisch lernen (Alphabet bis Sprachsicherheit)',
+      tr: 'Arapça Öğren (Elifba’dan Akıcı İfadeye)',
     },
     shortDescription: {
-      en: 'Handle travel, shopping, scheduling, past/future tenses, and natural everyday back-and-forth exchanges.',
-      ar: 'تحدث بثقة في السفر والتسوق والمواعيد، واستخدم أزمنة الماضي والمستقبل في حوارات الحياة اليومية.',
-      fr: 'Gérez voyages, achats, rendez-vous, temps passés/futurs et échanges naturels au quotidien.',
-      es: 'Comunícate en viajes, compras y horarios usando tiempos pasados y futuros con naturalidad.',
-      de: 'Meistere Reisen, Einkäufe, Termine, Zeitformen und flüssige Alltagsdialoge.',
-      tr: 'Seyahat, alışveriş, randevular ve geçmiş/gelecek zamanlarla günlük sohbetleri rahatça yönetin.',
+      en: 'Master the 28 Arabic letters & vowels (Fatha/Kasra/Damma), connected script, greetings, verbs, and fluent paragraphs.',
+      ar: 'أتقن الحروف الـ 28 والحركات (الفتحة والكسرة والضمة) وأشكال الوصل، ثم المفردات والأفعال والتعبير الفصيح.',
+      fr: 'Maîtrisez les 28 lettres arabes, les voyelles brèves, l’écriture liée, les salutations et les dialogues.',
+      es: 'Domina las 28 letras árabes, vocales cortas, escritura conectada, saludos y conversación.',
+      de: 'Beherrsche die 28 arabischen Buchstaben, Kurzvokale, verbundene Schrift und Alltagsdialoge.',
+      tr: '28 Arapça harfi, harekeleri, bitişik yazımı, selamlaşmaları ve akıcı cümle kurmayı öğrenin.',
     },
     learningPathTitle: {
-      en: 'Level 2 · Elementary Fluency (A2)',
-      ar: 'مسار المحادثة التأسيسية (A2)',
-      fr: 'Parcours Élémentaire (A2)',
-      es: 'Ruta Elemental (A2)',
-      de: 'Grundstufen-Pfad (A2)',
-      tr: 'Temel Konuşma Yolu (A2)',
+      en: 'Arabic Mastery Track',
+      ar: 'مسار إتقان العربية',
+      fr: 'Parcours Arabe Complet',
+      es: 'Ruta Completa de Árabe',
+      de: 'Arabisch-Komplettpfad',
+      tr: 'Kapsamlı Arapça Yolu',
     },
     learningPathSummary: {
-      en: 'Move beyond single phrases into connected daily conversations across practical situations.',
-      ar: 'انتقل من حفظ الكلمات المفردة إلى تكوين حوارات مترابطة في مواقف الحياة العملية.',
-      fr: 'Passez des phrases isolées aux vraies conversations quotidiennes.',
-      es: 'Pasa de frases sueltas a conversaciones conectadas en situaciones reales.',
-      de: 'Wachse von einzelnen Phrasen zu zusammenhängenden Alltagsgesprächen.',
-      tr: 'Tekil kalıplardan gerçek günlük yaşam diyaloglarına geçiş yapın.',
+      en: 'Arabic alphabet, Harakat pronunciation, core nouns & verbs, and connected formal expression.',
+      ar: 'تعلم الأبجدية العربية والتشكيل والمفردات والأفعال والكتابة المترابطة خطوة بخطوة.',
+      fr: 'Alphabet arabe, voyelles, noms et verbes essentiels et expression structurée.',
+      es: 'Alfabeto árabe, vocalización, vocabulario clave y expresión conectada.',
+      de: 'Arabisches Alphabet, Vokalzeichen, Grundwortschatz und verbundene Sätze.',
+      tr: 'Arapça alfabe, hareke okunuşu, temel kelimeler ve akıcı ifade.',
     },
     tags: {
-      en: ['Level A2', 'Daily Dialogue', 'Verb Tenses'],
-      ar: ['المستوى A2', 'حوار يومي', 'الأزمنة'],
-      fr: ['Niveau A2', 'Dialogues', 'Temps verbaux'],
-      es: ['Nivel A2', 'Diálogo diario', 'Tiempos verbales'],
-      de: ['Stufe A2', 'Alltagsdialog', 'Zeitformen'],
-      tr: ['Seviye A2', 'Günlük Diyalog', 'Zamanlar'],
+      en: ['Arabic 28 Letters', 'Harakat', 'Daily Arabic'],
+      ar: ['الأبجدية العربية', 'التشكيل', 'الفصاحة'],
+      fr: ['28 Lettres', 'Voyelles', 'Arabe courant'],
+      es: ['28 Letras', 'Vocales', 'Árabe diario'],
+      de: ['28 Buchstaben', 'Harakat', 'Alltagsarabisch'],
+      tr: ['28 Harf', 'Harekeler', 'Günlük Arapça'],
     },
   },
-  'sub-lang-intermediate-b1': {
+  'sub-lang-french': {
     name: {
-      en: 'Level 3 · Intermediate Fluency & Storytelling (B1)',
-      ar: 'المستوى 3 · الطلاقة المتوسطة وسرد الأفكار (B1)',
-      fr: 'Niveau 3 · Fluidité Intermédiaire & Expression (B1)',
-      es: 'Nivel 3 · Fluidez Intermedia y Narración (B1)',
-      de: 'Stufe 3 · Mittelstufe & Fließendes Sprechen (B1)',
-      tr: 'Seviye 3 · Orta Düzey Akıcılık ve Anlatım (B1)',
+      en: 'Learn French (Alphabet to Fluency)',
+      ar: 'تعلّم اللغة الفرنسية (من الحروف حتى الطلاقة)',
+      fr: 'Apprendre le Français (Alphabet à Fluidité)',
+      es: 'Aprender Francés (Del Alfabeto a la Fluidez)',
+      de: 'Französisch lernen (Alphabet bis Sprachsicherheit)',
+      tr: 'Fransızca Öğren (Alfabeden Akıcılığa)',
     },
     shortDescription: {
-      en: 'Express opinions, explain reasoning clearly, summarize articles, and speak smoothly in longer discussions.',
-      ar: 'عبّر عن آرائك بوضوح، اشرح الأسباب والنتائج، لخّص المقالات، وشارك في نقاشات متواصلة بثقة.',
-      fr: 'Exprimez vos opinions, justifiez vos choix, résumez des textes et débattez avec aisance.',
-      es: 'Expresa opiniones, argumenta decisiones, resume textos y conversa con soltura en debates largos.',
-      de: 'Begründe Meinungen klar, fasse Texte zusammen und diskutiere flüssig in längeren Gesprächen.',
-      tr: 'Fikirlerinizi açıkça ifade edin, neden-sonuç kurun, metinleri özetleyin ve uzun sohbetlere katılın.',
+      en: 'Learn French alphabet, accent marks (é, è, ç), nasal vowels, le/la articles, être/avoir, and café & travel dialogue.',
+      ar: 'تعلّم الحروف الفرنسية والعلامات الصوتية (é, è, ç) والأدوات (le/la) وأفعال (être/avoir) وحوارات المقهى والسفر.',
+      fr: 'Maîtrisez alphabet français, accents (é, è, ç), sons nasals, articles le/la, être/avoir et dialogues.',
+      es: 'Domina alfabeto francés, acentos (é, è, ç), vocales nasales, artículos le/la y conversación real.',
+      de: 'Lerne französisches Alphabet, Akzente (é, è, ç), Nasallaute, Artikel und Café-Dialoge.',
+      tr: 'Fransız alfabesini, aksanları, geniz seslerini, le/la tanımlıklarını ve günlük diyalogları öğrenin.',
     },
     learningPathTitle: {
-      en: 'Level 3 · Intermediate Fluency (B1)',
-      ar: 'مسار الطلاقة المتوسطة (B1)',
-      fr: 'Parcours Intermédiaire (B1)',
-      es: 'Ruta Intermedia (B1)',
-      de: 'Mittelstufen-Pfad (B1)',
-      tr: 'Orta Seviye Akıcılık Yolu (B1)',
+      en: 'French Mastery Track',
+      ar: 'مسار إتقان الفرنسية',
+      fr: 'Parcours Français Complet',
+      es: 'Ruta Completa de Francés',
+      de: 'Französisch-Komplettpfad',
+      tr: 'Kapsamlı Fransızca Yolu',
     },
     learningPathSummary: {
-      en: 'Develop spontaneous speaking confidence, nuanced connectors, and clear structured explanations.',
-      ar: 'طوّر سرعة البديهة في التحدث واستخدام الروابط اللغوية لتقديم شروحات متماسكة.',
-      fr: 'Développez votre spontanéité à l’oral et des explications structurées.',
-      es: 'Desarrolla espontaneidad al hablar, conectores claros y explicaciones bien estructuradas.',
-      de: 'Stärke spontanes Sprechen, treffende Verknüpfungen und strukturierte Erklärungen.',
-      tr: 'Doğaçlama konuşma özgüveni, bağlaç kullanımı ve düzenli anlatım becerisi kazanın.',
+      en: 'French phonics & accents, gendered nouns, essential verbs, and polite everyday French.',
+      ar: 'قواعد النطق الفرنسي، المذكر والمؤنث، الأفعال الأساسية، والمحادثة المهذبة.',
+      fr: 'Phonétique, accords de genre, verbes clés et français du quotidien.',
+      es: 'Fonética francesa, género de sustantivos, verbos clave y conversación.',
+      de: 'Aussprache & Akzente, Genus, Grundverben und höfliches Französisch.',
+      tr: 'Fransızca ses bilgisi, cinsiyet tanımlıkları, temel fiiller ve günlük konuşma.',
     },
     tags: {
-      en: ['Level B1', 'Fluency', 'Structured Speech'],
-      ar: ['المستوى B1', 'الطلاقة', 'التعبير المنهجي'],
-      fr: ['Niveau B1', 'Fluidité', 'Argumentation'],
-      es: ['Nivel B1', 'Fluidez', 'Argumentación'],
-      de: ['Stufe B1', 'Sprachfluss', 'Argumentation'],
-      tr: ['Seviye B1', 'Akıcılık', 'Yapılandırılmış Anlatım'],
+      en: ['French Accents', 'Le / La', 'Café Dialogue'],
+      ar: ['النطق الفرنسي', 'الأدوات le/la', 'محادثات يومية'],
+      fr: ['Accents', 'Le / La', 'Dialogues'],
+      es: ['Acentos', 'Le / La', 'Conversación'],
+      de: ['Akzente', 'Le / La', 'Dialoge'],
+      tr: ['Aksanlar', 'Le / La', 'Günlük Diyalog'],
     },
   },
-  'sub-lang-executive-c1': {
+  'sub-lang-spanish': {
     name: {
-      en: 'Level 4 · Business, Academic & Executive Fluency (C1)',
-      ar: 'المستوى 4 · لغة الأعمال والقيادة والتواصل المتقدم (C1)',
-      fr: 'Niveau 4 · Communication Professionnelle & Exécutive (C1)',
-      es: 'Nivel 4 · Inglés/Idioma Ejecutivo y Avanzado (C1)',
-      de: 'Stufe 4 · Business- & Führungskommunikation (C1)',
-      tr: 'Seviye 4 · Profesyonel İş ve Yönetici İletişimi (C1)',
+      en: 'Learn Spanish (Alphabet to Fluency)',
+      ar: 'تعلّم اللغة الإسبانية (من الحروف حتى الطلاقة)',
+      fr: 'Apprendre l’Espagnol (Alphabet à Fluidité)',
+      es: 'Aprender Español (Del Alfabeto a la Fluidez)',
+      de: 'Spanisch lernen (Alphabet bis Sprachsicherheit)',
+      tr: 'İspanyolca Öğren (Alfabeden Akıcılığa)',
     },
     shortDescription: {
-      en: 'Lead high-stakes meetings, write executive decision memos, present proposals persuasively, and handle negotiations.',
-      ar: 'قد الاجتماعات الدولية، واكتب مذكرات القرار التنفيذية، وقدّم العروض الإقناعية والتفاوض بلغة رفيعة.',
-      fr: 'Animez des réunions stratégiques, rédigez des mémos exécutifs et négociez avec précision.',
-      es: 'Dirige reuniones clave, redacta memorandos ejecutivos y negocia con claridad persuasiva.',
-      de: 'Leite wichtige Meetings, schreibe Entscheidungs-Memos und verhandle souverän.',
-      tr: 'Kritik toplantıları yönetin, yönetici özetleri yazın ve müzakereleri ikna edici biçimde yürütün.',
+      en: 'Start with Spanish letters (ñ, ll, rr), clear vowel sounds, ser vs. estar, regular verbs, and natural street dialogues.',
+      ar: 'ابدأ بالحروف الإسبانية (مثل ñ وll وrr) والأصوات الواضحة والفرق بين ser وestar حتى المحادثة الطبيعية.',
+      fr: 'Apprenez l’alphabet espagnol (ñ, ll, rr), voyelles pures, ser vs estar et dialogues vivants.',
+      es: 'Domina el abecedario español (ñ, ll, rr), vocales claras, ser vs estar y conversaciones reales.',
+      de: 'Lerne das spanische Alphabet (ñ, ll, rr), klare Vokale, ser vs. estar und Alltagsdialoge.',
+      tr: 'İspanyol alfabesini (ñ, ll, rr), sesli harfleri, ser/estar farkını ve günlük konuşmaları öğrenin.',
     },
     learningPathTitle: {
-      en: 'Level 4 · Executive Mastery (C1)',
-      ar: 'مسار التواصل القيادي المتقدم (C1)',
-      fr: 'Parcours Maîtrise Exécutive (C1)',
-      es: 'Ruta Dominio Ejecutivo (C1)',
-      de: 'Executive-Sprachpfad (C1)',
-      tr: 'İleri Düzey İş İletişimi Yolu (C1)',
+      en: 'Spanish Mastery Track',
+      ar: 'مسار إتقان الإسبانية',
+      fr: 'Parcours Espagnol Complet',
+      es: 'Ruta Completa de Español',
+      de: 'Spanisch-Komplettpfad',
+      tr: 'Kapsamlı İspanyolca Yolu',
     },
     learningPathSummary: {
-      en: 'Communicate ideas concisely across global teams, stakeholder updates, and technical documents.',
-      ar: 'انقل أفكارك بإيجاز وقوة أمام الفرق العالمية وصنّاع القرار وفي الوثائق الاحترافية.',
-      fr: 'Communiquez avec impact auprès d’équipes internationales et de décideurs.',
-      es: 'Comunica ideas con precisión ante equipos globales y directivos.',
-      de: 'Kommuniziere präzise und überzeugend vor internationalen Teams.',
-      tr: 'Küresel ekiplerle ve karar vericilerle net, ikna edici iletişim kurun.',
+      en: 'Spanish pronunciation rules, el/la nouns, ser/estar conjugation, and fluent travel conversations.',
+      ar: 'أساسيات النطق الإسباني، الأسماء، تصريف الأفعال اليومية، ومحادثات السفر والعمل.',
+      fr: 'Prononciation espagnole, articles el/la, ser/estar et dialogues de voyage.',
+      es: 'Pronunciación, artículos el/la, ser/estar y fluidez en situaciones reales.',
+      de: 'Spanische Aussprache, el/la-Artikel, ser/estar und sichere Gespräche.',
+      tr: 'İspanyolca telaffuz, el/la tanımlıkları, ser/estar çekimi ve akıcı diyaloglar.',
     },
     tags: {
-      en: ['Level C1', 'Business Fluency', 'Executive Memos'],
-      ar: ['المستوى C1', 'لغة الأعمال', 'المذكرات القيادية'],
-      fr: ['Niveau C1', 'Langue Affaires', 'Mémos'],
-      es: ['Nivel C1', 'Negocios', 'Memorandos'],
-      de: ['Stufe C1', 'Business-Sprache', 'Memos'],
-      tr: ['Seviye C1', 'İş Dili', 'Yönetici Yazışmaları'],
+      en: ['Spanish Ñ & Sounds', 'Ser vs Estar', 'Travel Spanish'],
+      ar: ['أبجدية إسبانية', 'Ser و Estar', 'محادثة يومية'],
+      fr: ['Alphabet Ñ', 'Ser / Estar', 'Espagnol courant'],
+      es: ['Letra Ñ', 'Ser vs Estar', 'Español diario'],
+      de: ['Alphabet Ñ', 'Ser vs Estar', 'Alltagsspanisch'],
+      tr: ['İspanyol Alfabesi', 'Ser / Estar', 'Günlük İspanyolca'],
+    },
+  },
+  'sub-lang-german': {
+    name: {
+      en: 'Learn German (Alphabet to Fluency)',
+      ar: 'تعلّم اللغة الألمانية (من الحروف حتى الطلاقة)',
+      fr: 'Apprendre l’Allemand (Alphabet à Fluidité)',
+      es: 'Aprender Alemán (Del Alfabeto a la Fluidez)',
+      de: 'Deutsch lernen (Alphabet bis Sprachsicherheit)',
+      tr: 'Almanca Öğren (Alfabeden Akıcılığa)',
+    },
+    shortDescription: {
+      en: 'Master German alphabet & Umlaute (ä, ö, ü, ß), der/die/das nouns, V2 word order, and polite real conversations.',
+      ar: 'أتقن الأبجدية الألمانية وحروف (ä, ö, ü, ß) وأدوات التعريف (der/die/das) وترتيب الفعل الثاني في الجملة والمحادثة.',
+      fr: 'Maîtrisez l’alphabet allemand (ä, ö, ü, ß), articles der/die/das, place du verbe et dialogues.',
+      es: 'Domina alfabeto alemán (ä, ö, ü, ß), artículos der/die/das, orden verbal V2 y conversación.',
+      de: 'Beherrsche deutsches Alphabet & Umlaute (ä, ö, ü, ß), der/die/das, V2-Satzbau und Dialoge.',
+      tr: 'Alman alfabesi ve özel harfleri (ä, ö, ü, ß), der/die/das artikellerini ve günlük konuşmayı öğrenin.',
+    },
+    learningPathTitle: {
+      en: 'German Mastery Track',
+      ar: 'مسار إتقان الألمانية',
+      fr: 'Parcours Allemand Complet',
+      es: 'Ruta Completa de Alemán',
+      de: 'Deutsch-Komplettpfad',
+      tr: 'Kapsamlı Almanca Yolu',
+    },
+    learningPathSummary: {
+      en: 'German sound patterns, der/die/das gender memory, V2 sentence order, and real dialogues.',
+      ar: 'أنماط النطق الألماني، حفظ الأدوات، بناء الجملة السليم، والتواصل اليومي والمهني.',
+      fr: 'Phonétique allemande, articles der/die/das, structure V2 et dialogue réel.',
+      es: 'Pronunciación alemana, artículos der/die/das, orden V2 y diálogo práctico.',
+      de: 'Laute & Umlaute, der/die/das-System, Satzklammer und sichere Alltagsgespräche.',
+      tr: 'Almanca ses kalıpları, der/die/das sistemi, cümle düzeni ve günlük diyaloglar.',
+    },
+    tags: {
+      en: ['German Umlaute', 'Der / Die / Das', 'V2 Word Order'],
+      ar: ['حروف الألمانية', 'Der / Die / Das', 'ترتيب الجملة'],
+      fr: ['Umlaute', 'Der / Die / Das', 'Ordre V2'],
+      es: ['Umlaute', 'Der / Die / Das', 'Orden V2'],
+      de: ['Umlaute', 'Der / Die / Das', 'V2-Regel'],
+      tr: ['Özel Harfler', 'Der / Die / Das', 'Cümle Düzeni'],
     },
   },
 
@@ -900,6 +942,7 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
     hint: string;
     steps: [string, string, string];
   };
+  buildSessionOutline?: (idx: number, subName: string, t1: string, t2: string, t3: string) => string[];
   buildQuiz: (idx: number, subName: string, t1: string, t2: string, t3: string) => {
     question: string;
     options: [string, string, string, string];
@@ -929,7 +972,7 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
     buildConcept: (idx, subName, subDesc, t1, t2, t3) => {
       switch (idx) {
         case 0:
-          return `${subDesc} In this opening session, we break ${subName} down into clear inputs, structured rules, and verifiable outputs so every step produces reliable progress.`;
+          return `${subDesc} In this opening module, we break ${subName} down into clear inputs, structured rules, and verifiable outputs so every step produces reliable progress.`;
         case 1:
           return `Now that the baseline is clear, this lesson explores how ${t1} works step by step—separating preparation, active execution, and quality checks into a repeatable routine.`;
         case 2:
@@ -993,6 +1036,16 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
         ],
       };
     },
+    buildSessionOutline: (idx, subName, t1, t2, t3) => [
+      `Core Overview: Why ${t1} anchors ${subName}`,
+      `Mental Model & Key Components of ${t1}`,
+      `Step-by-Step Mechanics: Prepare, Build & Measure`,
+      `Connecting ${t1} with ${t2} in Practice`,
+      `Real Case Breakdown & Concrete Metrics`,
+      `Common Pitfalls vs. Proven Fixes`,
+      `Quality Gate with ${t3} Checklist`,
+      ...(idx % 2 === 1 ? [`Hands-On Synthesis & Readiness Check`] : []),
+    ],
     buildQuiz: (idx, subName, t1, t2, t3) => ({
       question:
         idx === 0
@@ -1097,6 +1150,16 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
         ],
       };
     },
+    buildSessionOutline: (idx, subName, t1, t2, t3) => [
+      `تمهيد المفهوم: لماذا تُعد ${t1} حجر الأساس في ${subName}`,
+      `تفكيك العناصر والمدخلات الرئيسية لمهارة ${t1}`,
+      `آلية العمل خطوة بخطوة: التجهيز والتنفيذ والقياس`,
+      `الربط العملي بين ${t1} و${t2} في مواقف العمل`,
+      `تحليل حالة واقعية بالأرقام والنتائج الملموسة`,
+      `أخطاء شائعة وكيفية تجنبها وتصحيحها فوراً`,
+      `قائمة التحقق والجودة النهائية وفق معيار ${t3}`,
+      ...(idx % 2 === 1 ? [`تطبيق متكامل ومراجعة الجاهزية النهائية`] : []),
+    ],
     buildQuiz: (idx, subName, t1, t2, t3) => ({
       question:
         idx === 0
@@ -1134,25 +1197,83 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
       `Appliquer ${t2} sur des cas concrets et améliorer vos brouillons.`,
       `Maîtriser les contrôles ${t3} avant de lancer la quête pratique.`,
     ],
-    buildConcept: (idx, subName, subDesc, t1, t2, t3) =>
-      `${subDesc} Dans cette leçon (${idx + 1}/6), nous structurons ${subName} autour de ${t1}, ${t2} et ${t3} avec des règles claires et vérifiables.`,
-    buildExample: (idx, subName, t1, t2, t3) =>
-      `Exemple concret (${idx + 1}) : En appliquant ${t1} et ${t2} avant de finaliser avec ${t3}, vous réduisez les erreurs dans ${subName}.`,
+    buildConcept: (idx, subName, subDesc, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `${subDesc} Nous décomposons ici ${subName} en entrées claires, règles d’exécution et résultats vérifiables autour de ${t1}.`;
+        case 1:
+          return `Approfondissons la mécanique de ${t1} étape par étape en séparant préparation, exécution rigoureuse et contrôle qualité.`;
+        case 2:
+          return `Les projets réels combinent plusieurs compétences : assemblez ${t1} et ${t2} dans un flux efficace adapté aux contraintes de terrain.`;
+        case 3:
+          return `L’itération transforme un premier jet en livrable fiable. Repérez les points faibles en ${subName} et corrigez la cause racine.`;
+        case 4:
+          return `Avant toute livraison, validez votre travail avec une grille de contrôle en 5 points dédiée à ${t3}.`;
+        default:
+          return `Assemblez ${t1}, ${t2} et ${t3} dans un plan d’action complet prêt pour votre portfolio professionnel.`;
+      }
+    },
+    buildExample: (idx, subName, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `Cas de départ : définir objectif, contraintes et critères de succès sur ${t1} réduit de moitié les erreurs initiales.`;
+        case 1:
+          return `Méthode guidée : découper ${t1} en Préparer -> Exécuter -> Vérifier stabilise vos résultats même sous contrainte.`;
+        case 2:
+          return `Arbitrage concret : face à des limites de temps sur ${t2}, comparez l’option rapide et l’architecture évolutive.`;
+        case 3:
+          return `Avant / Après : remplacer des idées vagues par des preuves chiffrées améliore immédiatement la clarté en ${subName}.`;
+        case 4:
+          return `Contrôle final : passer vos livrables au crible des 5 critères ${t3} élimine les oublis fréquents.`;
+        default:
+          return `Synthèse portfolio : accompagnez votre travail de trois phrases claires sur le problème, le choix retenu et l’impact.`;
+      }
+    },
     buildObjectives: (idx, subName, t1, t2, t3) => [
-      `Maîtriser les bases pratiques de ${t1} dans ${subName}`,
-      `Appliquer ${t2} sans tomber dans les erreurs fréquentes`,
+      idx % 2 === 0
+        ? `Maîtriser les bases pratiques de ${t1} dans ${subName}`
+        : `Appliquer ${t2} sur des contraintes concrètes étape par étape`,
+      `Repérer et corriger les erreurs courantes de débutant`,
       `Valider vos livrables avec un contrôle ${t3}`,
     ],
-    buildExercise: (_idx, subName, t1, t2, t3) => ({
-      title: `Atelier pratique : ${t1}`,
-      prompt: `Appliquez ${t1} et ${t2} à un cas concret de ${subName}, puis vérifiez avec ${t3}.`,
-      hint: `Restez concret et appuyez chaque étape sur ${t1}.`,
-      steps: [
-        `Définir l’objectif et les contraintes pour ${t1}`,
-        `Exécuter la méthode ${t2} étape par étape`,
-        `Vérifier la qualité finale selon ${t3}`,
-      ],
-    }),
+    buildExercise: (idx, subName, t1, t2, t3) => {
+      const titles = [
+        `Cartographier la base ${t1}`,
+        `Séquence guidée en 3 étapes (${t1})`,
+        `Arbitrage pratique sur ${t2}`,
+        `Audit et amélioration en ${subName}`,
+        `Grille qualité en 5 points (${t3})`,
+        `Préparer la synthèse finale`,
+      ];
+      const prompts = [
+        `Choisissez un cas concret en ${subName} et définissez entrées, contraintes et critère de réussite avec ${t1}.`,
+        `Rédigez une séquence reproductible en 3 étapes appliquant ${t1}.`,
+        `Comparez deux approches pour exécuter ${t2} selon le temps disponible.`,
+        `Auditez un brouillon en ${subName} et proposez 3 améliorations chiffrées.`,
+        `Élaborez une check-list en 5 points centrée sur ${t3}.`,
+        `Reliez ${t1}, ${t2} et ${t3} dans un plan clair prêt à publier.`,
+      ];
+      return {
+        title: titles[idx],
+        prompt: prompts[idx],
+        hint: `Restez concret et appuyez chaque étape sur ${t1} et ${t2}.`,
+        steps: [
+          `Définir l’objectif et les contraintes pour ${t1}`,
+          `Exécuter la méthode ${t2} étape par étape`,
+          `Vérifier la qualité finale selon ${t3}`,
+        ],
+      };
+    },
+    buildSessionOutline: (idx, subName, t1, t2, t3) => [
+      `Vue d’ensemble : pourquoi ${t1} structure ${subName}`,
+      `Composants clés et logique de ${t1}`,
+      `Méthode en 3 temps : Préparer, Exécuter, Mesurer`,
+      `Combiner ${t1} et ${t2} sur le terrain`,
+      `Analyse chiffrée d’un cas réel`,
+      `Erreurs fréquentes et correctifs rapides`,
+      `Contrôle qualité final avec ${t3}`,
+      ...(idx % 2 === 1 ? [`Mise en synthèse & validation finale`] : []),
+    ],
     buildQuiz: (_idx, subName, t1) => ({
       question: `Qu’est-ce qui garantit la fiabilité d’un travail en ${subName} ?`,
       options: [
@@ -1185,25 +1306,83 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
       `Aplica ${t2} en casos reales y mejora borradores con criterio.`,
       `Consolida la verificación ${t3} antes de completar el reto.`,
     ],
-    buildConcept: (idx, subName, subDesc, t1, t2, t3) =>
-      `${subDesc} En esta lección (${idx + 1}/6) profundizamos en ${subName} integrando ${t1}, ${t2} y ${t3} con criterios claros y medibles.`,
-    buildExample: (idx, subName, t1, t2, t3) =>
-      `Ejemplo práctico (${idx + 1}): Aplicar ${t1} junto con ${t2} y revisar con ${t3} duplica la calidad en ${subName}.`,
-    buildObjectives: (_idx, subName, t1, t2, t3) => [
-      `Comprender la base práctica de ${t1} en ${subName}`,
-      `Aplicar ${t2} evitando errores comunes`,
+    buildConcept: (idx, subName, subDesc, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `${subDesc} Aquí dividimos ${subName} en datos de entrada claros, reglas prácticas y resultados medibles en torno a ${t1}.`;
+        case 1:
+          return `Exploramos la mecánica paso a paso de ${t1}, separando preparación, ejecución ordenada y control de calidad.`;
+        case 2:
+          return `En proyectos reales integras ${t1} con ${t2} equilibrando velocidad, precisión y límites reales.`;
+        case 3:
+          return `Iterar con criterio convierte borradores débiles en entregas sólidas dentro de ${subName}.`;
+        case 4:
+          return `Todo profesional verifica antes de entregar: construye una revisión de 5 puntos centrada en ${t3}.`;
+        default:
+          return `Conecta ${t1}, ${t2} y ${t3} en un plan completo listo para demostrar tu nivel.`;
+      }
+    },
+    buildExample: (idx, subName, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `Ejemplo inicial: definir meta, restricciones y criterio de éxito en ${t1} evita retrabajos innecesarios.`;
+        case 1:
+          return `Guía práctica: dividir ${t1} en Preparar -> Ejecutar -> Verificar mantiene la calidad incluso con plazos cortos.`;
+        case 2:
+          return `Decisión real: ante límites de tiempo en ${t2}, compara la solución mínima con la solución escalable.`;
+        case 3:
+          return `Antes vs. Después: sustituir frases ambiguas por métricas concretas eleva al instante tus entregas en ${subName}.`;
+        case 4:
+          return `Filtro de calidad: aplicar la lista de 5 puntos de ${t3} detecta fallos antes de publicar.`;
+        default:
+          return `Cierre de portafolio: resume problema, decisión tomada e impacto medible en tres frases claras.`;
+      }
+    },
+    buildObjectives: (idx, subName, t1, t2, t3) => [
+      idx % 2 === 0
+        ? `Comprender la base práctica de ${t1} en ${subName}`
+        : `Aplicar ${t2} paso a paso en escenarios reales`,
+      `Detectar y corregir errores frecuentes desde el inicio`,
       `Validar resultados usando criterios de ${t3}`,
     ],
-    buildExercise: (_idx, subName, t1, t2, t3) => ({
-      title: `Práctica guiada: ${t1}`,
-      prompt: `Aplica ${t1} y ${t2} a un caso realista de ${subName} con control de ${t3}.`,
-      hint: `Sé concreto y enfócate en una entrega verificable de ${t1}.`,
-      steps: [
-        `Definir objetivo y restricciones para ${t1}`,
-        `Aplicar ${t2} paso a paso`,
-        `Ejecutar revisión final de ${t3}`,
-      ],
-    }),
+    buildExercise: (idx, subName, t1, t2, t3) => {
+      const titles = [
+        `Mapa base de ${t1}`,
+        `Secuencia práctica de 3 pasos (${t1})`,
+        `Comparativa de decisión en ${t2}`,
+        `Auditoría de borrador en ${subName}`,
+        `Lista de 5 puntos para ${t3}`,
+        `Resumen integral del proyecto`,
+      ];
+      const prompts = [
+        `Elige un caso real de ${subName} y define entradas, límites y criterio de éxito con ${t1}.`,
+        `Redacta una secuencia de 3 pasos para aplicar ${t1} de forma repetible.`,
+        `Compara dos formas prácticas de implementar ${t2} bajo una restricción de tiempo.`,
+        `Revisa un borrador de ${subName} y aplica 3 mejoras concretas de claridad.`,
+        `Crea una lista rápida de 5 puntos centrada en ${t3}.`,
+        `Resume cómo se conectan ${t1}, ${t2} y ${t3} en tu plan final.`,
+      ];
+      return {
+        title: titles[idx],
+        prompt: prompts[idx],
+        hint: `Sé concreto y enfócate en una entrega verificable de ${t1} y ${t2}.`,
+        steps: [
+          `Definir objetivo y restricciones para ${t1}`,
+          `Aplicar ${t2} paso a paso`,
+          `Ejecutar revisión final de ${t3}`,
+        ],
+      };
+    },
+    buildSessionOutline: (idx, subName, t1, t2, t3) => [
+      `Panorama inicial: por qué ${t1} sostiene ${subName}`,
+      `Piezas clave y reglas prácticas de ${t1}`,
+      `Flujo paso a paso: Preparar, Ejecutar y Medir`,
+      `Integración de ${t1} con ${t2} en la práctica`,
+      `Caso real con métricas y resultados visibles`,
+      `Errores comunes y cómo corregirlos a tiempo`,
+      `Control de calidad final con ${t3}`,
+      ...(idx % 2 === 1 ? [`Síntesis aplicada y comprobación final`] : []),
+    ],
     buildQuiz: (_idx, subName, t1) => ({
       question: `¿Qué garantiza resultados fiables al practicar ${subName}?`,
       options: [
@@ -1236,25 +1415,83 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
       `Wende ${t2} auf reale Aufgaben an und verbessere Entwürfe.`,
       `Sichere Qualität durch ${t3} und starte deine Praxis-Quest.`,
     ],
-    buildConcept: (idx, subName, subDesc, t1, t2, t3) =>
-      `${subDesc} In Lektion ${idx + 1}/6 zerlegen wir ${subName} in klare Regeln für ${t1}, ${t2} und ${t3}.`,
-    buildExample: (idx, subName, t1, t2, t3) =>
-      `Praxisbeispiel (${idx + 1}): Wer ${t1} mit ${t2} kombiniert und mit ${t3} prüft, vermeidet typische Fehler in ${subName}.`,
-    buildObjectives: (_idx, subName, t1, t2, t3) => [
-      `Grundprinzipien von ${t1} in ${subName} sicher anwenden`,
-      `${t2} gezielt in praktischen Aufgaben einsetzen`,
+    buildConcept: (idx, subName, subDesc, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `${subDesc} Wir zerlegen ${subName} in klare Eingaben, verständliche Regeln und messbare Ergebnisse rund um ${t1}.`;
+        case 1:
+          return `Jetzt vertiefen wir ${t1} Schritt für Schritt und trennen Vorbereitung, Ausführung und Qualitätsprüfung sauber voneinander.`;
+        case 2:
+          return `In der Praxis wirken mehrere Bausteine zusammen: Verbinde ${t1} und ${t2} in einem realistischen Ablauf unter Zeitdruck.`;
+        case 3:
+          return `Gezielte Überarbeitung macht Entwürfe stark. Analysiere Schwachstellen in ${subName} und behebe Engpässe direkt.`;
+        case 4:
+          return `Vor jeder Abgabe steht der Check: Nutze eine 5-Punkte-Prüfung für ${t3}, um Fehler früh abzufangen.`;
+        default:
+          return `Bringe ${t1}, ${t2} und ${t3} in einem stimmigen Praxisplan für dein Portfolio zusammen.`;
+      }
+    },
+    buildExample: (idx, subName, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `Startbeispiel: Wer Ziel, Grenzen und Erfolgskriterien für ${t1} vorab klärt, spart die Hälfte der Korrekturzeit.`;
+        case 1:
+          return `Praxisablauf: Vorbereiten -> Umsetzen -> Prüfen hält die Qualität bei ${t1} auch unter Termindruck stabil.`;
+        case 2:
+          return `Abwägung: Vergleiche bei ${t2} eine schlanke Sofortlösung sauber mit einer langfristig skalierbaren Variante.`;
+        case 3:
+          return `Vorher-Nachher-Effekt: Konkrete Zahlen statt allgemeiner Aussagen heben Entwürfe in ${subName} sofort an.`;
+        case 4:
+          return `Qualitätstor: Der schnelle 5-Punkte-Check zu ${t3} fängt typische Flüchtigkeitsfehler vor der Freigabe ab.`;
+        default:
+          return `Projekt-Finish: Ergänze dein Ergebnis um drei knappe Sätze zu Problem, Entscheidung und messbarer Wirkung.`;
+      }
+    },
+    buildObjectives: (idx, subName, t1, t2, t3) => [
+      idx % 2 === 0
+        ? `Grundprinzipien von ${t1} in ${subName} sicher anwenden`
+        : `${t2} gezielt in praktischen Aufgaben einsetzen`,
+      `Typische Anfängerfehler früh erkennen und vermeiden`,
       `Ergebnisse mit einer ${t3}-Prüfung absichern`,
     ],
-    buildExercise: (_idx, subName, t1, t2, t3) => ({
-      title: `Praxisübung: ${t1}`,
-      prompt: `Löse eine konkrete Aufgabe zu ${subName} mithilfe von ${t1}, ${t2} und ${t3}.`,
-      hint: `Formuliere präzise Schritte rund um ${t1}.`,
-      steps: [
-        `Ziel und Rahmenbedingungen für ${t1} festlegen`,
-        `${t2} strukturiert umsetzen`,
-        `Abschließende Kontrolle mit ${t3}`,
-      ],
-    }),
+    buildExercise: (idx, subName, t1, t2, t3) => {
+      const titles = [
+        `${t1}-Grundlage abstecken`,
+        `3-Schritte-Leitfaden für ${t1}`,
+        `Abwägung in ${t2} lösen`,
+        `Entwurf in ${subName} optimieren`,
+        `5-Punkte-Check für ${t3}`,
+        `Abschlussplan verfassen`,
+      ];
+      const prompts = [
+        `Wähle ein reales Szenario aus ${subName} und definiere Ziel, Rahmen und Prüfkriterium mit ${t1}.`,
+        `Skizziere eine klare 3-Schritte-Folge für ${t1}, die jederzeit wiederholbar bleibt.`,
+        `Vergleiche zwei Umsetzungswege für ${t2} unter knapper Zeitvorgabe.`,
+        `Prüfe einen Entwurf in ${subName} und nenne drei konkrete Verbesserungen.`,
+        `Erstelle eine kompakte 5-Punkte-Checkliste rund um ${t3}.`,
+        `Verbinde ${t1}, ${t2} und ${t3} in einer kurzen Gesamtübersicht.`,
+      ];
+      return {
+        title: titles[idx],
+        prompt: prompts[idx],
+        hint: `Formuliere präzise Schritte rund um ${t1} und ${t2}.`,
+        steps: [
+          `Ziel und Rahmenbedingungen für ${t1} festlegen`,
+          `${t2} strukturiert umsetzen`,
+          `Abschließende Kontrolle mit ${t3}`,
+        ],
+      };
+    },
+    buildSessionOutline: (idx, subName, t1, t2, t3) => [
+      `Einstieg: Warum ${t1} die Basis für ${subName} bildet`,
+      `Kernbausteine und Regeln von ${t1}`,
+      `Ablauf in drei Schritten: Planen, Ausführen, Prüfen`,
+      `Zusammenspiel von ${t1} und ${t2} in der Praxis`,
+      `Konkretes Fallbeispiel mit Kennzahlen`,
+      `Häufige Stolperfallen und direkte Lösungen`,
+      `Qualitätssicherung mit dem ${t3}-Check`,
+      ...(idx % 2 === 1 ? [`Praxis-Synthese & Abschlussbereitschaft`] : []),
+    ],
     buildQuiz: (_idx, subName, t1) => ({
       question: `Was macht Ergebnisse in ${subName} dauerhaft zuverlässig?`,
       options: [
@@ -1287,25 +1524,83 @@ export const LESSON_UI_BY_LANG: Record<LearningLanguage, {
       `Gerçek senaryolarda ${t2} uygulayıp çıktıları iyileştirin.`,
       `${t3} kontrolleriyle kaliteyi sabitleyin ve göreve hazırlanın.`,
     ],
-    buildConcept: (idx, subName, subDesc, t1, t2, t3) =>
-      `${subDesc} Bu derste (${idx + 1}/6) ${subName} konusunu ${t1}, ${t2} ve ${t3} adımlarıyla netleştirip ölçülebilir hale getiriyoruz.`,
-    buildExample: (idx, subName, t1, t2, t3) =>
-      `Uygulama örneği (${idx + 1}): ${t1} ile planlayıp ${t2} adımlarını uygulamak ve ${t3} ile kontrol etmek ${subName} kalitesini artırır.`,
-    buildObjectives: (_idx, subName, t1, t2, t3) => [
-      `${subName} içinde ${t1} temellerini kavramak`,
-      `Yaygın hatalardan kaçınarak ${t2} pratiği yapmak`,
+    buildConcept: (idx, subName, subDesc, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `${subDesc} Bu açılış dersinde ${subName} konusunu net girdilere, anlaşılır kurallara ve ${t1} odaklı ölçülebilir adımlara bölüyoruz.`;
+        case 1:
+          return `Temel oturduktan sonra ${t1} mekanizmasını hazırlık, uygulama ve doğrulama aşamalarına ayırarak tekrar edilebilir hale getiriyoruz.`;
+        case 2:
+          return `Gerçek projelerde ${t1} ile ${t2} birlikte çalışır; zaman ve kalite dengesini kurarak pratik akış oluşturursunuz.`;
+        case 3:
+          return `Planlı iyileştirme ham taslakları güçlü çıktılara dönüştürür. ${subName} alanındaki zayıf noktaları bulup kökünden düzeltin.`;
+        case 4:
+          return `Uzmanlar teslim öncesinde mutlaka kontrol uygular. ${t3} için 5 maddelik bir kalite kapısı kurun.`;
+        default:
+          return `${t1}, ${t2} ve ${t3} adımlarını gerçek portfolyo kanıtına hazır bütüncül bir planda birleştirin.`;
+      }
+    },
+    buildExample: (idx, subName, t1, t2, t3) => {
+      switch (idx) {
+        case 0:
+          return `Başlangıç örneği: ${t1} için hedefi ve sınırları baştan yazmak gereksiz tekrarları yarıya indirir.`;
+        case 1:
+          return `Uygulama akışı: ${t1} adımlarını Hazırla -> Uygula -> Doğrula şeklinde bölmek baskı altında bile tutarlılık sağlar.`;
+        case 2:
+          return `Karar karşılaştırması: ${t2} sürecinde hızlı yalın çözüm ile ölçeklenebilir yapıyı net ölçütlerle kıyaslayın.`;
+        case 3:
+          return `Önce ve Sonra: Belirsiz ifadeleri somut sayılarla değiştirmek ${subName} kalitesini hemen yükseltir.`;
+        case 4:
+          return `Kalite kontrolü: ${t3} için 5 maddelik hızlı inceleme yayın öncesi hataları yakalar.`;
+        default:
+          return `Portfolyo özeti: Çalışmanıza sorunu, seçiminizi ve ölçülebilir sonucu anlatan üç net cümle ekleyin.`;
+      }
+    },
+    buildObjectives: (idx, subName, t1, t2, t3) => [
+      idx % 2 === 0
+        ? `${subName} içinde ${t1} temellerini kavramak`
+        : `${t2} yöntemini gerçekçi kısıtlar altında uygulamak`,
+      `Yaygın başlangıç hatalarını erken fark edip düzeltmek`,
       `${t3} doğrulama kontrolüyle çıktıyı güvenceye almak`,
     ],
-    buildExercise: (_idx, subName, t1, t2, t3) => ({
-      title: `Uygulama Çalışması: ${t1}`,
-      prompt: `${subName} alanında gerçek bir senaryoda ${t1}, ${t2} ve ${t3} adımlarını uygulayın.`,
-      hint: `Somut ve ölçülebilir ${t1} adımlarına odaklanın.`,
-      steps: [
-        `${t1} için hedef ve sınırları belirleyin`,
-        `${t2} yöntemini adım adım uygulayın`,
-        `${t3} son doğrulama kontrolünü yapın`,
-      ],
-    }),
+    buildExercise: (idx, subName, t1, t2, t3) => {
+      const titles = [
+        `${t1} Temel Çerçevesini Kur`,
+        `3 Adımlı ${t1} Planı Yaz`,
+        `${t2} Seçeneklerini Kıyasla`,
+        `${subName} Taslağını İyileştir`,
+        `5 Maddelik ${t3} Kontrol Listesi`,
+        `Proje Özetini Hazırla`,
+      ];
+      const prompts = [
+        `${subName} alanında gerçek bir senaryo seçip ${t1} ile girdi, kısıt ve başarı ölçütü tanımlayın.`,
+        `${t1} yöntemini herkesin tekrar edebileceği 3 net adıma bölün.`,
+        `Kısıtlı sürede ${t2} uygulamanın iki farklı yolunu avantajlarıyla karşılaştırın.`,
+        `${subName} taslağını inceleyip netliği artıran 3 somut geliştirme yazın.`,
+        `${t3} için hızlı bir 5 maddelik kalite doğrulama listesi oluşturun.`,
+        `${t1}, ${t2} ve ${t3} adımlarını tek bir uygulama planında birleştirin.`,
+      ];
+      return {
+        title: titles[idx],
+        prompt: prompts[idx],
+        hint: `Somut ve ölçülebilir ${t1} ve ${t2} adımlarına odaklanın.`,
+        steps: [
+          `${t1} için hedef ve sınırları belirleyin`,
+          `${t2} yöntemini adım adım uygulayın`,
+          `${t3} son doğrulama kontrolünü yapın`,
+        ],
+      };
+    },
+    buildSessionOutline: (idx, subName, t1, t2, t3) => [
+      `Giriş: ${t1} neden ${subName} alanının temelidir?`,
+      `${t1} bileşenleri ve temel kurallar`,
+      `Adım adım yöntem: Hazırla, Uygula ve Ölç`,
+      `Pratikte ${t1} ve ${t2} birleşimi`,
+      `Sayılarla gerçek vaka analizi`,
+      `Sık yapılan hatalar ve hızlı çözümler`,
+      `${t3} ile son kalite doğrulaması`,
+      ...(idx % 2 === 1 ? [`Uygulamalı sentez ve hazırlık kontrolü`] : []),
+    ],
     buildQuiz: (_idx, subName, t1) => ({
       question: `${subName} alanında güvenilir sonuçları ne sağlar?`,
       options: [

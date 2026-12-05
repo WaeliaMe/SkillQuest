@@ -110,7 +110,7 @@ interface PiAuthContextValue {
   piNotifications: PiNotificationItem[];
   signIn: () => Promise<PiUser | null>;
   signOut: () => Promise<void>;
-  showRewardedAd: () => Promise<PiRewardedAdResult>;
+  showRewardedAd: (purpose?: 'repair' | 'mining') => Promise<PiRewardedAdResult>;
   startPiPayment: (options: {
     amount: number;
     memo: string;
@@ -194,7 +194,7 @@ function loadPiSdk(): Promise<PiSdk> {
 }
 
 export function PiAuthProvider({ children }: { children: React.ReactNode }) {
-  const { preferredLanguage, showToast } = useSkillQuest();
+  const { preferredLanguage, showToast, linkPiAccountHandle } = useSkillQuest();
   const [user, setUser] = useState<PiUser | null>(null);
   const [busy, setBusy] = useState(false);
   const [adBusy, setAdBusy] = useState(false);
@@ -292,6 +292,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
         const payload = (await res.json()) as { user?: PiUser | null };
         if (active && payload.user?.uid && payload.user?.username) {
           setUser(payload.user);
+          linkPiAccountHandle(payload.user.username);
         }
       } catch {
         // Ignore passive check errors
@@ -310,7 +311,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [linkPiAccountHandle]);
 
   const signIn = useCallback(async (): Promise<PiUser | null> => {
     setBusy(true);
@@ -349,6 +350,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
         username: body.username,
       };
       setUser(verifiedUser);
+      linkPiAccountHandle(verifiedUser.username);
 
       const title = translateTriOrMulti(preferredLanguage, {
         en: 'Connected with Pi Network',
@@ -384,7 +386,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [handleIncompletePayment, preferredLanguage, pushPiNotification, showToast]);
+  }, [handleIncompletePayment, linkPiAccountHandle, preferredLanguage, pushPiNotification, showToast]);
 
   const signOut = useCallback(async () => {
     setBusy(true);
@@ -406,93 +408,113 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [showToast]);
 
-  const showRewardedAd = useCallback(async (): Promise<PiRewardedAdResult> => {
-    setAdBusy(true);
-    try {
-      const pi = await loadPiSdk();
-      if (!pi.Ads || typeof pi.Ads.showAd !== 'function') {
-        return {
-          rewarded: false,
-          reason: translateTriOrMulti(preferredLanguage, {
-            en: 'Pi Ads requires opening SkillQuest inside Pi Browser.',
-            ar: 'يتطلب عرض إعلانات Pi فتح التطبيق داخل متصفح Pi Browser.',
-            fr: 'Pi Ads nécessite d’ouvrir SkillQuest dans Pi Browser.',
-            es: 'Pi Ads requiere abrir SkillQuest dentro de Pi Browser.',
-            de: 'Pi Ads erfordert das Öffnen in Pi Browser.',
-            tr: 'Pi Ads için uygulamayı Pi Browser içinde açmanız gerekir.',
-          }),
-        };
-      }
-
-      const readyState = await pi.Ads.isAdReady('rewarded');
-      if (!readyState.ready) {
-        const reqRes = await pi.Ads.requestAd('rewarded');
-        if (reqRes.result !== 'AD_LOADED') {
+  const showRewardedAd = useCallback(
+    async (purpose: 'repair' | 'mining' = 'repair'): Promise<PiRewardedAdResult> => {
+      const isMining = purpose === 'mining';
+      setAdBusy(true);
+      try {
+        const pi = await loadPiSdk();
+        if (!pi.Ads || typeof pi.Ads.showAd !== 'function') {
           return {
             rewarded: false,
             reason: translateTriOrMulti(preferredLanguage, {
-              en: 'No rewarded Pi ad is currently available. Please try again in a moment.',
-              ar: 'لا يتوفر إعلان Pi حالياً، حاول مرة أخرى بعد قليل.',
-              fr: 'Aucune publicité Pi disponible pour le moment.',
-              es: 'No hay anuncios Pi disponibles ahora mismo.',
-              de: 'Derzeit ist keine Pi-Anzeige verfügbar.',
-              tr: 'Şu anda uygun Pi reklamı yok.',
+              en: 'Pi Ads requires opening SkillQuest inside Pi Browser.',
+              ar: 'يتطلب عرض إعلانات Pi فتح التطبيق داخل متصفح Pi Browser.',
+              fr: 'Pi Ads nécessite d’ouvrir SkillQuest dans Pi Browser.',
+              es: 'Pi Ads requiere abrir SkillQuest dentro de Pi Browser.',
+              de: 'Pi Ads erfordert das Öffnen in Pi Browser.',
+              tr: 'Pi Ads için uygulamayı Pi Browser içinde açmanız gerekir.',
             }),
           };
         }
-      }
 
-      const showRes = await pi.Ads.showAd('rewarded');
-      if (showRes.result !== 'AD_REWARDED') {
-        return {
-          rewarded: false,
-          reason:
-            showRes.result === 'AD_CLOSED'
-              ? translateTriOrMulti(preferredLanguage, {
-                  en: 'Watch the full Pi ad to unlock the missed-day repair.',
-                  ar: 'يرجى إكمال مشاهدة إعلان Pi لإصلاح اليوم الفائت.',
-                  fr: 'Regardez la publicité jusqu’au bout pour réparer le jour manqué.',
-                  es: 'Mira el anuncio completo para reparar el día perdido.',
-                  de: 'Sieh dir die Anzeige vollständig an, um den Tag zu reparieren.',
-                  tr: 'Kaçırılan günü onarmak için reklamı sonuna kadar izleyin.',
-                })
-              : `Pi Ad status: ${showRes.result}`,
-        };
-      }
+        const readyState = await pi.Ads.isAdReady('rewarded');
+        if (!readyState.ready) {
+          const reqRes = await pi.Ads.requestAd('rewarded');
+          if (reqRes.result !== 'AD_LOADED') {
+            return {
+              rewarded: false,
+              reason: translateTriOrMulti(preferredLanguage, {
+                en: 'No rewarded Pi ad is currently available. Please try again in a moment.',
+                ar: 'لا يتوفر إعلان Pi حالياً، حاول مرة أخرى بعد قليل.',
+                fr: 'Aucune publicité Pi disponible pour le moment.',
+                es: 'No hay anuncios Pi disponibles ahora mismo.',
+                de: 'Derzeit ist keine Pi-Anzeige verfügbar.',
+                tr: 'Şu anda uygun Pi reklamı yok.',
+              }),
+            };
+          }
+        }
 
-      if (showRes.adId) {
-        await fetch('/api/pi/ads/verify', {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'SkillQuest',
-          },
-          body: JSON.stringify({ adId: showRes.adId }),
-        }).catch(() => {});
-      }
+        const showRes = await pi.Ads.showAd('rewarded');
+        if (showRes.result !== 'AD_REWARDED') {
+          return {
+            rewarded: false,
+            reason:
+              showRes.result === 'AD_CLOSED'
+                ? isMining
+                  ? translateTriOrMulti(preferredLanguage, {
+                      en: 'Watch the full Pi ad to claim today’s SQT mining yield.',
+                      ar: 'يرجى إكمال مشاهدة إعلان Pi لاستلام عائد تعدين SQT اليومي.',
+                      fr: 'Regardez la publicité jusqu’au bout pour réclamer vos SQT minés.',
+                      es: 'Mira el anuncio completo para reclamar tu minado diario de SQT.',
+                      de: 'Sieh dir die Anzeige vollständig an, um dein tägliches SQT-Mining zu erhalten.',
+                      tr: 'Günlük SQT madenciliği ödülünü almak için reklamı sonuna kadar izleyin.',
+                    })
+                  : translateTriOrMulti(preferredLanguage, {
+                      en: 'Watch the full Pi ad to unlock the missed-day repair.',
+                      ar: 'يرجى إكمال مشاهدة إعلان Pi لإصلاح اليوم الفائت.',
+                      fr: 'Regardez la publicité jusqu’au bout pour réparer le jour manqué.',
+                      es: 'Mira el anuncio completo para reparar el día perdido.',
+                      de: 'Sieh dir die Anzeige vollständig an, um den Tag zu reparieren.',
+                      tr: 'Kaçırılan günü onarmak için reklamı sonuna kadar izleyin.',
+                    })
+                : `Pi Ad status: ${showRes.result}`,
+          };
+        }
 
-      pushPiNotification(
-        translateTriOrMulti(preferredLanguage, {
-          en: 'Pi Ad Reward Unlocked',
-          ar: 'تم تفعيل مكافأة إعلان Pi',
-          fr: 'Récompense Pi Ad débloquée',
-          es: 'Recompensa de anuncio Pi desbloqueada',
-          de: 'Pi-Anzeigenbelohnung freigeschaltet',
-          tr: 'Pi Reklam Ödülü Açıldı',
-        }),
-        translateTriOrMulti(preferredLanguage, {
-          en: 'Your streak day repair has been credited.',
-          ar: 'تم إصلاح اليوم الفائت وإضافة مكافأة السلسلة.',
-          fr: 'Votre jour de série manqué a été réparé.',
-          es: 'Tu día de racha perdido ha sido reparado.',
-          de: 'Dein verpasster Tag wurde wiederhergestellt.',
-          tr: 'Kaçırılan seri günün başarıyla onarıldı.',
-        }),
-        'streak'
-      );
+        if (showRes.adId) {
+          await fetch('/api/pi/ads/verify', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'SkillQuest',
+            },
+            body: JSON.stringify({ adId: showRes.adId }),
+          }).catch(() => {});
+        }
 
-      return { rewarded: true, adId: showRes.adId };
+        pushPiNotification(
+          translateTriOrMulti(preferredLanguage, {
+            en: isMining ? 'SQT Daily Mining Rewarded' : 'Pi Ad Reward Unlocked',
+            ar: isMining ? 'تم تأكيد مكافأة تعدين SQT' : 'تم تفعيل مكافأة إعلان Pi',
+            fr: isMining ? 'Minage SQT récompensé' : 'Récompense Pi Ad débloquée',
+            es: isMining ? 'Minado diario SQT recompensado' : 'Recompensa de anuncio Pi desbloqueada',
+            de: isMining ? 'Tägliches SQT-Mining bestätigt' : 'Pi-Anzeigenbelohnung freigeschaltet',
+            tr: isMining ? 'Günlük SQT Madenciliği Onaylandı' : 'Pi Reklam Ödülü Açıldı',
+          }),
+          isMining
+            ? translateTriOrMulti(preferredLanguage, {
+                en: 'Pi Ad verified! Your daily SQT mining yield has been credited.',
+                ar: 'تم التحقق من إعلان Pi وإضافة عائد تعدين SQT اليومي إلى رصيدك.',
+                fr: 'Publicité Pi vérifiée ! Vos SQT minés du jour ont été crédités.',
+                es: 'Anuncio Pi verificado. Tu minado diario de SQT ha sido acreditado.',
+                de: 'Pi-Anzeige bestätigt! Dein täglicher SQT-Ertrag wurde gutgeschrieben.',
+                tr: 'Pi Reklamı doğrulandı! Günlük SQT kazancın hesabına eklendi.',
+              })
+            : translateTriOrMulti(preferredLanguage, {
+                en: 'Your streak day repair has been credited.',
+                ar: 'تم إصلاح اليوم الفائت وإضافة مكافأة السلسلة.',
+                fr: 'Votre jour de série manqué a été réparé.',
+                es: 'Tu día de racha perdido ha sido reparado.',
+                de: 'Dein verpasster Tag wurde wiederhergestellt.',
+                tr: 'Kaçırılan seri günün başarıyla onarıldı.',
+              }),
+          isMining ? 'pi_reward' : 'streak'
+        );
+
+        return { rewarded: true, adId: showRes.adId };
     } catch (err) {
       return {
         rewarded: false,

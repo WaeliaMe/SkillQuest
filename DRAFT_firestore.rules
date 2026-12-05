@@ -74,6 +74,11 @@ service cloud.firestore {
           'selectedCategoryId',
           'onboardingCompleted',
           'xp',
+          'skillTokens',
+          'miningStreakDays',
+          'lastMiningClaimDate',
+          'miningPowerLevel',
+          'tokenHistory',
           'streakDays',
           'repairedDaysCount',
           'lastDailyClaimDate',
@@ -103,6 +108,11 @@ service cloud.firestore {
         && (!('selectedCategoryId' in data) || isValidString(data.selectedCategoryId, 0, 64))
         && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
         && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+        && (!('skillTokens' in data) || (data.skillTokens is number && data.skillTokens >= 0 && data.skillTokens <= 10000000))
+        && (!('miningStreakDays' in data) || (data.miningStreakDays is number && data.miningStreakDays >= 0 && data.miningStreakDays <= 10000))
+        && (!('lastMiningClaimDate' in data) || isValidString(data.lastMiningClaimDate, 0, 20))
+        && (!('miningPowerLevel' in data) || (data.miningPowerLevel is number && data.miningPowerLevel >= 1 && data.miningPowerLevel <= 1000))
+        && (!('tokenHistory' in data) || (data.tokenHistory is list && data.tokenHistory.size() <= 50 && (data.tokenHistory.size() == 0 || data.tokenHistory[0] is map)))
         && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 10000
         && (!('repairedDaysCount' in data) || (data.repairedDaysCount is number && data.repairedDaysCount >= 0 && data.repairedDaysCount <= 10000))
         && (!('lastDailyClaimDate' in data) || isValidString(data.lastDailyClaimDate, 0, 20))
@@ -192,6 +202,11 @@ service cloud.firestore {
             'selectedCategoryId',
             'onboardingCompleted',
             'xp',
+            'skillTokens',
+            'miningStreakDays',
+            'lastMiningClaimDate',
+            'miningPowerLevel',
+            'tokenHistory',
             'streakDays',
             'repairedDaysCount',
             'lastDailyClaimDate',
@@ -212,7 +227,7 @@ service cloud.firestore {
 
       match /checkins/{checkinId} {
         allow get: if isValidId(userId) && isValidId(checkinId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow list: if isOwner(userId);
         allow create: if isValidId(userId)
           && isValidId(checkinId)
           && isVerifiedUser()
@@ -226,7 +241,7 @@ service cloud.firestore {
 
       match /payments/{paymentId} {
         allow get: if isValidId(userId) && isValidId(paymentId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow list: if isOwner(userId);
         allow create: if isValidId(userId)
           && isValidId(paymentId)
           && isVerifiedUser()
@@ -251,7 +266,7 @@ service cloud.firestore {
 
       match /notifications/{notifId} {
         allow get: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow list: if isOwner(userId);
         allow create: if isValidId(userId)
           && isValidId(notifId)
           && isVerifiedUser()

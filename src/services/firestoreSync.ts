@@ -54,6 +54,188 @@ function sanitizeId(raw: string): string {
   return cleaned || `id_${Date.now()}`;
 }
 
+function safeInt(val: unknown, fallback: number, min: number, max: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+}
+
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (isPlainObject(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue;
+      if (typeof v === 'number' && !Number.isFinite(v)) continue;
+      out[k] = stripUndefinedDeep(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function sanitizeNumberMap(raw: unknown, maxEntries = 200, minVal = 0, maxVal = 100): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, number> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= maxEntries) break;
+    const key = String(k).trim().slice(0, 80);
+    if (!key || typeof v !== 'number' || !Number.isFinite(v)) continue;
+    result[key] = Math.max(minVal, Math.min(maxVal, Math.round(v)));
+    count += 1;
+  }
+  return result;
+}
+
+function sanitizeStringMap(raw: unknown, maxEntries = 60, maxValLen = 80): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, string> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= maxEntries) break;
+    const key = String(k).trim().slice(0, 80);
+    const val = typeof v === 'string' ? v.trim().slice(0, maxValLen) : '';
+    if (!key || !val) continue;
+    result[key] = val;
+    count += 1;
+  }
+  return result;
+}
+
+function sanitizeChecklistMap(raw: unknown, maxEntries = 100): Record<string, string[]> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, string[]> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= maxEntries) break;
+    const key = String(k).trim().slice(0, 80);
+    if (!key || !Array.isArray(v)) continue;
+    result[key] = v
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => item.trim().slice(0, 64))
+      .slice(0, 30);
+    count += 1;
+  }
+  return result;
+}
+
+function sanitizePortfolioProjects(raw: unknown): LearnerProfile['portfolioProjects'] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p): p is Record<string, unknown> => Boolean(p) && typeof p === 'object')
+    .slice(0, 40)
+    .map((p) => ({
+      id: String(p.id || `proj-${Date.now()}`).slice(0, 80),
+      questId: String(p.questId || '').slice(0, 80),
+      title: String(p.title || 'Project').slice(0, 140),
+      categoryId: String(p.categoryId || 'ai-software') as SkillCategoryId,
+      summary: String(p.summary || '').slice(0, 600),
+      deliverableUrl: String(p.deliverableUrl || '').slice(0, 300),
+      reflection: String(p.reflection || '').slice(0, 500),
+      status: p.status === 'Verified' ? ('Verified' as const) : ('Under Review' as const),
+      submittedAt: String(p.submittedAt || '').slice(0, 32),
+      evaluationFeedback: String(p.evaluationFeedback || '').slice(0, 400),
+      evaluatorRole: String(p.evaluatorRole || '').slice(0, 80),
+      skillsDemonstrated: Array.isArray(p.skillsDemonstrated)
+        ? p.skillsDemonstrated.filter((s): s is string => typeof s === 'string').slice(0, 8).map((s) => s.slice(0, 60))
+        : [],
+      xpEarned: typeof p.xpEarned === 'number' && Number.isFinite(p.xpEarned) ? Math.max(0, Math.round(p.xpEarned)) : 0,
+    }));
+}
+
+function sanitizeAssessmentResult(raw: unknown): LearnerProfile['assessmentResult'] {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const ans = r.answers && typeof r.answers === 'object' ? (r.answers as Record<string, unknown>) : {};
+  const careerGoal =
+    ans.careerGoal === 'pivot' ||
+    ans.careerGoal === 'freelance' ||
+    ans.careerGoal === 'advancement' ||
+    ans.careerGoal === 'startup'
+      ? ans.careerGoal
+      : 'advancement';
+  const experienceLevel =
+    ans.experienceLevel === 'Beginner' ||
+    ans.experienceLevel === 'Intermediate' ||
+    ans.experienceLevel === 'Advanced'
+      ? ans.experienceLevel
+      : 'Beginner';
+  const weeklyHours =
+    ans.weeklyHours === '2-4' || ans.weeklyHours === '5-8' || ans.weeklyHours === '9+'
+      ? ans.weeklyHours
+      : '5-8';
+  return {
+    completedAt: String(r.completedAt || new Date().toISOString().slice(0, 10)).slice(0, 32),
+    answers: {
+      careerGoal,
+      experienceLevel,
+      weeklyHours,
+      focusCategory: String(ans.focusCategory || 'ai-software').slice(0, 64) as SkillCategoryId,
+    },
+    recommendedPathId: String(r.recommendedPathId || '').slice(0, 80),
+    secondaryPathId: String(r.secondaryPathId || '').slice(0, 80),
+    starterQuestIds: Array.isArray(r.starterQuestIds)
+      ? r.starterQuestIds.filter((q): q is string => typeof q === 'string').slice(0, 10).map((q) => q.slice(0, 80))
+      : [],
+    weeklyTargetXp: typeof r.weeklyTargetXp === 'number' ? Math.max(0, Math.round(r.weeklyTargetXp)) : 350,
+    readinessSummary: String(r.readinessSummary || '').slice(0, 600),
+  };
+}
+
+function sanitizeLearningMemory(raw: unknown): LearnerProfile['learningMemory'] | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const m = raw as Record<string, unknown>;
+  const clean: NonNullable<LearnerProfile['learningMemory']> = {
+    understoodTopics: Array.isArray(m.understoodTopics)
+      ? m.understoodTopics
+          .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+          .slice(0, 20)
+          .map((t) => t.trim().slice(0, 120))
+      : [],
+    needsReviewTopics: Array.isArray(m.needsReviewTopics)
+      ? m.needsReviewTopics
+          .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+          .slice(0, 20)
+          .map((t) => t.trim().slice(0, 120))
+      : [],
+    learningGoals: Array.isArray(m.learningGoals)
+      ? m.learningGoals
+          .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+          .slice(0, 10)
+          .map((t) => t.trim().slice(0, 140))
+      : [],
+  };
+  if (typeof m.recommendedNextStep === 'string' && m.recommendedNextStep.trim()) {
+    clean.recommendedNextStep = m.recommendedNextStep.trim().slice(0, 220);
+  }
+  if (typeof m.lastCoachSummary === 'string' && m.lastCoachSummary.trim()) {
+    clean.lastCoachSummary = m.lastCoachSummary.trim().slice(0, 400);
+  }
+  if (typeof m.updatedAt === 'string' && m.updatedAt.trim()) {
+    clean.updatedAt = m.updatedAt.trim().slice(0, 40);
+  }
+  return clean;
+}
+
+function mergeNumberMapsMax(a: Record<string, number>, b: Record<string, number>, maxEntries = 200): Record<string, number> {
+  const merged: Record<string, number> = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    merged[k] = k in merged ? Math.max(merged[k], v) : v;
+  }
+  const entries = Object.entries(merged).slice(0, maxEntries);
+  return Object.fromEntries(entries);
+}
+
 export async function ensureFirestoreUserProfile(
   uid: string,
   profile: LearnerProfile,
@@ -74,6 +256,76 @@ export async function ensureFirestoreUserProfile(
     const snap = await getDocFromServer(docRef);
     if (snap.exists()) {
       const data = snap.data() as Record<string, unknown>;
+      const cloudCompletedPaths = Array.isArray(data.enrolledPathIds)
+        ? (data.enrolledPathIds as string[]).slice(0, 60)
+        : [];
+      const cloudCompletedQuests = Array.isArray(data.completedQuestIds)
+        ? (data.completedQuestIds as string[]).slice(0, 200)
+        : [];
+      const cloudCompletedLessons = Array.isArray(data.completedLessonIds)
+        ? (data.completedLessonIds as string[]).slice(0, 500)
+        : [];
+      const cloudAchievements = Array.isArray(data.unlockedAchievementIds)
+        ? (data.unlockedAchievementIds as string[]).slice(0, 100)
+        : [];
+      const cloudMilestones = Array.isArray(data.claimedRewardMilestones)
+        ? (data.claimedRewardMilestones as number[]).slice(0, 40)
+        : [];
+
+      const cloudScores = sanitizeNumberMap(data.lessonQuizScores, 200, 0, 100);
+      const localScores = sanitizeNumberMap(profile.lessonQuizScores, 200, 0, 100);
+      const cloudSessions = sanitizeNumberMap(data.lessonSessionProgress, 200, 0, 99);
+      const localSessions = sanitizeNumberMap(profile.lessonSessionProgress, 200, 0, 99);
+      const cloudLastLesson = sanitizeStringMap(data.lastLessonBySubSkill, 60, 80);
+      const localLastLesson = sanitizeStringMap(profile.lastLessonBySubSkill, 60, 80);
+      const cloudChecklist = sanitizeChecklistMap(data.questChecklist, 100);
+      const localChecklist = sanitizeChecklistMap(profile.questChecklist, 100);
+      const mergedChecklist: Record<string, string[]> = { ...cloudChecklist };
+      for (const [qid, reqs] of Object.entries(localChecklist)) {
+        mergedChecklist[qid] = Array.from(new Set([...(mergedChecklist[qid] ?? []), ...reqs])).slice(0, 30);
+      }
+
+      const cloudProjects = sanitizePortfolioProjects(data.portfolioProjects);
+      const localProjects = sanitizePortfolioProjects(profile.portfolioProjects);
+      const projectById = new Map<string, (typeof cloudProjects)[number]>();
+      for (const proj of [...localProjects, ...cloudProjects]) {
+        if (!projectById.has(proj.id)) {
+          projectById.set(proj.id, proj);
+        }
+      }
+
+      const cloudMemory = sanitizeLearningMemory(data.learningMemory);
+      const localMemory = sanitizeLearningMemory(profile.learningMemory);
+      let mergedMemory: LearnerProfile['learningMemory'] | undefined;
+      if (cloudMemory || localMemory) {
+        mergedMemory = {
+          understoodTopics: Array.from(
+            new Set([
+              ...(cloudMemory?.understoodTopics ?? []),
+              ...(localMemory?.understoodTopics ?? []),
+            ])
+          ).slice(0, 20),
+          needsReviewTopics: Array.from(
+            new Set([
+              ...(cloudMemory?.needsReviewTopics ?? []),
+              ...(localMemory?.needsReviewTopics ?? []),
+            ])
+          ).slice(0, 20),
+          learningGoals: Array.from(
+            new Set([
+              ...(cloudMemory?.learningGoals ?? []),
+              ...(localMemory?.learningGoals ?? []),
+            ])
+          ).slice(0, 10),
+        };
+        const nextStep = localMemory?.recommendedNextStep || cloudMemory?.recommendedNextStep;
+        if (nextStep) mergedMemory.recommendedNextStep = nextStep;
+        const summary = localMemory?.lastCoachSummary || cloudMemory?.lastCoachSummary;
+        if (summary) mergedMemory.lastCoachSummary = summary;
+        const memUpdatedAt = localMemory?.updatedAt || cloudMemory?.updatedAt;
+        if (memUpdatedAt) mergedMemory.updatedAt = memUpdatedAt;
+      }
+
       return {
         ...profile,
         displayName:
@@ -87,43 +339,75 @@ export async function ensureFirestoreUserProfile(
         headline: typeof data.headline === 'string' ? data.headline : profile.headline,
         bio: typeof data.bio === 'string' ? data.bio : profile.bio,
         avatarUrl: typeof data.avatarUrl === 'string' ? data.avatarUrl : profile.avatarUrl,
-        preferredLanguage: normalizeLearningLanguage(data.preferredLanguage),
+        preferredLanguage: normalizeLearningLanguage(profile.preferredLanguage ?? data.preferredLanguage),
         selectedCategoryId:
-          typeof data.selectedCategoryId === 'string' && data.selectedCategoryId
+          profile.selectedCategoryId ||
+          (typeof data.selectedCategoryId === 'string' && data.selectedCategoryId
             ? (data.selectedCategoryId as SkillCategoryId)
-            : profile.selectedCategoryId,
-        onboardingCompleted: Boolean(data.onboardingCompleted),
-        xp: typeof data.xp === 'number' ? data.xp : profile.xp,
-        streakDays: typeof data.streakDays === 'number' ? data.streakDays : profile.streakDays,
-        repairedDaysCount:
-          typeof data.repairedDaysCount === 'number' ? data.repairedDaysCount : profile.repairedDaysCount ?? 0,
+            : undefined),
+        activeSubSkillId:
+          profile.activeSubSkillId ||
+          (typeof data.activeSubSkillId === 'string' && data.activeSubSkillId
+            ? data.activeSubSkillId
+            : undefined),
+        onboardingCompleted: Boolean(
+          profile.onboardingCompleted ||
+            data.onboardingCompleted ||
+            cloudCompletedPaths.length > 0 ||
+            cloudCompletedLessons.length > 0 ||
+            (typeof data.xp === 'number' && data.xp > 0)
+        ),
+        xp: Math.max(typeof data.xp === 'number' ? data.xp : 0, profile.xp),
+        skillTokens: Math.max(
+          typeof data.skillTokens === 'number' ? Math.max(0, data.skillTokens) : 0,
+          profile.skillTokens ?? 0
+        ),
+        miningStreakDays: Math.max(
+          typeof data.miningStreakDays === 'number' ? Math.max(0, data.miningStreakDays) : 0,
+          profile.miningStreakDays ?? 0
+        ),
+        lastMiningClaimDate:
+          typeof data.lastMiningClaimDate === 'string' && data.lastMiningClaimDate
+            ? data.lastMiningClaimDate
+            : profile.lastMiningClaimDate,
+        miningPowerLevel: Math.max(
+          typeof data.miningPowerLevel === 'number' ? Math.max(1, data.miningPowerLevel) : 1,
+          profile.miningPowerLevel ?? 1
+        ),
+        tokenHistory: Array.isArray(data.tokenHistory) && data.tokenHistory.length >= (profile.tokenHistory?.length ?? 0)
+          ? (data.tokenHistory as LearnerProfile['tokenHistory'])?.slice(0, 50)
+          : (profile.tokenHistory ?? []),
+        streakDays: Math.max(typeof data.streakDays === 'number' ? data.streakDays : 0, profile.streakDays),
+        repairedDaysCount: Math.max(
+          typeof data.repairedDaysCount === 'number' ? data.repairedDaysCount : 0,
+          profile.repairedDaysCount ?? 0
+        ),
         lastDailyClaimDate:
-          typeof data.lastDailyClaimDate === 'string'
+          typeof data.lastDailyClaimDate === 'string' && data.lastDailyClaimDate
             ? data.lastDailyClaimDate
             : profile.lastDailyClaimDate,
         weeklyGoalXp:
           typeof data.weeklyGoalXp === 'number' ? data.weeklyGoalXp : profile.weeklyGoalXp,
-        weeklyEarnedXp:
-          typeof data.weeklyEarnedXp === 'number' ? data.weeklyEarnedXp : profile.weeklyEarnedXp,
-        enrolledPathIds: Array.isArray(data.enrolledPathIds)
-          ? (data.enrolledPathIds as string[]).slice(0, 60)
-          : profile.enrolledPathIds,
-        completedQuestIds: Array.isArray(data.completedQuestIds)
-          ? (data.completedQuestIds as string[]).slice(0, 200)
-          : profile.completedQuestIds,
-        completedLessonIds: Array.isArray(data.completedLessonIds)
-          ? (data.completedLessonIds as string[]).slice(0, 500)
-          : profile.completedLessonIds,
-        unlockedAchievementIds: Array.isArray(data.unlockedAchievementIds)
-          ? (data.unlockedAchievementIds as string[]).slice(0, 100)
-          : profile.unlockedAchievementIds,
-        claimedRewardMilestones: Array.isArray(data.claimedRewardMilestones)
-          ? (data.claimedRewardMilestones as number[]).slice(0, 40)
-          : profile.claimedRewardMilestones,
-        weeklyDays: Array.isArray(data.weeklyDays)
+        weeklyEarnedXp: Math.max(
+          typeof data.weeklyEarnedXp === 'number' ? data.weeklyEarnedXp : 0,
+          profile.weeklyEarnedXp
+        ),
+        enrolledPathIds: Array.from(new Set([...cloudCompletedPaths, ...(profile.enrolledPathIds ?? [])])).slice(0, 60),
+        completedQuestIds: Array.from(new Set([...cloudCompletedQuests, ...(profile.completedQuestIds ?? [])])).slice(0, 200),
+        completedLessonIds: Array.from(new Set([...cloudCompletedLessons, ...(profile.completedLessonIds ?? [])])).slice(0, 500),
+        lessonQuizScores: mergeNumberMapsMax(cloudScores, localScores, 200),
+        lessonSessionProgress: mergeNumberMapsMax(cloudSessions, localSessions, 200),
+        lastLessonBySubSkill: { ...cloudLastLesson, ...localLastLesson },
+        questChecklist: mergedChecklist,
+        portfolioProjects: Array.from(projectById.values()).slice(0, 40),
+        assessmentResult: profile.assessmentResult ?? sanitizeAssessmentResult(data.assessmentResult),
+        learningMemory: mergedMemory,
+        unlockedAchievementIds: Array.from(new Set([...cloudAchievements, ...(profile.unlockedAchievementIds ?? [])])).slice(0, 100),
+        claimedRewardMilestones: Array.from(new Set([...cloudMilestones, ...(profile.claimedRewardMilestones ?? [])])).slice(0, 40),
+        weeklyDays: Array.isArray(data.weeklyDays) && data.weeklyDays.length > 0
           ? (data.weeklyDays as LearnerProfile['weeklyDays']).slice(0, 7)
           : profile.weeklyDays,
-        skillsProgress: Array.isArray(data.skillsProgress)
+        skillsProgress: Array.isArray(data.skillsProgress) && data.skillsProgress.length >= profile.skillsProgress.length
           ? (data.skillsProgress as LearnerProfile['skillsProgress']).slice(0, 40)
           : profile.skillsProgress,
       };
@@ -148,10 +432,11 @@ function buildFirestoreUserPayload(
   isCreate = false
 ): Record<string, unknown> {
   const email = (extra?.email ?? auth.currentUser?.email ?? '').slice(0, 200);
-  const displayName = (profile.displayName || auth.currentUser?.displayName || 'SkillQuest Learner')
-    .trim()
-    .slice(0, 100);
-  const handle = (profile.handle || 'learner').trim().slice(0, 64);
+  const displayName =
+    (profile.displayName || auth.currentUser?.displayName || 'SkillQuest Learner')
+      .trim()
+      .slice(0, 100) || 'SkillQuest Learner';
+  const handle = (profile.handle || 'learner').trim().slice(0, 64) || 'learner';
 
   const base: Record<string, unknown> = {
     uid,
@@ -165,27 +450,78 @@ function buildFirestoreUserPayload(
     piUsername: (extra?.piUsername || '').slice(0, 64),
     preferredLanguage: normalizeLearningLanguage(profile.preferredLanguage),
     selectedCategoryId: (profile.selectedCategoryId || '').slice(0, 64),
+    activeSubSkillId: (profile.activeSubSkillId || '').slice(0, 80),
     onboardingCompleted: Boolean(profile.onboardingCompleted),
-    xp: Math.max(0, Math.min(10000000, Math.round(profile.xp))),
-    streakDays: Math.max(0, Math.min(10000, Math.round(profile.streakDays))),
-    repairedDaysCount: Math.max(0, Math.min(10000, Math.round(profile.repairedDaysCount ?? 0))),
+    xp: safeInt(profile.xp, 0, 0, 10000000),
+    skillTokens: safeInt(profile.skillTokens, 0, 0, 10000000),
+    miningStreakDays: safeInt(profile.miningStreakDays, 0, 0, 10000),
+    lastMiningClaimDate: (profile.lastMiningClaimDate || '').slice(0, 20),
+    miningPowerLevel: safeInt(profile.miningPowerLevel, 1, 1, 1000),
+    tokenHistory: (profile.tokenHistory ?? []).slice(0, 50).map((tx) => ({
+      id: String(tx.id || '').slice(0, 64),
+      amount: safeInt(tx.amount, 0, 0, 100000),
+      source: String(tx.source || 'mining').slice(0, 24),
+      label: String(tx.label || '').slice(0, 120),
+      createdAt: String(tx.createdAt || '').slice(0, 40),
+    })),
+    streakDays: safeInt(profile.streakDays, 0, 0, 10000),
+    repairedDaysCount: safeInt(profile.repairedDaysCount, 0, 0, 10000),
     lastDailyClaimDate: (profile.lastDailyClaimDate || '').slice(0, 20),
-    weeklyGoalXp: Math.max(0, Math.min(100000, Math.round(profile.weeklyGoalXp))),
-    weeklyEarnedXp: Math.max(0, Math.min(1000000, Math.round(profile.weeklyEarnedXp))),
-    enrolledPathIds: (profile.enrolledPathIds ?? []).slice(0, 60),
-    completedQuestIds: (profile.completedQuestIds ?? []).slice(0, 200),
-    completedLessonIds: (profile.completedLessonIds ?? []).slice(0, 500),
-    unlockedAchievementIds: (profile.unlockedAchievementIds ?? []).slice(0, 100),
-    claimedRewardMilestones: (profile.claimedRewardMilestones ?? []).slice(0, 40),
-    weeklyDays: (profile.weeklyDays ?? []).slice(0, 7),
-    skillsProgress: (profile.skillsProgress ?? []).slice(0, 40),
+    weeklyGoalXp: safeInt(profile.weeklyGoalXp, 350, 0, 100000),
+    weeklyEarnedXp: safeInt(profile.weeklyEarnedXp, 0, 0, 1000000),
+    enrolledPathIds: (profile.enrolledPathIds ?? [])
+      .filter((s): s is string => typeof s === 'string')
+      .map((s) => s.slice(0, 120))
+      .slice(0, 60),
+    completedQuestIds: (profile.completedQuestIds ?? [])
+      .filter((s): s is string => typeof s === 'string')
+      .map((s) => s.slice(0, 120))
+      .slice(0, 200),
+    completedLessonIds: (profile.completedLessonIds ?? [])
+      .filter((s): s is string => typeof s === 'string')
+      .map((s) => s.slice(0, 120))
+      .slice(0, 500),
+    lessonQuizScores: sanitizeNumberMap(profile.lessonQuizScores, 200, 0, 100),
+    lessonSessionProgress: sanitizeNumberMap(profile.lessonSessionProgress, 200, 0, 99),
+    lastLessonBySubSkill: sanitizeStringMap(profile.lastLessonBySubSkill, 60, 80),
+    questChecklist: sanitizeChecklistMap(profile.questChecklist, 100),
+    portfolioProjects: sanitizePortfolioProjects(profile.portfolioProjects),
+    unlockedAchievementIds: (profile.unlockedAchievementIds ?? [])
+      .filter((s): s is string => typeof s === 'string')
+      .map((s) => s.slice(0, 120))
+      .slice(0, 100),
+    claimedRewardMilestones: (profile.claimedRewardMilestones ?? [])
+      .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+      .slice(0, 40),
+    weeklyDays: (profile.weeklyDays ?? []).slice(0, 7).map((d) => ({
+      day: String(d?.day || '').slice(0, 24),
+      minutes: safeInt(d?.minutes, 0, 0, 10000),
+      completed: Boolean(d?.completed),
+    })),
+    skillsProgress: (profile.skillsProgress ?? []).slice(0, 40).map((s) => ({
+      skillName: String(s?.skillName || '').slice(0, 100),
+      categoryId: String(s?.categoryId || 'programming-software').slice(0, 64),
+      proficiency: safeInt(s?.proficiency, 0, 0, 100),
+      questsCompleted: safeInt(s?.questsCompleted, 0, 0, 10000),
+    })),
     updatedAt: serverTimestamp(),
   };
+
+  if (profile.assessmentResult) {
+    const cleanAssessment = sanitizeAssessmentResult(profile.assessmentResult);
+    if (cleanAssessment) {
+      base.assessmentResult = cleanAssessment;
+    }
+  }
+  const cleanMem = sanitizeLearningMemory(profile.learningMemory);
+  if (cleanMem) {
+    base.learningMemory = cleanMem;
+  }
 
   if (isCreate) {
     base.createdAt = serverTimestamp();
   }
-  return base;
+  return stripUndefinedDeep(base);
 }
 
 export async function syncLearnerProfileToFirestore(
@@ -210,8 +546,13 @@ export async function syncLearnerProfileToFirestore(
     await updateDoc(docRef, updateFields);
   } catch (error) {
     // If doc doesn't exist yet, create cleanly
+    const code = (error as { code?: string })?.code ?? '';
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.toLowerCase().includes('not-found') || msg.toLowerCase().includes('no document')) {
+    if (
+      code === 'not-found' ||
+      msg.toLowerCase().includes('not-found') ||
+      msg.toLowerCase().includes('no document')
+    ) {
       try {
         await setDoc(docRef, buildFirestoreUserPayload(uid, profile, extra, true));
         return;
@@ -236,9 +577,9 @@ export async function recordCheckInToFirestore(
     await setDoc(doc(db, 'users', uid, 'checkins', docId), {
       userId: uid,
       dateKey: entry.dateKey,
-      dayLabel: entry.dayLabel.slice(0, 24),
+      dayLabel: entry.dayLabel.trim().slice(0, 24) || 'Today',
       status: entry.status,
-      xpEarned: Math.max(0, Math.min(10000, Math.round(entry.xpEarned))),
+      xpEarned: safeInt(entry.xpEarned, 0, 0, 10000),
       adId: (entry.adId || '').slice(0, 128),
       createdAt: serverTimestamp(),
     });
@@ -274,7 +615,7 @@ export async function createOrCompletePaymentInFirestore(
       userId: uid,
       paymentId: cleanPayId,
       amountPi: payment.amountPi,
-      memo: payment.memo.slice(0, 240),
+      memo: payment.memo.trim().slice(0, 240) || 'SkillQuest Pi Payment',
       status: payment.status,
       txid: (payment.txid || '').slice(0, 160),
       benefit: payment.benefit,
@@ -298,10 +639,10 @@ export async function addNotificationToFirestore(
   try {
     await setDoc(doc(db, 'users', uid, 'notifications', docId), {
       userId: uid,
-      title: notif.title.slice(0, 140),
-      body: notif.body.slice(0, 400),
+      title: notif.title.trim().slice(0, 140) || 'SkillQuest Update',
+      body: notif.body.trim().slice(0, 400) || 'Progress updated.',
       category: notif.category,
-      read: notif.read,
+      read: Boolean(notif.read),
       createdAt: serverTimestamp(),
     });
   } catch (error) {
@@ -354,6 +695,7 @@ export function subscribeUserNotifications(
       onData(list);
     },
     (error) => {
+      if (!auth.currentUser || auth.currentUser.uid !== uid) return;
       handleFirestoreError(error, OperationType.LIST, path);
     }
   );

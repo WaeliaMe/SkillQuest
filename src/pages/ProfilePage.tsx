@@ -27,6 +27,7 @@ import {
 } from '../data/catalog';
 import { getUiCopy } from '../lib/i18n';
 import { translateTriOrMulti } from '../lib/languages';
+import { buildPiNetProfileUrl, copyTextSafely } from '../lib/shareLinks';
 
 const RANK_TIER_SHOWCASE = [
   { sampleLevel: 1, minLevel: 1 },
@@ -41,7 +42,6 @@ export function ProfilePage() {
     profile,
     levelInfo,
     preferredLanguage,
-    switchPersona,
     resetCurrentProfile,
     navigate,
     showToast,
@@ -56,10 +56,10 @@ export function ProfilePage() {
   const completedQuests = QUESTS.filter((q) => profile.completedQuestIds.includes(q.id)).map((q) =>
     getLocalizedQuest(q, preferredLanguage)
   );
-  const shareUrl = `https://skillquest.app/u/${profile.handle}`;
+  const shareUrl = buildPiNetProfileUrl(profile.handle);
 
   const handleCopyShareLink = () => {
-    navigator.clipboard?.writeText(shareUrl);
+    void copyTextSafely(shareUrl);
     showToast(
       t({
         en: 'Portfolio link copied',
@@ -81,7 +81,7 @@ export function ProfilePage() {
       `${profile.portfolioProjects.map((p) => p.title).join('; ') || t({ en: 'In progress', ar: 'قيد التنفيذ', fr: 'En cours', es: 'En progreso', de: 'In Bearbeitung', tr: 'Devam ediyor' })}`,
       `${shareUrl}`,
     ].join('\n');
-    navigator.clipboard?.writeText(summaryText);
+    void copyTextSafely(summaryText);
     showToast(
       t({
         en: 'Shareable summary copied',
@@ -143,6 +143,10 @@ export function ProfilePage() {
               <span className="font-mono-num tabular-nums">
                 {profile.xp.toLocaleString()} {ui.common.xp}
               </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-num tabular-nums text-[#7DD3FC]">
+                {(profile.skillTokens ?? 0).toLocaleString()} {ui.common.sqt}
+              </span>
             </div>
             <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#F3F4F6] text-balance">
               {profile.displayName}
@@ -152,58 +156,8 @@ export function ProfilePage() {
           </div>
         </div>
 
-        {/* Demo Controls + Share Actions */}
+        {/* Share & Account Actions */}
         <div className="flex flex-col items-start lg:items-end gap-3 shrink-0">
-          <div
-            role="group"
-            aria-label={t({
-              en: 'Demo persona switcher',
-              ar: 'مبدّل الملف التجريبي',
-              fr: 'Sélecteur de profil démo',
-              es: 'Selector de perfil demo',
-              de: 'Demoprofil-Umschalter',
-              tr: 'Demo profil seçici',
-            })}
-            className="sq-tab-group"
-          >
-            <button
-              type="button"
-              onClick={() => switchPersona('experienced')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                profile.personaId === 'experienced'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              {t({
-                en: 'Experienced (Lv.4)',
-                ar: 'متقدّم (Lv.4)',
-                fr: 'Expérimenté (Niv.4)',
-                es: 'Avanzado (Nv.4)',
-                de: 'Erfahren (Lv.4)',
-                tr: 'Deneyimli (Sv.4)',
-              })}
-            </button>
-            <button
-              type="button"
-              onClick={() => switchPersona('fresh')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                profile.personaId === 'fresh'
-                  ? 'sq-btn-primary text-white'
-                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              {t({
-                en: 'Fresh Start (Lv.1)',
-                ar: 'بداية جديدة (Lv.1)',
-                fr: 'Débutant (Niv.1)',
-                es: 'Inicio fresco (Nv.1)',
-                de: 'Neustart (Lv.1)',
-                tr: 'Yeni Başlangıç (Sv.1)',
-              })}
-            </button>
-          </div>
-
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -228,7 +182,16 @@ export function ProfilePage() {
               className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#8B5CF6]/25 bg-[#0D1322] hover:border-[#8B5CF6]/60 text-xs font-medium text-[#9CA3AF] hover:text-[#F3F4F6] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{ui.common.resetDemo}</span>
+              <span>
+                {t({
+                  en: 'Reset Progress',
+                  ar: 'إعادة تعيين التقدّم',
+                  fr: 'Réinitialiser',
+                  es: 'Restablecer',
+                  de: 'Zurücksetzen',
+                  tr: 'Sıfırla',
+                })}
+              </span>
             </button>
           </div>
         </div>

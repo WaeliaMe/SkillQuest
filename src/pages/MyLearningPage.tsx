@@ -54,8 +54,6 @@ export function MyLearningPage() {
       .filter((s): s is NonNullable<typeof s> => Boolean(s));
   }, [preferredLanguage, profile.activeSubSkillId, profile.lastLessonBySubSkill]);
 
-  const hrsLabel = t({ en: 'hrs', ar: 'ساعة', fr: 'h', es: 'h', de: 'Std.', tr: 'saat' });
-
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-8">
       <section className="relative rounded-3xl overflow-hidden border border-[#38BDF8]/25 bg-[#080D1F] p-5 sm:p-7 shadow-[0_20px_50px_-24px_rgba(56,189,248,0.28)]">
@@ -265,7 +263,10 @@ export function MyLearningPage() {
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
                         <KitCategoryBadge categoryId={path.categoryId} />
                         <KitDifficultyBadge difficulty={path.difficulty} />
-                        <KitStatChip icon="clock" label={`${path.estimatedHours} ${hrsLabel}`} />
+                        <KitStatChip
+                          icon="target"
+                          label={`${pathQuests.length} ${ui.common.questsLabel}`}
+                        />
                       </div>
                       <h2 className="font-display text-xl font-bold text-[#F3F4F6]">
                         {path.title}
@@ -343,7 +344,7 @@ export function MyLearningPage() {
                                 de: `Schritt 0${idx + 1}`,
                                 tr: `Adım 0${idx + 1}`,
                               })}{' '}
-                              · {quest.estimatedMinutes} {ui.common.minutes} ·{' '}
+                              · {quest.requirements.length} {ui.classroom.stepsLabel} ·{' '}
                               <span className="text-[#B6F36A] font-mono-num">
                                 +{quest.xpReward} {ui.common.xp}
                               </span>

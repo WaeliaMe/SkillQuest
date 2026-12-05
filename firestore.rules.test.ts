@@ -15,4 +15,6 @@ export const DIRTY_DOZEN_CASES = [
   { name: 'mutate_terminal_payment', path: 'users/owner_uid/payments/p1', status: 'completed', expected: 'PERMISSION_DENIED' },
   { name: 'blanket_list_users', path: 'users', operation: 'list', expected: 'PERMISSION_DENIED' },
   { name: 'unauth_notification_write', path: 'users/owner_uid/notifications/n1', auth: null, expected: 'PERMISSION_DENIED' },
+  { name: 'negative_sqt_tamper', path: 'users/owner_uid', payload: { skillTokens: -100 }, expected: 'PERMISSION_DENIED' },
+  { name: 'oversized_token_history', path: 'users/owner_uid', field: 'tokenHistory', length: 55, expected: 'PERMISSION_DENIED' },
 ] as const;

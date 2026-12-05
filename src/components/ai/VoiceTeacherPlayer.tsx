@@ -36,6 +36,7 @@ interface VoiceTeacherPlayerProps {
   autoPlayNonce?: number;
   compact?: boolean;
   dockMode?: boolean;
+  minimalFullscreenMode?: boolean;
   rightActions?: React.ReactNode;
   hideTranscriptBox?: boolean;
   showWaveform?: boolean;
@@ -61,6 +62,7 @@ export function VoiceTeacherPlayer({
   autoPlayNonce = 0,
   compact = false,
   dockMode = false,
+  minimalFullscreenMode = false,
   rightActions,
   captionsOpen = false,
   onToggleCaptions,
@@ -78,6 +80,8 @@ export function VoiceTeacherPlayer({
 
   const [status, setStatus] = useState<EnginePlaybackStatus>('idle');
   const [speed, setSpeed] = useState<VoiceSpeed>(() => getDefaultSpeedForLanguage(language));
+  const speedRef = useRef<VoiceSpeed>(speed);
+  speedRef.current = speed;
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [progressRatio, setProgressRatio] = useState(0);
@@ -167,6 +171,7 @@ export function VoiceTeacherPlayer({
   // Apply per-language default speed (Arabic 1.15x, English 1x, others 1.1x)
   useEffect(() => {
     const nextDefault = getDefaultSpeedForLanguage(language);
+    speedRef.current = nextDefault;
     setSpeed(nextDefault);
     engineRef.current?.setSpeed(nextDefault);
   }, [language]);
@@ -181,16 +186,17 @@ export function VoiceTeacherPlayer({
     setDurationSec(0);
 
     if (!autoPlay || wordPlan.words.length === 0) {
+      lastPlayKeyRef.current = null;
       engine.stop(true);
       return;
     }
 
     const key = `${text}::${language}::${autoPlayNonce}`;
     if (lastPlayKeyRef.current === key) return;
-    lastPlayKeyRef.current = key;
 
-    const effectiveSpeed = getDefaultSpeedForLanguage(language);
+    const effectiveSpeed = speedRef.current;
     const tId = window.setTimeout(() => {
+      lastPlayKeyRef.current = key;
       void engine.play(text, language, {
         speed: effectiveSpeed,
         volume: effectiveVolume,
@@ -296,6 +302,77 @@ export function VoiceTeacherPlayer({
     void engineRef.current?.seek(ratio);
   };
 
+  if (minimalFullscreenMode) {
+    return (
+      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 rounded-full border border-white/15 bg-[#0A0F24]/90 px-3 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+        <button
+          type="button"
+          disabled={status === 'loading'}
+          onClick={handlePlayPause}
+          aria-label={status === 'playing' ? 'Pause voice' : 'Play voice'}
+          className={`h-8 min-w-[34px] px-2.5 rounded-full sq-btn-primary text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-55 shrink-0 ${
+            status === 'blocked' ? 'ring-2 ring-[#B6F36A]' : ''
+          }`}
+        >
+          {status === 'loading' ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+          ) : status === 'playing' ? (
+            <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+          ) : (
+            <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+          )}
+          {status === 'blocked' && (
+            <span>
+              {translateTriOrMulti(language, {
+                en: 'Enable',
+                ar: 'تشغيل',
+                fr: 'Activer',
+                es: 'Activar',
+                de: 'Ton an',
+                tr: 'Sesi Aç',
+              })}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleReplay}
+          aria-label="Replay"
+          className="h-8 w-8 rounded-full border border-white/15 bg-white/5 hover:border-[#8B5CF6]/60 text-[#E5E7EB] inline-flex items-center justify-center shrink-0"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleToggleMute}
+          aria-label={isMuted || volume === 0 ? 'Unmute voice' : 'Mute voice'}
+          className="h-8 w-8 rounded-full border border-white/15 bg-white/5 text-[#C4B5FD] hover:text-[#B6F36A] inline-flex items-center justify-center shrink-0"
+        >
+          {isMuted || volume === 0 ? (
+            <VolumeX className="w-3.5 h-3.5 text-rose-300" aria-hidden="true" />
+          ) : (
+            <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+        </button>
+
+        {rightActions}
+
+        {onToggleFullscreen && (
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            aria-label="Exit fullscreen"
+            className="h-8 w-8 rounded-full border border-white/15 bg-white/5 hover:border-[#B6F36A]/60 text-[#DDD6FE] inline-flex items-center justify-center shrink-0"
+          >
+            <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       className={
@@ -304,24 +381,24 @@ export function VoiceTeacherPlayer({
           : 'rounded-2xl border border-[#8B5CF6]/35 bg-[#0A0F24]/95 px-3 py-2 space-y-1.5'
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 sm:gap-2">
         {/* Clean Single-Voice Audio Controls */}
-        <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
           <button
             type="button"
             disabled={status === 'loading'}
             onClick={handlePlayPause}
             aria-label={status === 'playing' ? 'Pause voice' : 'Play voice'}
-            className={`h-10 min-w-[40px] px-3 rounded-full sq-btn-primary text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-55 whitespace-nowrap shrink-0 shadow-[0_0_18px_-4px_rgba(139,92,246,0.8)] ${
+            className={`h-8 sm:h-10 min-w-[34px] sm:min-w-[40px] px-2.5 sm:px-3 rounded-full sq-btn-primary text-white text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-55 whitespace-nowrap shrink-0 shadow-[0_0_18px_-4px_rgba(139,92,246,0.8)] ${
               status === 'blocked' ? 'ring-2 ring-[#B6F36A]' : ''
             }`}
           >
             {status === 'loading' ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" aria-hidden="true" />
             ) : status === 'playing' ? (
-              <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
+              <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" aria-hidden="true" />
             ) : (
-              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" aria-hidden="true" />
             )}
             {(status === 'blocked' || status === 'loading' || !compact) && (
               <span className={status === 'blocked' ? 'inline' : 'hidden sm:inline'}>
@@ -373,11 +450,11 @@ export function VoiceTeacherPlayer({
             )}
           </button>
 
-          <span className="font-mono-num text-[11px] text-[#E5E7EB] whitespace-nowrap shrink-0 tabular-nums">
+          <span className="font-mono-num text-[10px] sm:text-[11px] text-[#E5E7EB] whitespace-nowrap shrink-0 tabular-nums">
             {formatAudioClock(currentTimeSec)} / {formatAudioClock(displayedTotal)}
           </span>
 
-          <div className="flex-1 min-w-[64px] flex items-center">
+          <div className="flex-1 min-w-[44px] flex items-center">
             <input
               type="range"
               min={0}
@@ -393,23 +470,23 @@ export function VoiceTeacherPlayer({
             type="button"
             onClick={handleSpeedCycle}
             aria-label="Speaking speed"
-            className="min-h-[36px] px-2.5 rounded-full border border-white/10 bg-[#121936] hover:border-[#B6F36A]/60 font-mono-num text-[11px] font-bold text-[#DDD6FE] whitespace-nowrap shrink-0 tabular-nums"
+            className="min-h-[30px] sm:min-h-[36px] px-2 sm:px-2.5 rounded-full border border-white/10 bg-[#121936] hover:border-[#B6F36A]/60 font-mono-num text-[10px] sm:text-[11px] font-bold text-[#DDD6FE] whitespace-nowrap shrink-0 tabular-nums"
           >
             {speed}x
           </button>
 
           {!compact && (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0D1328] px-2 py-1 min-h-[36px] shrink-0">
+            <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[#0D1328] px-1.5 sm:px-2 py-0.5 sm:py-1 min-h-[30px] sm:min-h-[36px] shrink-0">
               <button
                 type="button"
                 onClick={handleToggleMute}
                 aria-label={isMuted || volume === 0 ? 'Unmute voice' : 'Mute voice'}
-                className="text-[#C4B5FD] hover:text-[#B6F36A] transition-colors"
+                className="text-[#C4B5FD] hover:text-[#B6F36A] transition-colors inline-flex items-center justify-center"
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="w-4 h-4 text-rose-300" aria-hidden="true" />
+                  <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-300" aria-hidden="true" />
                 ) : (
-                  <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
                 )}
               </button>
               <input
@@ -436,7 +513,7 @@ export function VoiceTeacherPlayer({
               de: 'Wiederholen',
               tr: 'Tekrarla',
             })}
-            className="min-h-[36px] min-w-[36px] rounded-full border border-white/10 bg-[#121933] hover:border-[#8B5CF6]/60 text-[#D1D5DB] inline-flex items-center justify-center shrink-0"
+            className="min-h-[30px] min-w-[30px] sm:min-h-[36px] sm:min-w-[36px] rounded-full border border-white/10 bg-[#121933] hover:border-[#8B5CF6]/60 text-[#D1D5DB] inline-flex items-center justify-center shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -454,7 +531,7 @@ export function VoiceTeacherPlayer({
                 de: 'Stoppen',
                 tr: 'Durdur',
               })}
-              className="min-h-[36px] min-w-[36px] rounded-full border border-rose-400/40 bg-rose-500/15 text-rose-200 inline-flex items-center justify-center shrink-0"
+              className="min-h-[30px] min-w-[30px] sm:min-h-[36px] sm:min-w-[36px] rounded-full border border-rose-400/40 bg-rose-500/15 text-rose-200 inline-flex items-center justify-center shrink-0"
             >
               <Square className="w-3 h-3 fill-current" aria-hidden="true" />
             </button>
@@ -465,7 +542,7 @@ export function VoiceTeacherPlayer({
               type="button"
               onClick={onToggleCaptions}
               aria-expanded={captionsOpen}
-              className={`min-h-[36px] px-2.5 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+              className={`min-h-[30px] sm:min-h-[36px] px-2 sm:px-2.5 rounded-full border text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
                 captionsOpen
                   ? 'border-[#B6F36A]/60 bg-[#B6F36A]/15 text-[#B6F36A]'
                   : 'border-white/10 bg-[#121933] text-[#DDD6FE] hover:border-[#8B5CF6]/60'
@@ -481,7 +558,7 @@ export function VoiceTeacherPlayer({
               type="button"
               onClick={onToggleFullscreen}
               aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              className="min-h-[36px] min-w-[36px] rounded-full border border-white/10 bg-[#121933] text-[#DDD6FE] inline-flex items-center justify-center shrink-0"
+              className="min-h-[30px] min-w-[30px] sm:min-h-[36px] sm:min-w-[36px] rounded-full border border-white/10 bg-[#121933] text-[#DDD6FE] inline-flex items-center justify-center shrink-0"
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
@@ -489,7 +566,7 @@ export function VoiceTeacherPlayer({
         </div>
 
         {rightActions && (
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 shrink-0">
+          <div className="w-full lg:w-auto flex flex-wrap items-center justify-between lg:justify-end gap-1 sm:gap-2 shrink-0">
             {rightActions}
           </div>
         )}

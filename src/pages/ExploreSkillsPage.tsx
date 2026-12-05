@@ -162,8 +162,6 @@ export function ExploreSkillsPage() {
     });
   }, [difficultyFilter, exploreCategoryFilter, preferredLanguage, searchQuery]);
 
-  const hrsShort = t({ en: 'h', ar: 'س', fr: 'h', es: 'h', de: 'Std.', tr: 'sa' });
-
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 space-y-8">
       {/* Header */}
@@ -469,7 +467,10 @@ export function ExploreSkillsPage() {
                           </div>
                         </div>
 
-                        <KitStatChip icon="clock" label={`${sub.estimatedHours}${hrsShort}`} />
+                        <KitStatChip
+                          icon="learn-books"
+                          label={`${progress.totalCount} ${ui.common.lessons}`}
+                        />
                       </div>
 
                       <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed">
@@ -632,7 +633,10 @@ export function ExploreSkillsPage() {
                       </GamificationIconContainer>
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
                         <KitDifficultyBadge difficulty={path.difficulty} />
-                        <KitStatChip icon="clock" label={`${path.estimatedHours}${hrsShort}`} />
+                        <KitStatChip
+                          icon="target"
+                          label={`${path.questIds.length} ${ui.common.questsLabel}`}
+                        />
                       </div>
                     </div>
 

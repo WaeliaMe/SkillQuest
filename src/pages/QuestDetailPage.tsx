@@ -26,6 +26,7 @@ import {
 import { getLocalizedCategories } from '../data/taxonomy';
 import { getUiCopy } from '../lib/i18n';
 import { translateTriOrMulti } from '../lib/languages';
+import { buildPiNetDeliverableUrl } from '../lib/shareLinks';
 import type { LearningLanguage } from '../types/skillquest';
 
 export function QuestDetailPage() {
@@ -114,7 +115,7 @@ export function QuestDetailPage() {
     }
 
     const safeUrl =
-      deliverableUrl.trim() || `https://portfolio.skillquest.demo/${profile.personaId}/${quest.id}`;
+      deliverableUrl.trim() || buildPiNetDeliverableUrl(profile.handle, quest.id);
 
     setIsSubmitting(true);
     try {
@@ -167,7 +168,10 @@ export function QuestDetailPage() {
           <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
             <KitCategoryBadge categoryId={quest.categoryId} />
             <KitDifficultyBadge difficulty={quest.difficulty} />
-            <KitStatChip icon="clock" label={`${quest.estimatedMinutes} ${ui.common.minutes}`} />
+            <KitStatChip
+              icon="quest-checklist"
+              label={`${quest.requirements.length} ${ui.classroom.stepsLabel}`}
+            />
             <KitStatChip icon="sq-emblem-3d" label={`+${quest.xpReward} ${ui.common.xp}`} tone="lime" />
             {path && (
               <span className="text-[#9CA3AF]">

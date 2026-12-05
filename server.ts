@@ -282,8 +282,8 @@ async function generateTutorContentWithRetry(
           systemInstruction,
           responseMimeType: 'application/json',
           responseSchema,
-          maxOutputTokens: 2800,
-          abortSignal: AbortSignal.timeout(isFallback ? 20_000 : 18_000),
+          maxOutputTokens: 8192,
+          abortSignal: AbortSignal.timeout(isFallback ? 40_000 : 35_000),
         };
         if (modelName === 'gemini-4-hydrogen') {
           config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
@@ -618,7 +618,7 @@ const TUTOR_BOARD_SCHEMA = {
         required: ['id', 'title', 'narration', 'visualKind', 'keyword', 'takeaway'],
       },
       description:
-        '3-4 sequential video-style explainer scenes that appear and transition out one beat at a time in sync with spoken narration.',
+        'Comprehensive sequential video-style explainer scenes aligned with the lesson session outline (8-16 detailed beats per request, expandable up to 100 total sessions without rushing) that appear one beat at a time in sync with spoken narration.',
     },
   },
   required: ['title', 'type', 'summary', 'inShort', 'keywords', 'scenes'],
@@ -1034,7 +1034,7 @@ async function startServer() {
       'Core Pedagogy Rules:',
       '- Personalize directly to `learnerName` (if provided), `learnerLevel`, and `preferredDifficulty`.',
       '- Write `reply` as natural, speakable prose arranged cleanly step by step so progressive diagram reveals match the narration order.',
-      '- REQUIRED: Populate `boardContent.scenes` with 3-4 crisp sequential explainer scenes (`id`, `title`, `narration`, `visualKind`, `imagePrompt` in English, `keyword`, `takeaway`, `accentColor`, `highlights`, and `analogyBlocks` when helpful). Vary `visualKind` across `nano_image`, `diagram`, `chart`, `pie`, `comparison`, and `example` to fit the actual lesson topic.',
+      '- REQUIRED: Populate `boardContent.scenes` with comprehensive, unhurried sequential explainer scenes aligned with `lessonSessionOutline` (generate 10-16 deep scenes for a full lesson, or 8-14 sequential continuation scenes when deepening/continuing a lesson toward 100 sessions — NEVER compress or rush core letters, rules, examples, common mistakes, and drills). Each scene MUST have `id`, `title`, `narration` (5-6 rich, natural, unhurried spoken sentences totaling ~85-130 words or ~25-40 seconds of clear classroom explanation: state the core idea clearly, explain WHY it works mentally, walk through each logical step in sequence, illustrate with a concrete worked example, and highlight one common mistake to avoid — never write short 1-sentence narrations), `visualKind`, `imagePrompt` in English, `keyword`, `takeaway`, `accentColor`, `highlights` (2-3 concise visual points, with at least one concrete practical example such as an actual word/phrase/calculation/code line), and `analogyBlocks` (2-3 connected visual step blocks when helpful). Vary `visualKind` across `nano_image`, `diagram`, `chart`, `pie`, `comparison`, and `example`. In `imagePrompt`, describe rich domain-specific visuals suited to the topic (e.g., friendly illustrated rabbit/apple/cafe objects for language vocabulary, dark IDE syntax-colored code editors for coding, bar/trend charts for analytics/finance).',
       '- Never spoil quiz answers or dump full exercise solutions immediately. Give progressive hints and scaffolded steps.',
       '- Populate `boardContent.keywords` (3-4 crisp key terms) and `boardContent.inShort` (one memorable takeaway sentence) whenever teaching a visual beat.',
       '- CRITICAL VISUAL SELECTION: Never return a bare text-only `concept` board when `shouldShowVisual` is true. Pick the specific `boardContent.type` and populate its structured data: for programming/technical lessons set `type: "analogy"` or `"code"` and populate BOTH `analogyBlocks` (2-3 intuitive blocks) AND `codeExample` (clean runnable snippet); for analytics/metrics/finance lessons set `type: "pie"` or `"chart"` and populate `pieData` or `chartData` (`showTrendLine: true`); for logic/conditionals populate `decisionFlow`; for workflows populate `diagramNodes` (3-4 nodes); for conceptual breakdowns populate `conceptMap`; for trade-offs populate `comparison`.',
@@ -1068,6 +1068,8 @@ async function startServer() {
           moduleTitle: context.moduleTitle,
           lessonTitle: context.lessonTitle,
           lessonObjectives: context.lessonObjectives,
+          lessonSessionCount: context.sessionCount,
+          lessonSessionOutline: context.sessionOutline,
           conceptSummary: context.conceptSummary,
           practicalExample: context.practicalExample,
           exerciseTitle: context.exerciseTitle,
@@ -1126,72 +1128,295 @@ async function startServer() {
       const existingScenes = Array.isArray(rawBoard.scenes)
         ? rawBoard.scenes.filter((s) => Boolean(s) && typeof s === 'object')
         : [];
+      const outlineList = Array.isArray(context.sessionOutline)
+        ? context.sessionOutline.filter((o: unknown): o is string => typeof o === 'string' && o.trim().length > 0)
+        : [];
+      const objectivesArr = Array.isArray(context.lessonObjectives)
+        ? context.lessonObjectives.filter((o: unknown): o is string => typeof o === 'string' && o.trim().length > 0)
+        : [];
 
+      const extendedTitlesEn = [
+        'Deep Worked Example & Guided Breakdown',
+        'Error Diagnosis: Pitfalls vs Clean Fixes',
+        'Progressive Mastery Drill',
+        'Real-World Integration & Synthesis',
+      ];
+      const extendedTitlesAr = [
+        'مثال تطبيقي معمّق خطوة بخطوة',
+        'تشخيص الأخطاء الشائعة وتصحيحها',
+        'تدريب إتقان متدرّج وموجّه',
+        'الربط التطبيقي الشامل قبل التمرين',
+      ];
+      const isArLang = language === 'ar';
+
+      const exampleSnippetStr =
+        typeof context.practicalExample === 'string' && context.practicalExample.trim()
+          ? context.practicalExample.trim()
+          : lessonTitleStr;
+      const exampleLabelPrefix = isArLang ? 'مثال عملي:' : 'Example:';
+      const summaryText =
+        typeof rawBoard.summary === 'string' && rawBoard.summary.trim()
+          ? rawBoard.summary.trim()
+          : typeof context.conceptSummary === 'string' && context.conceptSummary.trim()
+            ? context.conceptSummary.trim()
+            : lessonTitleStr;
+      const inShortText =
+        (typeof rawBoard.inShort === 'string' && rawBoard.inShort.trim()) ||
+        objectivesArr[0] ||
+        lessonTitleStr;
+      const exercisePromptText =
+        typeof context.exercisePrompt === 'string' && context.exercisePrompt.trim()
+          ? context.exercisePrompt.trim()
+          : exampleSnippetStr;
+      const exerciseTitleText =
+        typeof context.exerciseTitle === 'string' && context.exerciseTitle.trim()
+          ? context.exerciseTitle.trim()
+          : lessonTitleStr;
+
+      const buildFullNarration = (
+        focusTitle: string,
+        primaryPoint: string,
+        pitfallTip: string,
+        practiceNote: string
+      ) =>
+        isArLang
+          ? `في هذه الجلسة بعنوان "${focusTitle}" ضمن درس "${lessonTitleStr}"، نأخذ وقتنا الكافي لفهم الفكرة من جذورها دون استعجال. ${primaryPoint} ولماذا يهمنا هذا المفهوم عملياً؟ لأنه يمنحك قاعدة ذهنية واضحة تربط الأسباب بالنتائج بدلاً من الحفظ السطحي. لاحظ المثال التالي خطوة بخطوة: ${exampleSnippetStr}. انتبه أيضاً إلى الخطأ الشائع الذي نريد تجنّبه هنا: ${pitfallTip}. وأخيراً اربط هذا الفهم مباشرة بتطبيقك العملي: ${practiceNote}`
+          : `In this session on "${focusTitle}" inside "${lessonTitleStr}", we take the time to unpack every layer clearly without rushing. ${primaryPoint} Understanding why this works gives you a reliable mental model instead of memorizing isolated rules. Let us walk through it step by step with a concrete example: ${exampleSnippetStr}. Watch out for the common pitfall to avoid here: ${pitfallTip}. Finally, carry this insight directly into your practice: ${practiceNote}`;
+
+      const fallbackSceneTemplates = [
+        {
+          id: 'scene-1',
+          title:
+            outlineList[0] ||
+            (typeof rawBoard.title === 'string' && rawBoard.title.trim()
+              ? rawBoard.title
+              : lessonTitleStr),
+          narration: buildFullNarration(
+            outlineList[0] || lessonTitleStr,
+            summaryText,
+            isArLang
+              ? 'الانتقال للتطبيق قبل استيعاب الفكرة المحورية التي يرتكز عليها الدرس.'
+              : 'Jumping straight into exercises before grasping the underlying core concept.',
+            inShortText
+          ),
+          visualKind: 'nano_image',
+          imagePrompt: `Atmospheric educational illustration introducing "${lessonTitleStr}" in ${String(
+            context.subSkillName ?? 'this track'
+          )}.`,
+          keyword: keywordsArr[0] ?? lessonTitleStr.split(' ')[0] ?? 'Concept',
+          takeaway: inShortText,
+          accentColor: 'purple',
+          highlights: [
+            objectivesArr[0] || lessonTitleStr,
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 120)}`,
+          ],
+        },
+        {
+          id: 'scene-2',
+          title: outlineList[1] || keywordsArr[1] || (isArLang ? 'البنية والمكونات الأساسية' : 'Core Structure'),
+          narration: buildFullNarration(
+            outlineList[1] || (isArLang ? 'البنية والمكونات الأساسية' : 'Core Structure'),
+            objectivesArr[0] || summaryText,
+            isArLang
+              ? 'الخلط بين أجزاء البنية الأساسية أو إغفال العلاقة بينها.'
+              : 'Confusing the individual building blocks or skipping how they connect together.',
+            objectivesArr[1] || inShortText
+          ),
+          visualKind: 'diagram',
+          imagePrompt: `Structured 3-step visual breakdown of key building blocks in "${lessonTitleStr}".`,
+          keyword: keywordsArr[1] ?? 'Structure',
+          takeaway: objectivesArr[0] || lessonTitleStr,
+          accentColor: 'cyan',
+          highlights: [
+            objectivesArr[0] || lessonTitleStr,
+            objectivesArr[1] || `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 110)}`,
+          ],
+          analogyBlocks: [
+            { badge: isArLang ? '١ · الأساس' : '1 · Core', label: keywordsArr[0] ?? lessonTitleStr.slice(0, 24), sublabel: (objectivesArr[0] || lessonTitleStr).slice(0, 36), accent: 'cyan' },
+            { badge: isArLang ? '٢ · الآلية' : '2 · Method', label: keywordsArr[1] ?? (outlineList[1] || 'Flow').slice(0, 24), sublabel: (objectivesArr[1] || exampleSnippetStr).slice(0, 36), accent: 'amber' },
+            { badge: isArLang ? '٣ · النتيجة' : '3 · Outcome', label: keywordsArr[2] ?? (isArLang ? 'التطبيق' : 'Practice'), sublabel: exampleSnippetStr.slice(0, 36), accent: 'lime' },
+          ],
+        },
+        {
+          id: 'scene-3',
+          title: outlineList[2] || (isArLang ? 'آلية العمل خطوة بخطوة' : 'Step-by-Step Mechanism'),
+          narration: buildFullNarration(
+            outlineList[2] || (isArLang ? 'آلية العمل خطوة بخطوة' : 'Step-by-Step Mechanism'),
+            objectivesArr[1] || summaryText,
+            isArLang
+              ? 'تنفيذ الخطوات بترتيب عشوائي دون التحقق من مخرجات كل مرحلة.'
+              : 'Executing steps out of sequence without verifying the intermediate output.',
+            exercisePromptText
+          ),
+          visualKind: 'diagram',
+          imagePrompt: `Clear step-by-step illustrated workflow diagram for "${lessonTitleStr}".`,
+          keyword: keywordsArr[2] ?? 'Process',
+          takeaway: objectivesArr[1] || lessonTitleStr,
+          accentColor: 'amber',
+          highlights: [
+            objectivesArr[1] || lessonTitleStr,
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 120)}`,
+          ],
+        },
+        {
+          id: 'scene-4',
+          title: outlineList[3] || (isArLang ? 'مثال واقعي مصوّر' : 'Real-World Illustrated Example'),
+          narration: buildFullNarration(
+            outlineList[3] || (isArLang ? 'مثال واقعي مصوّر' : 'Real-World Illustrated Example'),
+            `${summaryText} ${objectivesArr[0] || ''}`.trim(),
+            isArLang
+              ? 'حفظ المثال حرفياً دون فهم لماذا صيغ بهذه الطريقة في هذا السياق.'
+              : 'Copying the example mechanically without seeing why each part was chosen.',
+            objectivesArr[2] || exercisePromptText
+          ),
+          visualKind: rawBoard.codeExample ? 'example' : rawBoard.pieData ? 'pie' : 'example',
+          imagePrompt: `Concrete visual example depicting "${exampleSnippetStr.slice(0, 140)}".`,
+          keyword: keywordsArr[0] ?? 'Example',
+          takeaway: exampleSnippetStr.slice(0, 140),
+          accentColor: 'lime',
+          highlights: [
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 130)}`,
+            objectivesArr[1] || objectivesArr[0] || lessonTitleStr,
+          ],
+        },
+        {
+          id: 'scene-5',
+          title: outlineList[4] || (isArLang ? 'الأخطاء الشائعة مقابل الأسلوب الصحيح' : 'Common Mistakes vs Best Practice'),
+          narration: buildFullNarration(
+            outlineList[4] || (isArLang ? 'الأخطاء الشائعة مقابل الأسلوب الصحيح' : 'Common Mistakes vs Best Practice'),
+            objectivesArr[2] || inShortText,
+            isArLang
+              ? 'التسرع في كتابة الحل أو النطق دون مراجعة القاعدة والشروط.'
+              : 'Rushing through details without double-checking precision, edge cases, and structure.',
+            objectivesArr[0] || exerciseTitleText
+          ),
+          visualKind: rawBoard.chartData ? 'chart' : 'comparison',
+          imagePrompt: `Two-column visual contrast illustration for "${lessonTitleStr}".`,
+          keyword: keywordsArr[1] ?? 'Contrast',
+          takeaway: objectivesArr[2] || lessonTitleStr,
+          accentColor: 'purple',
+          highlights: [
+            objectivesArr[2] || objectivesArr[0] || lessonTitleStr,
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 110)}`,
+          ],
+        },
+        {
+          id: 'scene-6',
+          title: outlineList[5] || (isArLang ? 'تطبيق عملي موجّه' : 'Guided Walkthrough'),
+          narration: buildFullNarration(
+            outlineList[5] || (isArLang ? 'تطبيق عملي موجّه' : 'Guided Walkthrough'),
+            exercisePromptText,
+            isArLang
+              ? 'محاولة حل التمرين دفعة واحدة بدلاً من تقسيمه إلى خطوات صغيرة واضحة.'
+              : 'Trying to solve the whole task at once instead of validating small milestones.',
+            exerciseTitleText
+          ),
+          visualKind: 'diagram',
+          imagePrompt: `Guided practical walkthrough diagram showing milestones toward "${exerciseTitleText}".`,
+          keyword: keywordsArr[2] ?? 'Practice',
+          takeaway: exerciseTitleText,
+          accentColor: 'cyan',
+          highlights: [
+            exercisePromptText.slice(0, 120),
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 110)}`,
+          ],
+        },
+        {
+          id: 'scene-7',
+          title: outlineList[6] || (isArLang ? extendedTitlesAr[0] : extendedTitlesEn[0]),
+          narration: buildFullNarration(
+            outlineList[6] || (isArLang ? extendedTitlesAr[0] : extendedTitlesEn[0]),
+            inShortText,
+            isArLang
+              ? 'تجاهل الترابط بين التفاصيل الفرعية والهدف النهائي للمسار.'
+              : 'Losing sight of how minor details reinforce the overarching goal.',
+            objectivesArr[1] || exercisePromptText
+          ),
+          visualKind: 'example',
+          imagePrompt: `Deep practical demonstration visual for "${lessonTitleStr}".`,
+          keyword: keywordsArr[0] ?? 'Deepen',
+          takeaway: inShortText,
+          accentColor: 'lime',
+          highlights: [
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 130)}`,
+            objectivesArr[0] || lessonTitleStr,
+          ],
+        },
+        {
+          id: 'scene-8',
+          title: outlineList[7] || (isArLang ? extendedTitlesAr[1] : extendedTitlesEn[1]),
+          narration: buildFullNarration(
+            outlineList[7] || (isArLang ? extendedTitlesAr[1] : extendedTitlesEn[1]),
+            objectivesArr[1] || exercisePromptText,
+            isArLang
+              ? 'الاكتفاء بأول محاولة دون فحص الحالات الخاصة أو الأخطاء الدقيقة.'
+              : 'Stopping after the first attempt without testing boundary cases or clarity.',
+            inShortText
+          ),
+          visualKind: 'comparison',
+          imagePrompt: `Diagnostic problem-solving visual contrasting pitfalls and clean patterns for "${lessonTitleStr}".`,
+          keyword: keywordsArr[1] ?? 'Verify',
+          takeaway: objectivesArr[1] || lessonTitleStr,
+          accentColor: 'amber',
+          highlights: [
+            objectivesArr[1] || lessonTitleStr,
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 110)}`,
+          ],
+        },
+        {
+          id: 'scene-9',
+          title: outlineList[8] || (isArLang ? extendedTitlesAr[2] : extendedTitlesEn[2]),
+          narration: buildFullNarration(
+            outlineList[8] || (isArLang ? extendedTitlesAr[2] : extendedTitlesEn[2]),
+            exercisePromptText,
+            isArLang
+              ? 'تجاوز التدريب المتدرج سريعاً دون ترسيخ الخطوات في الذاكرة العملية.'
+              : 'Skipping deliberate repetition that builds intuitive recall under real conditions.',
+            objectivesArr[2] || exerciseTitleText
+          ),
+          visualKind: 'chart',
+          imagePrompt: `Step-by-step mastery drill diagram for "${lessonTitleStr}".`,
+          keyword: keywordsArr[2] ?? 'Drill',
+          takeaway: exerciseTitleText,
+          accentColor: 'purple',
+          highlights: [
+            exerciseTitleText,
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 110)}`,
+          ],
+        },
+        {
+          id: 'scene-10',
+          title: outlineList[9] || (isArLang ? extendedTitlesAr[3] : extendedTitlesEn[3]),
+          narration: buildFullNarration(
+            outlineList[9] || (isArLang ? extendedTitlesAr[3] : extendedTitlesEn[3]),
+            `${inShortText} ${summaryText}`.trim(),
+            isArLang
+              ? 'الاكتفاء بالفهم النظري دون تطبيق المهارة على مشروع أو اختبار واقعي.'
+              : 'Leaving concepts purely theoretical without proving mastery in real practice.',
+            exercisePromptText
+          ),
+          visualKind: 'nano_image',
+          imagePrompt: `Clean executive mastery recap slide summarizing key takeaways for "${lessonTitleStr}".`,
+          keyword: keywordsArr[0] ?? 'Mastery',
+          takeaway: inShortText,
+          accentColor: 'lime',
+          highlights: [
+            inShortText,
+            `${exampleLabelPrefix} ${exampleSnippetStr.slice(0, 110)}`,
+          ],
+        },
+      ];
+
+      const minStarterScenes = 10;
       const normalizedScenes =
-        existingScenes.length > 0
-          ? existingScenes
-          : [
-              {
-                id: 'scene-1',
-                title:
-                  typeof rawBoard.title === 'string' && rawBoard.title.trim()
-                    ? rawBoard.title
-                    : lessonTitleStr,
-                narration:
-                  typeof rawBoard.summary === 'string' && rawBoard.summary.trim()
-                    ? rawBoard.summary
-                    : typeof parsed.reply === 'string'
-                      ? parsed.reply.split(/(?<=[.!?؟])\s+/).slice(0, 2).join(' ')
-                      : lessonTitleStr,
-                visualKind: 'nano_image',
-                imagePrompt: `Clean modern educational illustration explaining "${lessonTitleStr}" in ${String(
-                  context.subSkillName ?? 'this topic'
-                )}.`,
-                keyword: keywordsArr[0] ?? lessonTitleStr.split(' ')[0] ?? 'Concept',
-                takeaway:
-                  typeof rawBoard.inShort === 'string' && rawBoard.inShort.trim()
-                    ? rawBoard.inShort
-                    : lessonTitleStr,
-                accentColor: 'purple',
-              },
-              {
-                id: 'scene-2',
-                title: keywordsArr[1] ?? 'Visual Structure',
-                narration:
-                  typeof parsed.reply === 'string'
-                    ? parsed.reply.split(/(?<=[.!?؟])\s+/).slice(2, 4).join(' ') ||
-                      (typeof rawBoard.summary === 'string' ? rawBoard.summary : lessonTitleStr)
-                    : lessonTitleStr,
-                visualKind: rawBoard.pieData
-                  ? 'pie'
-                  : rawBoard.chartData
-                    ? 'chart'
-                    : 'diagram',
-                keyword: keywordsArr[1] ?? 'Flow',
-                takeaway:
-                  typeof rawBoard.inShort === 'string' && rawBoard.inShort.trim()
-                    ? rawBoard.inShort
-                    : lessonTitleStr,
-                accentColor: 'cyan',
-              },
-              {
-                id: 'scene-3',
-                title: keywordsArr[2] ?? 'Practical Application',
-                narration:
-                  typeof context.practicalExample === 'string' && context.practicalExample.trim()
-                    ? context.practicalExample
-                    : typeof rawBoard.inShort === 'string'
-                      ? rawBoard.inShort
-                      : lessonTitleStr,
-                visualKind: rawBoard.codeExample ? 'example' : 'comparison',
-                keyword: keywordsArr[2] ?? 'Apply',
-                takeaway:
-                  typeof rawBoard.inShort === 'string' && rawBoard.inShort.trim()
-                    ? rawBoard.inShort
-                    : lessonTitleStr,
-                accentColor: 'lime',
-              },
-            ];
+        existingScenes.length >= minStarterScenes
+          ? existingScenes.slice(0, 100)
+          : existingScenes.length > 0
+            ? [
+                ...existingScenes,
+                ...fallbackSceneTemplates.slice(existingScenes.length, minStarterScenes),
+              ]
+            : fallbackSceneTemplates;
 
       rawBoard.scenes = normalizedScenes;
 
@@ -1447,6 +1672,39 @@ async function startServer() {
     return Buffer.concat([header, rawBuf]).toString('base64');
   }
 
+  const ttsAiClientCache = new Map<string, GoogleGenAI>();
+  const ttsAudioCache = new Map<string, { audioBase64: string; model: string }>();
+  const ttsInFlightRequests = new Map<string, Promise<{ audioBase64: string; model: string }>>();
+
+  function getCachedTtsClient(apiKey: string): GoogleGenAI {
+    const existing = ttsAiClientCache.get(apiKey);
+    if (existing) return existing;
+    const client = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        apiVersion: 'v1beta',
+        timeout: 25_000,
+        headers: { 'User-Agent': 'aistudio-build' },
+      },
+    });
+    ttsAiClientCache.set(apiKey, client);
+    return client;
+  }
+
+  const ttsModelCooldownUntil = new Map<string, number>();
+
+  function isQuotaExhaustedError(err: unknown): boolean {
+    const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+    return (
+      msg.includes('exceeded your current quota') ||
+      msg.includes('generaterequestsperday') ||
+      msg.includes('free_tier_requests') ||
+      msg.includes('limit: 0') ||
+      msg.includes('insufficient_quota') ||
+      (msg.includes('429') && msg.includes('resource_exhausted'))
+    );
+  }
+
   app.post('/api/tutor/tts', async (req: Request, res: Response) => {
     if (!isSameOriginOrClientHeader(req)) {
       res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
@@ -1463,10 +1721,10 @@ async function startServer() {
     }
 
     const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
-    const text = stripTextForSpeech(rawText).slice(0, 1550);
+    const text = stripTextForSpeech(rawText).slice(0, 2800);
     const language = parseLanguage(req.body?.language);
-    // Lock to ONE single consistent clear voice across the entire app
-    const voiceName = 'Kore';
+    // Lock strictly to ONE consistent natural male educator voice across all languages
+    const voiceName = 'Charon';
 
     if (!text) {
       res.status(400).json({
@@ -1476,38 +1734,65 @@ async function startServer() {
       return;
     }
 
-    try {
-      // Speech generation calls require apiVersion: 'v1beta'
-      const ttsAi = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          apiVersion: 'v1beta',
-          timeout: 25_000,
-          headers: { 'User-Agent': 'aistudio-build' },
-        },
+    const ttsCacheKey = `${voiceName}::${language}::${text}`;
+    const cachedTts = ttsAudioCache.get(ttsCacheKey);
+    if (cachedTts) {
+      res.json({
+        audioBase64: cachedTts.audioBase64,
+        mimeType: 'audio/wav',
+        model: cachedTts.model,
+        cached: true,
       });
+      return;
+    }
 
-      const stylePromptMap: Record<SupportedLanguage, string> = {
-        ar: 'Warm, encouraging, crystal-clear Arabic educator speaking naturally at a fluent steady pace',
-        fr: 'Warm, encouraging, crystal-clear French educator speaking naturally at a steady teaching pace',
-        es: 'Warm, encouraging, crystal-clear Spanish educator speaking naturally at a steady teaching pace',
-        de: 'Warm, encouraging, crystal-clear German educator speaking naturally at a steady teaching pace',
-        tr: 'Warm, encouraging, crystal-clear Turkish educator speaking naturally at a steady teaching pace',
-        en: 'Warm, encouraging, crystal-clear skill mentor speaking naturally at a steady teaching pace',
-      };
-      const stylePrompt = stylePromptMap[language];
+    const existingInFlight = ttsInFlightRequests.get(ttsCacheKey);
+    if (existingInFlight) {
+      try {
+        const result = await existingInFlight;
+        res.json({
+          audioBase64: result.audioBase64,
+          mimeType: 'audio/wav',
+          model: result.model,
+          cached: true,
+        });
+        return;
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : 'TTS request failed.';
+        const quotaHit = isQuotaExhaustedError(err);
+        res.status(quotaHit ? 429 : isTransientHighDemandError(err) ? 503 : 502).json({
+          error: `Gemini TTS failed: ${errMsg}`,
+          code: quotaHit ? 'TTS_QUOTA_EXCEEDED' : isTransientHighDemandError(err) ? 'TTS_BUSY' : 'TTS_ERROR',
+        });
+        return;
+      }
+    }
 
-      const modelsToTry = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
+    const synthesisWork = (async (): Promise<{ audioBase64: string; model: string }> => {
+      const ttsAi = getCachedTtsClient(apiKey);
+      const uniformStylePrompt =
+        'Warm, calm, articulate human male educator speaking clearly with authentic native pronunciation, steady pacing, and natural conversational pauses—never robotic or rushed.';
 
+      const candidateModels = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
       let base64Audio: string | undefined;
-      let usedTtsModel = 'gemini-3.8-flash-lite-tts';
+      let usedTtsModel = candidateModels[0];
       let lastTtsErr: unknown;
+      const now = Date.now();
 
-      for (const candidateModel of modelsToTry) {
-        for (let attempt = 0; attempt < 2; attempt += 1) {
+      for (const modelName of candidateModels) {
+        const cooledUntil = ttsModelCooldownUntil.get(modelName) ?? 0;
+        if (cooledUntil > now) {
+          continue;
+        }
+
+        const retryDelaysMs = [0, 350];
+        for (let attempt = 0; attempt < retryDelaysMs.length; attempt += 1) {
+          if (retryDelaysMs[attempt] > 0) {
+            await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
+          }
           try {
             const response = await ttsAi.models.generateContent({
-              model: candidateModel,
+              model: modelName,
               contents: [
                 {
                   role: 'user',
@@ -1515,7 +1800,7 @@ async function startServer() {
                     {
                       text,
                       speechMetadata: {
-                        style: stylePrompt,
+                        style: uniformStylePrompt,
                       },
                     },
                   ],
@@ -1528,7 +1813,7 @@ async function startServer() {
                     prebuiltVoiceConfig: { voiceName },
                   },
                 },
-                abortSignal: AbortSignal.timeout(25_000),
+                abortSignal: AbortSignal.timeout(30_000),
               },
             });
 
@@ -1536,14 +1821,15 @@ async function startServer() {
               response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
             if (candidateAudio) {
               base64Audio = ensureWavBase64(candidateAudio);
-              usedTtsModel = candidateModel;
+              usedTtsModel = modelName;
               break;
             }
           } catch (attemptErr: unknown) {
             lastTtsErr = attemptErr;
-            if (isTransientHighDemandError(attemptErr) && attempt === 0) {
-              await new Promise((resolve) => setTimeout(resolve, 500));
-              continue;
+            if (isQuotaExhaustedError(attemptErr)) {
+              // Immediately place quota-exhausted model on 10-minute cooldown so audio playback never stalls retrying 429
+              ttsModelCooldownUntil.set(modelName, Date.now() + 10 * 60 * 1000);
+              break;
             }
             if (!isTransientHighDemandError(attemptErr)) {
               break;
@@ -1557,31 +1843,66 @@ async function startServer() {
         if (lastTtsErr) {
           throw lastTtsErr;
         }
+        const quotaErr = new Error('Gemini TTS quota temporarily exhausted across free-tier models.') as Error & {
+          code?: string;
+        };
+        quotaErr.code = 'TTS_QUOTA_EXCEEDED';
+        throw quotaErr;
+      }
+
+      if (ttsAudioCache.size >= 200) {
+        const oldestTtsKey = ttsAudioCache.keys().next().value;
+        if (oldestTtsKey) ttsAudioCache.delete(oldestTtsKey);
+      }
+      const entry = { audioBase64: base64Audio, model: usedTtsModel };
+      ttsAudioCache.set(ttsCacheKey, entry);
+      return entry;
+    })().finally(() => {
+      ttsInFlightRequests.delete(ttsCacheKey);
+    });
+
+    ttsInFlightRequests.set(ttsCacheKey, synthesisWork);
+
+    try {
+      const result = await synthesisWork;
+      res.json({
+        audioBase64: result.audioBase64,
+        mimeType: 'audio/wav',
+        model: result.model,
+      });
+    } catch (err: unknown) {
+      const errCode = (err as { code?: string })?.code;
+      if (errCode === 'EMPTY_TTS_AUDIO') {
         res.status(502).json({
           error: 'No audio returned by Gemini TTS model.',
           code: 'EMPTY_TTS_AUDIO',
         });
         return;
       }
-
-      res.json({
-        audioBase64: base64Audio,
-        mimeType: 'audio/wav',
-        model: usedTtsModel,
-      });
-    } catch (err: unknown) {
+      if (errCode === 'TTS_QUOTA_EXCEEDED' || isQuotaExhaustedError(err)) {
+        res.status(429).json({
+          error: 'Gemini free-tier TTS quota reached; using consistent local voice.',
+          code: 'TTS_QUOTA_EXCEEDED',
+        });
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : 'TTS request failed.';
-      res.status(502).json({
+      res.status(isTransientHighDemandError(err) ? 503 : 502).json({
         error: `Gemini TTS failed: ${errMsg}`,
-        code: 'TTS_ERROR',
+        code: isTransientHighDemandError(err) ? 'TTS_BUSY' : 'TTS_ERROR',
       });
     }
   });
 
-  // In-memory LRU cache for dual-engine (Gemini + ChatGPT/OpenAI) scene visuals
+  // In-memory LRU cache for dual-engine (Gemini + ChatGPT/OpenAI) scene visuals (up to 200 slides)
   const sceneImageCache = new Map<
     string,
     { dataUrl: string; model: string; provider: 'gemini' | 'openai'; caption?: string }
+  >();
+
+  const sceneImageInFlight = new Map<
+    string,
+    Promise<{ dataUrl: string; model: string; provider: 'gemini' | 'openai'; caption?: string }>
   >();
 
   function isPaidKeyOrQuotaLockError(errMsg: string): boolean {
@@ -1608,43 +1929,6 @@ async function startServer() {
       return true;
     }
     return false;
-  }
-
-  const geminiPaidRasterBlockedUntil = new Map<string, number>();
-
-  function sanitizeSvgMarkup(raw: string): string | null {
-    let cleaned = raw
-      .replace(/^```(?:svg|xml|html)?\s*/i, '')
-      .replace(/```\s*$/i, '')
-      .trim();
-
-    const startIdx = cleaned.search(/<svg\b/i);
-    const endIdx = cleaned.lastIndexOf('</svg>');
-    if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
-      return null;
-    }
-
-    cleaned = cleaned.slice(startIdx, endIdx + 6);
-
-    // Strip dangerous/external tags and attributes while keeping rich SVG vector geometry
-    cleaned = cleaned
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
-      .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
-      .replace(/<object[\s\S]*?<\/object>/gi, '')
-      .replace(/<embed[^>]*\/?>/gi, '')
-      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      .replace(/javascript\s*:/gi, '')
-      .replace(/\s(?:xlink:)?href\s*=\s*(?:"https?:[^"]*"|'https?:[^']*')/gi, '')
-      .replace(/\ssrc\s*=\s*(?:"https?:[^"]*"|'https?:[^']*')/gi, '')
-      // Escape bare ampersands so SVG XML always parses cleanly in <img> tags
-      .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
-
-    if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(cleaned)) {
-      cleaned = cleaned.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-    }
-
-    return cleaned;
   }
 
   function escapeXmlText(input: string): string {
@@ -1676,7 +1960,310 @@ async function startServer() {
     return lines;
   }
 
-  function buildGuaranteedPresentationSvg(
+  function sanitizeGeneratedSvg(
+    rawInput: string,
+    expectedW: number,
+    expectedH: number
+  ): string | null {
+    const cleaned = rawInput
+      .replace(/```(?:svg|xml|html)?/gi, '')
+      .replace(/```/g, '')
+      .trim();
+
+    const startIdx = cleaned.indexOf('<svg');
+    const endIdx = cleaned.lastIndexOf('</svg>');
+    if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+      return null;
+    }
+
+    let svg = cleaned.slice(startIdx, endIdx + 6);
+
+    // Strip unsafe tags/attributes/external URLs AND remove any raw <text> labels
+    // because VideoSceneStage composites crisp responsive HTML/Arabic slide typography centered over the artwork
+    svg = svg
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+      .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+      .replace(/<text\b[^>]*>[\s\S]*?<\/text>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript:/gi, '')
+      .replace(/(?:xlink:)?href\s*=\s*(?:"https?:[^"]*"|'https?:[^']*')/gi, '');
+
+    if (!/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(svg)) {
+      svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+
+    // Ensure normalized crisp viewBox & seamless full-bleed attributes
+    if (/viewBox\s*=\s*["'][^"']*["']/i.test(svg)) {
+      svg = svg.replace(/viewBox\s*=\s*["'][^"']*["']/i, `viewBox="0 0 ${expectedW} ${expectedH}"`);
+    } else {
+      svg = svg.replace('<svg', `<svg viewBox="0 0 ${expectedW} ${expectedH}"`);
+    }
+    if (/preserveAspectRatio\s*=\s*["'][^"']*["']/i.test(svg)) {
+      svg = svg.replace(/preserveAspectRatio\s*=\s*["'][^"']*["']/i, 'preserveAspectRatio="xMidYMid slice"');
+    } else {
+      svg = svg.replace('<svg', '<svg preserveAspectRatio="xMidYMid slice"');
+    }
+    svg = svg.replace(/\swidth\s*=\s*["'][^"']*["']/i, '').replace(/\sheight\s*=\s*["'][^"']*["']/i, '');
+
+    // Fix background <rect fill="url(...)"> if Gemini omitted width/height
+    svg = svg.replace(
+      /<rect(?![^>]*\bwidth=)([^>]*\bfill=["']url\([^"']+\)["'][^>]*?)(\/?)>/i,
+      `<rect x="0" y="0" width="${expectedW}" height="${expectedH}"$1$2>`
+    );
+
+    // Guarantee a solid full-bleed dark backdrop rect immediately inside <svg>
+    svg = svg.replace(
+      /(<svg\b[^>]*>)/i,
+      `$1\n  <rect x="0" y="0" width="${expectedW}" height="${expectedH}" fill="#070B19"/>`
+    );
+
+    // Must contain genuine vector illustration primitives (not an empty shell)
+    const primitiveMatches = svg.match(/<(path|circle|ellipse|rect|polygon|polyline|line)\b/gi) ?? [];
+    if (primitiveMatches.length < 6) {
+      return null;
+    }
+
+    // Guard against unescaped ampersands inside attributes/nodes
+    svg = svg.replace(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/g, '&amp;');
+
+    return svg;
+  }
+
+  type VisualMotif =
+    | 'vocab_rabbit_animal'
+    | 'vocab_object_food'
+    | 'coding_ide'
+    | 'ecommerce_store'
+    | 'finance_growth'
+    | 'security_shield'
+    | 'architecture_flow';
+
+  function detectVisualMotif(sceneConcept: string, lessonTitle?: string): VisualMotif {
+    const text = `${sceneConcept} ${lessonTitle ?? ''}`.toLowerCase();
+    if (/rabbit|bunny|conejo|lapin|kaninchen|tavşan|أرنب|cat|dog|animal|pet/.test(text)) {
+      return 'vocab_rabbit_animal';
+    }
+    if (
+      /apple|fruit|coffee|cafe|café|bread|restaurant|food|vocabulary|alphabet|vowel|letter|greeting|pronoun|حرف|أبجد|كلمة|تحية|مفردات/.test(
+        text
+      )
+    ) {
+      return 'vocab_object_food';
+    }
+    if (
+      /code|coding|typescript|javascript|python|api|react|html|css|function|loop|array|terminal|database|sql|algorithm|كود|برمج|دالة|متغير/.test(
+        text
+      )
+    ) {
+      return 'coding_ide';
+    }
+    if (
+      /ecommerce|e-commerce|store|checkout|cart|funnel|shopify|product|order|aov|sourcing|supplier|تجارة|متجر|سلة|مبيعات|تحويل/.test(
+        text
+      )
+    ) {
+      return 'ecommerce_store';
+    }
+    if (
+      /finance|profit|margin|roi|revenue|budget|analytics|metric|chart|kpi|dashboard|مالي|ربح|عائد|تحليل|إحصاء/.test(
+        text
+      )
+    ) {
+      return 'finance_growth';
+    }
+    if (/security|cyber|auth|token|encrypt|firewall|shield|أمن|تشفير|حماية/.test(text)) {
+      return 'security_shield';
+    }
+    return 'architecture_flow';
+  }
+
+  function renderHeroIllustrationVector(
+    motif: VisualMotif,
+    hx: number,
+    hy: number,
+    hw: number,
+    hh: number,
+    headline: string,
+    codeLines: string[],
+    chartBars: Array<{ label: string; value: number }>,
+    accentLabel: string
+  ): string {
+    const cx = hx + Math.round(hw / 2);
+    const cy = hy + Math.round(hh / 2);
+
+    if (motif === 'vocab_rabbit_animal') {
+      return `
+  <g>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="28" fill="#0A122C" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1.5"/>
+    <ellipse cx="${cx}" cy="${cy + 110}" rx="125" ry="20" fill="#040814" opacity="0.65"/>
+    <circle cx="${cx}" cy="${cy - 10}" r="145" fill="#8B5CF6" opacity="0.14"/>
+    <!-- Left & Right Ears -->
+    <ellipse cx="${cx - 38}" cy="${cy - 92}" rx="20" ry="62" transform="rotate(-10 ${cx - 38} ${cy - 92})" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
+    <ellipse cx="${cx - 38}" cy="${cy - 88}" rx="10" ry="44" transform="rotate(-10 ${cx - 38} ${cy - 88})" fill="#F9A8D4"/>
+    <ellipse cx="${cx + 38}" cy="${cy - 92}" rx="20" ry="62" transform="rotate(10 ${cx + 38} ${cy - 92})" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
+    <ellipse cx="${cx + 38}" cy="${cy - 88}" rx="10" ry="44" transform="rotate(10 ${cx + 38} ${cy - 88})" fill="#F9A8D4"/>
+    <!-- Body & Tail -->
+    <ellipse cx="${cx - 46}" cy="${cy + 68}" rx="22" ry="22" fill="#F8FAFC"/>
+    <ellipse cx="${cx}" cy="${cy + 46}" rx="64" ry="56" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+    <ellipse cx="${cx}" cy="${cy + 52}" rx="38" ry="36" fill="#FFFFFF"/>
+    <!-- Head -->
+    <circle cx="${cx}" cy="${cy - 18}" r="48" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+    <circle cx="${cx - 18}" cy="${cy - 26}" r="6.5" fill="#0F172A"/>
+    <circle cx="${cx + 18}" cy="${cy - 26}" r="6.5" fill="#0F172A"/>
+    <circle cx="${cx - 16}" cy="${cy - 28}" r="2.2" fill="#FFFFFF"/>
+    <circle cx="${cx + 20}" cy="${cy - 28}" r="2.2" fill="#FFFFFF"/>
+    <ellipse cx="${cx - 28}" cy="${cy - 10}" rx="8" ry="5" fill="#FDA4AF" opacity="0.7"/>
+    <ellipse cx="${cx + 28}" cy="${cy - 10}" rx="8" ry="5" fill="#FDA4AF" opacity="0.7"/>
+    <polygon points="${cx - 6},${cy - 14} ${cx + 6},${cy - 14} ${cx},${cy - 7}" fill="#F472B6"/>
+    <path d="M ${cx - 8} ${cy - 3} Q ${cx} ${cy + 4} ${cx + 8} ${cy - 3}" fill="none" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- Whiskers -->
+    <line x1="${cx - 26}" y1="${cy - 12}" x2="${cx - 62}" y2="${cy - 18}" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/>
+    <line x1="${cx - 26}" y1="${cy - 6}" x2="${cx - 62}" y2="${cy - 5}" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/>
+    <line x1="${cx + 26}" y1="${cy - 12}" x2="${cx + 62}" y2="${cy - 18}" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/>
+    <line x1="${cx + 26}" y1="${cy - 6}" x2="${cx + 62}" y2="${cy - 5}" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- Paws & Carrot Accent -->
+    <ellipse cx="${cx - 24}" cy="${cy + 94}" rx="18" ry="11" fill="#E2E8F0"/>
+    <ellipse cx="${cx + 24}" cy="${cy + 94}" rx="18" ry="11" fill="#E2E8F0"/>
+    <polygon points="${cx + 76},${cy + 44} ${cx + 122},${cy + 62} ${cx + 84},${cy + 92}" fill="#FB923C"/>
+    <path d="M ${cx + 106} ${cy + 52} Q ${cx + 116} ${cy + 32} ${cx + 128} ${cy + 38}" fill="none" stroke="#4ADE80" stroke-width="4" stroke-linecap="round"/>
+    <!-- Word Callout Ribbon -->
+    <rect x="${cx - 110}" y="${hy + hh - 56}" width="220" height="38" rx="19" fill="#13224A" stroke="#B6F36A" stroke-opacity="0.7"/>
+    <text x="${cx}" y="${hy + hh - 32}" text-anchor="middle" fill="#D9F99D" font-size="16" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${escapeXmlText(accentLabel.slice(0, 28))}</text>
+  </g>`;
+    }
+
+    if (motif === 'vocab_object_food') {
+      return `
+  <g>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="28" fill="#0A122C" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1.5"/>
+    <circle cx="${cx}" cy="${cy - 8}" r="142" fill="#38BDF8" opacity="0.12"/>
+    <ellipse cx="${cx}" cy="${cy + 108}" rx="120" ry="18" fill="#040814" opacity="0.6"/>
+    <!-- Illustrated Apple & Coffee Cup Study Desk -->
+    <path d="M ${cx - 14} ${cy - 72} C ${cx - 58} ${cy - 76}, ${cx - 88} ${cy - 32}, ${cx - 72} ${cy + 26} C ${cx - 58} ${cy + 74}, ${cx - 18} ${cy + 82}, ${cx} ${cy + 68} C ${cx + 18} ${cy + 82}, ${cx + 58} ${cy + 74}, ${cx + 72} ${cy + 26} C ${cx + 88} ${cy - 32}, ${cx + 58} ${cy - 76}, ${cx + 14} ${cy - 72} Z" fill="#EF4444" stroke="#FCA5A5" stroke-width="2"/>
+    <ellipse cx="${cx - 34}" cy="${cy - 24}" rx="12" ry="28" transform="rotate(-18 ${cx - 34} ${cy - 24})" fill="#FCA5A5" opacity="0.45"/>
+    <path d="M ${cx} ${cy - 68} Q ${cx + 4} ${cy - 106} ${cx + 18} ${cy - 114}" fill="none" stroke="#92400E" stroke-width="6" stroke-linecap="round"/>
+    <path d="M ${cx + 4} ${cy - 92} Q ${cx + 46} ${cy - 116} ${cx + 58} ${cy - 82} Q ${cx + 30} ${cy - 68} ${cx + 4} ${cy - 92} Z" fill="#4ADE80"/>
+    <!-- Sound Wave Arcs -->
+    <path d="M ${cx + 96} ${cy - 44} A 42 42 0 0 1 ${cx + 96} ${cy + 36}" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+    <path d="M ${cx + 114} ${cy - 60} A 64 64 0 0 1 ${cx + 114} ${cy + 52}" fill="none" stroke="#B6F36A" stroke-width="3.5" stroke-linecap="round" opacity="0.75"/>
+    <rect x="${cx - 120}" y="${hy + hh - 56}" width="240" height="38" rx="19" fill="#13224A" stroke="#38BDF8" stroke-opacity="0.65"/>
+    <text x="${cx}" y="${hy + hh - 32}" text-anchor="middle" fill="#E0F2FE" font-size="16" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${escapeXmlText(accentLabel.slice(0, 30))}</text>
+  </g>`;
+    }
+
+    if (motif === 'coding_ide') {
+      const safeLines = codeLines.slice(0, 6);
+      const lineStep = Math.min(38, Math.floor((hh - 104) / Math.max(1, safeLines.length)));
+      return `
+  <g>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="24" fill="#070C1E" stroke="#8B5CF6" stroke-opacity="0.52" stroke-width="1.5"/>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="44" rx="24" fill="#111936"/>
+    <circle cx="${hx + 26}" cy="${hy + 22}" r="6" fill="#F87171"/>
+    <circle cx="${hx + 46}" cy="${hy + 22}" r="6" fill="#FBBF24"/>
+    <circle cx="${hx + 66}" cy="${hy + 22}" r="6" fill="#34D399"/>
+    <text x="${cx}" y="${hy + 27}" text-anchor="middle" fill="#C4B5FD" font-size="13" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${escapeXmlText(headline.slice(0, 34))}</text>
+    ${safeLines
+      .map((line, li) => {
+        const ly = hy + 82 + li * lineStep;
+        return `<text x="${hx + 24}" y="${ly}" fill="#475569" font-size="14" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${li + 1}</text>
+    <text x="${hx + 48}" y="${ly}" text-anchor="start" direction="ltr" fill="${
+      li === 0 ? '#94A3B8' : li % 3 === 1 ? '#7DD3FC' : li % 3 === 2 ? '#D9F99D' : '#F472B6'
+    }" font-size="16" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${escapeXmlText(line.slice(0, 48))}</text>`;
+      })
+      .join('\n    ')}
+    <rect x="${hx + 22}" y="${hy + hh - 46}" width="${hw - 44}" height="30" rx="10" fill="#102523" stroke="#B6F36A" stroke-opacity="0.45"/>
+    <text x="${hx + 38}" y="${hy + hh - 26}" fill="#B6F36A" font-size="13" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">&gt; output ready</text>
+  </g>`;
+    }
+
+    if (motif === 'ecommerce_store') {
+      const stages = [
+        { label: 'Traffic', w: Math.round(hw * 0.72), color: '#38BDF8', pct: '100%' },
+        { label: 'Product', w: Math.round(hw * 0.56), color: '#8B5CF6', pct: '48%' },
+        { label: 'Cart', w: Math.round(hw * 0.4), color: '#FBBF24', pct: '18%' },
+        { label: 'Order', w: Math.round(hw * 0.28), color: '#B6F36A', pct: '4.5%' },
+      ];
+      const stepH = Math.floor((hh - 108) / stages.length);
+      return `
+  <g>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="28" fill="#0A122C" stroke="#38BDF8" stroke-opacity="0.38" stroke-width="1.5"/>
+    <text x="${cx}" y="${hy + 40}" text-anchor="middle" fill="#7DD3FC" font-size="15" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${escapeXmlText(accentLabel.slice(0, 34))}</text>
+    ${stages
+      .map((st, idx) => {
+        const sy = hy + 62 + idx * stepH;
+        const sx = cx - Math.round(st.w / 2);
+        return `<rect x="${sx}" y="${sy}" width="${st.w}" height="${stepH - 14}" rx="16" fill="${st.color}" fill-opacity="0.22" stroke="${st.color}" stroke-width="2"/>
+    <text x="${cx}" y="${sy + Math.round((stepH - 14) / 2) + 5}" text-anchor="middle" fill="#F8FAFC" font-size="15" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${st.label} · ${st.pct}</text>`;
+      })
+      .join('\n    ')}
+  </g>`;
+    }
+
+    if (motif === 'finance_growth') {
+      const bars = chartBars.slice(0, 4);
+      const padX = 44;
+      const slotW = Math.floor((hw - padX * 2) / Math.max(1, bars.length));
+      const barW = Math.min(64, Math.max(30, slotW - 22));
+      const baseY = hy + hh - 56;
+      const maxBarH = Math.max(80, hh - 130);
+      const pts: string[] = [];
+      const barsSvg = bars
+        .map((bar, bi) => {
+          const val = Math.max(15, Math.min(100, Number(bar.value) || 50));
+          const bH = Math.round((val / 100) * maxBarH);
+          const bxCenter = hx + padX + slotW * bi + Math.round(slotW / 2);
+          const bx = bxCenter - Math.round(barW / 2);
+          const by = baseY - bH;
+          pts.push(`${bxCenter},${by - 12}`);
+          const col = bi === bars.length - 1 ? '#B6F36A' : bi % 2 === 0 ? '#38BDF8' : '#8B5CF6';
+          return `<rect x="${bx}" y="${by}" width="${barW}" height="${bH}" rx="12" fill="${col}" fill-opacity="0.88"/>
+    <text x="${bxCenter}" y="${by - 14}" text-anchor="middle" fill="#F8FAFC" font-size="14" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${val}%</text>
+    <text x="${bxCenter}" y="${baseY + 24}" text-anchor="middle" fill="#CBD5E1" font-size="13" font-weight="600" font-family="system-ui, -apple-system, sans-serif">${escapeXmlText(bar.label.slice(0, 11))}</text>`;
+        })
+        .join('\n    ');
+      return `
+  <g>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="28" fill="#0A122C" stroke="#38BDF8" stroke-opacity="0.38" stroke-width="1.5"/>
+    <line x1="${hx + 32}" y1="${baseY}" x2="${hx + hw - 32}" y2="${baseY}" stroke="#334155" stroke-width="2"/>
+    ${pts.length >= 2 ? `<polyline points="${pts.join(' ')}" fill="none" stroke="#FBBF24" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+    ${barsSvg}
+  </g>`;
+    }
+
+    if (motif === 'security_shield') {
+      return `
+  <g>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="28" fill="#0A122C" stroke="#38BDF8" stroke-opacity="0.38" stroke-width="1.5"/>
+    <circle cx="${cx}" cy="${cy - 8}" r="130" fill="none" stroke="#38BDF8" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="6 6"/>
+    <circle cx="${cx}" cy="${cy - 8}" r="94" fill="none" stroke="#8B5CF6" stroke-opacity="0.35" stroke-width="2"/>
+    <path d="M ${cx} ${cy - 90} L ${cx + 68} ${cy - 60} L ${cx + 68} ${cy + 4} C ${cx + 68} ${cy + 52}, ${cx + 28} ${cy + 82}, ${cx} ${cy + 94} C ${cx - 28} ${cy + 82}, ${cx - 68} ${cy + 52}, ${cx - 68} ${cy + 4} L ${cx - 68} ${cy - 60} Z" fill="#13224A" stroke="#38BDF8" stroke-width="3"/>
+    <path d="M ${cx - 24} ${cy + 2} L ${cx - 6} ${cy + 22} L ${cx + 30} ${cy - 18}" fill="none" stroke="#B6F36A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="${cx - 110}" y="${hy + hh - 54}" width="220" height="36" rx="18" fill="#102523" stroke="#B6F36A" stroke-opacity="0.6"/>
+    <text x="${cx}" y="${hy + hh - 31}" text-anchor="middle" fill="#D9F99D" font-size="14" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${escapeXmlText(accentLabel.slice(0, 28))}</text>
+  </g>`;
+    }
+
+    // architecture_flow default: visual hub & satellite nodes
+    return `
+  <g>
+    <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="28" fill="#0A122C" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1.5"/>
+    <circle cx="${cx}" cy="${cy}" r="126" fill="none" stroke="#38BDF8" stroke-opacity="0.24" stroke-width="2" stroke-dasharray="5 5"/>
+    <line x1="${cx}" y1="${cy}" x2="${cx - 135}" y2="${cy - 64}" stroke="#38BDF8" stroke-width="2.5" opacity="0.7"/>
+    <line x1="${cx}" y1="${cy}" x2="${cx + 135}" y2="${cy - 64}" stroke="#8B5CF6" stroke-width="2.5" opacity="0.7"/>
+    <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy + 106}" stroke="#B6F36A" stroke-width="2.5" opacity="0.75"/>
+    <circle cx="${cx}" cy="${cy}" r="54" fill="#171E48" stroke="#8B5CF6" stroke-width="3"/>
+    <text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="#F8FAFC" font-size="15" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${escapeXmlText(accentLabel.slice(0, 14))}</text>
+    <rect x="${cx - 210}" y="${cy - 96}" width="146" height="54" rx="16" fill="#0E1C3D" stroke="#38BDF8" stroke-width="1.8"/>
+    <text x="${cx - 137}" y="${cy - 64}" text-anchor="middle" fill="#7DD3FC" font-size="14" font-weight="700" font-family="system-ui, -apple-system, sans-serif">01 · Core</text>
+    <rect x="${cx + 64}" y="${cy - 96}" width="146" height="54" rx="16" fill="#161640" stroke="#8B5CF6" stroke-width="1.8"/>
+    <text x="${cx + 137}" y="${cy - 64}" text-anchor="middle" fill="#DDD6FE" font-size="14" font-weight="700" font-family="system-ui, -apple-system, sans-serif">02 · Method</text>
+    <rect x="${cx - 88}" y="${cy + 78}" width="176" height="52" rx="16" fill="#102523" stroke="#B6F36A" stroke-width="1.8"/>
+    <text x="${cx}" y="${cy + 109}" text-anchor="middle" fill="#D9F99D" font-size="14" font-weight="700" font-family="system-ui, -apple-system, sans-serif">03 · Result</text>
+  </g>`;
+  }
+
+  function renderArtisticFallbackSlideSvg(
     sceneConcept: string,
     aspectRatio: '16:9' | '4:3' | '1:1' | '9:16',
     slideMeta?: {
@@ -1688,140 +2275,90 @@ async function startServer() {
   ): { dataUrl: string; model: string; provider: 'gemini'; caption?: string } {
     const dims =
       aspectRatio === '9:16'
-        ? { w: 720, h: 1120 }
+        ? { w: 720, h: 1280 }
         : aspectRatio === '1:1'
           ? { w: 960, h: 960 }
           : aspectRatio === '4:3'
             ? { w: 1120, h: 840 }
             : { w: 1440, h: 810 };
 
-    const lang = slideMeta?.language ?? 'en';
-    const isAr = lang === 'ar' || /[\u0600-\u06FF]/.test(sceneConcept);
-    const isPortrait = aspectRatio === '9:16';
+    const motif = detectVisualMotif(sceneConcept, slideMeta?.lessonTitle);
+    const cleanedTitle =
+      slideMeta?.lessonTitle ||
+      sceneConcept
+        .replace(/Educational presentation slide.*?:\s*/i, '')
+        .replace(/Slide \d+ of \d+:\s*/i, '')
+        .split(/[.:|]/)[0]
+        ?.trim() ||
+      'SkillQuest Concept';
 
-    const badgeMap: Record<SupportedLanguage, (n: number, t: number) => string> = {
-      ar: (n, t) => `المشهد ${n} من ${t}`,
-      fr: (n, t) => `Scène ${n} / ${t}`,
-      es: (n, t) => `Escena ${n} / ${t}`,
-      de: (n, t) => `Szene ${n} / ${t}`,
-      tr: (n, t) => `Sahne ${n} / ${t}`,
-      en: (n, t) => `Scene ${n} / ${t}`,
-    };
-    const sceneBadge =
-      slideMeta?.sceneNumber && slideMeta?.totalScenes
-        ? badgeMap[isAr ? 'ar' : lang](slideMeta.sceneNumber, slideMeta.totalScenes)
-        : isAr
-          ? 'شريحة تعليمية'
-          : 'Slide 01';
+    const marginX = Math.round(dims.w * 0.06);
+    const innerW = dims.w - marginX * 2;
+    const sampleCode = [
+      `// ${cleanedTitle.slice(0, 32)}`,
+      `function applyConcept(input: number) {`,
+      `  const factor = 1.25;`,
+      `  return Math.round(input * factor);`,
+      `}`,
+      `applyConcept(80);`,
+    ];
+    const sampleBars = [
+      { label: 'Step 1', value: 36 },
+      { label: 'Step 2', value: 64 },
+      { label: 'Step 3', value: 88 },
+      { label: 'Mastery', value: 96 },
+    ];
 
-    const titleRaw = (slideMeta?.lessonTitle || sceneConcept.split(/[.:]/)[0] || 'Core Concept').slice(0, 72);
-    const conceptLines = wrapSvgWords(sceneConcept.replace(/Educational presentation slide.*?:\s*/i, ''), isPortrait ? 38 : 54, 4);
-    const titleLines = wrapSvgWords(titleRaw, isPortrait ? 26 : 42, 2);
+    const rawArtwork = renderHeroIllustrationVector(
+      motif,
+      Math.round(dims.w * 0.08),
+      Math.round(dims.h * 0.14),
+      Math.round(innerW * 0.84),
+      Math.round(dims.h * 0.72),
+      cleanedTitle,
+      sampleCode,
+      sampleBars,
+      cleanedTitle.split(' ')[0] || 'Concept'
+    ).replace(/<text\b[^>]*>[\s\S]*?<\/text>/gi, '');
 
-    const stepLabels: [string, string, string] = isAr
-      ? ['١. الفهم الأساسي', '٢. الآلية والربط', '٣. التطبيق العملي']
-      : lang === 'fr'
-        ? ['1. Concept clé', '2. Mécanisme', '3. Application']
-        : lang === 'es'
-          ? ['1. Concepto clave', '2. Mecanismo', '3. Aplicación']
-          : lang === 'de'
-            ? ['1. Kernidee', '2. Ablauf', '3. Praxis']
-            : lang === 'tr'
-              ? ['1. Temel Kavram', '2. Mekanizma', '3. Uygulama']
-              : ['1. Core Concept', '2. How It Works', '3. Real Practice'];
-
-    const svg = isPortrait
-      ? `<svg viewBox="0 0 ${dims.w} ${dims.h}" xmlns="http://www.w3.org/2000/svg"${isAr ? ' direction="rtl"' : ''}>
+    const svg = `<svg viewBox="0 0 ${dims.w} ${dims.h}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="55%" stop-color="#0C1430"/>
-      <stop offset="100%" stop-color="#131034"/>
-    </linearGradient>
-    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="55%" stop-color="#8B5CF6"/>
-      <stop offset="100%" stop-color="#B6F36A"/>
-    </linearGradient>
-  </defs>
-  <rect width="720" height="1120" fill="url(#bg)"/>
-  <circle cx="610" cy="140" r="180" fill="#8B5CF6" opacity="0.10"/>
-  <circle cx="120" cy="940" r="200" fill="#38BDF8" opacity="0.09"/>
-  <rect x="44" y="48" width="210" height="42" rx="21" fill="#0F1C3E" stroke="#38BDF8" stroke-opacity="0.55"/>
-  <text x="149" y="75" text-anchor="middle" fill="#7DD3FC" font-size="16" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(sceneBadge)}</text>
-  ${titleLines
-    .map(
-      (line, i) =>
-        `<text x="${isAr ? 672 : 48}" y="${142 + i * 38}" text-anchor="${isAr ? 'end' : 'start'}" fill="#F8FAFC" font-size="28" font-weight="800" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
-    )
-    .join('\n  ')}
-  <rect x="48" y="212" width="624" height="3" rx="1.5" fill="url(#acc)" opacity="0.8"/>
-  <rect x="48" y="246" width="624" height="250" rx="24" fill="#0C1532" stroke="#38BDF8" stroke-opacity="0.35"/>
-  ${conceptLines
-    .map(
-      (line, i) =>
-        `<text x="${isAr ? 636 : 80}" y="${308 + i * 36}" text-anchor="${isAr ? 'end' : 'start'}" fill="#E2E8F0" font-size="20" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
-    )
-    .join('\n  ')}
-  <rect x="48" y="534" width="624" height="132" rx="22" fill="#111C3F" stroke="#38BDF8" stroke-opacity="0.45"/>
-  <text x="${isAr ? 636 : 84}" y="608" text-anchor="${isAr ? 'end' : 'start'}" fill="#7DD3FC" font-size="22" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[0])}</text>
-  <rect x="48" y="692" width="624" height="132" rx="22" fill="#171742" stroke="#8B5CF6" stroke-opacity="0.5"/>
-  <text x="${isAr ? 636 : 84}" y="766" text-anchor="${isAr ? 'end' : 'start'}" fill="#DDD6FE" font-size="22" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[1])}</text>
-  <rect x="48" y="850" width="624" height="132" rx="22" fill="#112622" stroke="#B6F36A" stroke-opacity="0.5"/>
-  <text x="${isAr ? 636 : 84}" y="924" text-anchor="${isAr ? 'end' : 'start'}" fill="#D9F99D" font-size="22" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[2])}</text>
-</svg>`
-      : `<svg viewBox="0 0 ${dims.w} ${dims.h}" xmlns="http://www.w3.org/2000/svg"${isAr ? ' direction="rtl"' : ''}>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="55%" stop-color="#0D1432"/>
+    <linearGradient id="sqBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060A18"/>
+      <stop offset="52%" stop-color="#0D1533"/>
       <stop offset="100%" stop-color="#141038"/>
     </linearGradient>
-    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+    <linearGradient id="sqAccent" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="55%" stop-color="#8B5CF6"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
       <stop offset="100%" stop-color="#B6F36A"/>
     </linearGradient>
+    <pattern id="sqDots" width="36" height="36" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#38BDF8" opacity="0.16"/>
+    </pattern>
   </defs>
-  <rect width="${dims.w}" height="${dims.h}" fill="url(#bg)"/>
-  <circle cx="1220" cy="140" r="220" fill="#8B5CF6" opacity="0.11"/>
-  <circle cx="220" cy="680" r="240" fill="#38BDF8" opacity="0.09"/>
-  <rect x="${isAr ? dims.w - 270 : 56}" y="44" width="214" height="40" rx="20" fill="#0F1C3E" stroke="#38BDF8" stroke-opacity="0.55"/>
-  <text x="${isAr ? dims.w - 163 : 163}" y="70" text-anchor="middle" fill="#7DD3FC" font-size="16" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(sceneBadge)}</text>
-  ${titleLines
-    .map(
-      (line, i) =>
-        `<text x="${isAr ? dims.w - 56 : 56}" y="${132 + i * 40}" text-anchor="${isAr ? 'end' : 'start'}" fill="#F8FAFC" font-size="32" font-weight="800" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
-    )
-    .join('\n  ')}
-  <rect x="56" y="198" width="${dims.w - 112}" height="3" rx="1.5" fill="url(#acc)" opacity="0.85"/>
-  <rect x="56" y="232" width="${Math.round(dims.w * 0.54)}" height="${dims.h - 310}" rx="24" fill="#0B1430" stroke="#38BDF8" stroke-opacity="0.35"/>
-  ${conceptLines
-    .map(
-      (line, i) =>
-        `<text x="${isAr ? Math.round(dims.w * 0.54) + 20 : 92}" y="${320 + i * 44}" text-anchor="${isAr ? 'end' : 'start'}" fill="#E2E8F0" font-size="22" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(line)}</text>`
-    )
-    .join('\n  ')}
-  <rect x="${Math.round(dims.w * 0.62)}" y="232" width="${Math.round(dims.w * 0.34)}" height="145" rx="22" fill="#111C3F" stroke="#38BDF8" stroke-opacity="0.45"/>
-  <text x="${Math.round(dims.w * 0.79)}" y="314" text-anchor="middle" fill="#7DD3FC" font-size="21" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[0])}</text>
-  <rect x="${Math.round(dims.w * 0.62)}" y="405" width="${Math.round(dims.w * 0.34)}" height="145" rx="22" fill="#171742" stroke="#8B5CF6" stroke-opacity="0.5"/>
-  <text x="${Math.round(dims.w * 0.79)}" y="487" text-anchor="middle" fill="#DDD6FE" font-size="21" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[1])}</text>
-  <rect x="${Math.round(dims.w * 0.62)}" y="578" width="${Math.round(dims.w * 0.34)}" height="145" rx="22" fill="#112622" stroke="#B6F36A" stroke-opacity="0.5"/>
-  <text x="${Math.round(dims.w * 0.79)}" y="660" text-anchor="middle" fill="#D9F99D" font-size="21" font-weight="700" font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif">${escapeXmlText(stepLabels[2])}</text>
+  <rect x="0" y="0" width="${dims.w}" height="${dims.h}" fill="url(#sqBg)"/>
+  <rect x="0" y="0" width="${dims.w}" height="${dims.h}" fill="url(#sqDots)"/>
+  <circle cx="${dims.w - 180}" cy="130" r="240" fill="#8B5CF6" opacity="0.16"/>
+  <circle cx="160" cy="${dims.h - 130}" r="260" fill="#38BDF8" opacity="0.13"/>
+  <circle cx="${Math.round(dims.w / 2)}" cy="${Math.round(dims.h / 2)}" r="290" fill="#B6F36A" opacity="0.09"/>
+  <g opacity="0.72">
+    ${rawArtwork}
+  </g>
+  <rect x="${Math.round(dims.w * 0.12)}" y="${dims.h - 24}" width="${Math.round(dims.w * 0.76)}" height="3" rx="1.5" fill="url(#sqAccent)" opacity="0.78"/>
 </svg>`;
 
     return {
       dataUrl: `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`,
-      model: 'presentation-slide-fallback',
+      model: 'skillquest-motif-illustrator',
       provider: 'gemini',
-      caption: 'Educational presentation slide',
+      caption: 'Illustrated educational slide',
     };
   }
 
-  async function generateWithGeminiFreeVector(
+  async function generateAiArtisticSceneSvg(
     apiKey: string,
     sceneConcept: string,
-    _quality: 'lite' | 'hd',
     aspectRatio: '16:9' | '4:3' | '1:1' | '9:16',
     slideMeta?: {
       sceneNumber?: number;
@@ -1830,218 +2367,70 @@ async function startServer() {
       language?: SupportedLanguage;
     }
   ): Promise<{ dataUrl: string; model: string; provider: 'gemini'; caption?: string }> {
-    const dims =
-      aspectRatio === '9:16'
-        ? { w: 720, h: 1120 }
-        : aspectRatio === '1:1'
-          ? { w: 960, h: 960 }
-          : aspectRatio === '4:3'
-            ? { w: 1120, h: 840 }
-            : { w: 1440, h: 810 };
+    const dims = { w: 1440, h: 810 };
 
     const ai = new GoogleGenAI({
       apiKey,
       httpOptions: {
-        timeout: 24_000,
+        timeout: 16_000,
         headers: { 'User-Agent': 'aistudio-build' },
       },
     });
 
-    const lang = slideMeta?.language ?? 'en';
-    const isPortrait = aspectRatio === '9:16';
-    const hasArabicChars = lang === 'ar' || /[\u0600-\u06FF]/.test(sceneConcept);
-    const badgeMap: Record<SupportedLanguage, (n: number, t: number) => string> = {
-      ar: (n, t) => `المشهد ${n} من ${t}`,
-      fr: (n, t) => `Scène ${n} / ${t}`,
-      es: (n, t) => `Escena ${n} / ${t}`,
-      de: (n, t) => `Szene ${n} / ${t}`,
-      tr: (n, t) => `Sahne ${n} / ${t}`,
-      en: (n, t) => `Scene ${n} / ${t}`,
-    };
-    const sceneBadge =
-      slideMeta?.sceneNumber && slideMeta?.totalScenes
-        ? badgeMap[hasArabicChars ? 'ar' : lang](slideMeta.sceneNumber, slideMeta.totalScenes)
-        : hasArabicChars
-          ? 'شريحة تعليمية'
-          : 'Slide 01';
-
-    const langNameMap: Record<SupportedLanguage, string> = {
-      ar: 'Arabic',
-      fr: 'French',
-      es: 'Spanish',
-      de: 'German',
-      tr: 'Turkish',
-      en: 'English',
-    };
-
-    const vectorPrompt = [
-      `Design a museum-grade, Keynote/presentation-caliber educational SVG slide (output ONLY valid raw <svg>...</svg> markup, NO markdown fences, NO extra prose).`,
-      `Root tag MUST be: <svg viewBox="0 0 ${dims.w} ${dims.h}" xmlns="http://www.w3.org/2000/svg">`,
-      `Presentation Context:`,
-      slideMeta?.lessonTitle ? `- Lesson: ${slideMeta.lessonTitle}` : '',
-      `- Slide Indicator Badge MUST appear cleanly inside the top header of this SVG slide: "${sceneBadge}"`,
-      `- Slide Content & Visual Concept: ${sceneConcept}`,
-      `Layout & Responsive Composition (${isPortrait ? 'MOBILE PORTRAIT 9:16 — TALL & AIRY' : 'DESKTOP WIDESCREEN 16:9 — CINEMATIC PRESENTATION'}):`,
-      isPortrait
-        ? `- Use a spacious vertical 3-band presentation layout across 720x1120 so there is zero empty dead space AND zero overcrowding:
-  1) Top Header Band (y: 44..175): integrated pill badge "${sceneBadge}", crisp main title (26-30px bold), subtle glowing divider line.
-  2) Hero Diagram & Explanatory Illustration Band (y: 200..660): central educational diagram, illustrated workflow, concept nodes, or visual metaphor with custom vector icons and glowing arrows connecting clear steps.
-  3) Key Takeaways & Supporting Mini-Visual Band (y: 690..1050): 2-3 clean spacious explanation cards with generous breathing room (gap >= 24px) and a concise highlighted bottom takeaway bar.`
-        : `- Use an executive 2-column widescreen presentation deck layout across 1440x810:
-  1) Top Header Band (y: 40..145): integrated slide pill "${sceneBadge}" on one side, crisp main slide headline (28-34px bold) + subtle subtitle/accent line.
-  2) Left/Primary Zone (~58% width): rich illustrated educational diagram, process flowchart, architecture stack, data chart, or visual comparison with custom geometric vector icons, glowing arrows, and crisp labels.
-  3) Right/Supporting Zone (~36% width): 2-3 clean structured teaching cards or an extra explanatory mini-illustration showing "How it works" / practical example so the student grasps it at a glance.
-  4) Bottom Takeaway Strip (y: 710..770): clean single-line highlighted takeaway banner inside safe margin.`,
-      `Visual Style & Legibility Rules:`,
-      `- Background: Deep midnight-navy gradient (#070B19 to #0E1530) with subtle atmospheric radial light orbs and faint dot-matrix/blueprint lines (opacity 0.07).`,
-      `- Color Palette: Electric cyan (#38BDF8), royal violet (#8B5CF6), neon lime (#B6F36A), and warm gold (#FBBF24); crisp off-white (#F8FAFC) headings and high-contrast slate (#CBD5E1) sublabels.`,
-      `- Generous Margins & Zero Text Overflow: Maintain >= 44px outer safe margin, >= 24px card spacing, concise labels (2-6 words per box) centered cleanly inside generously sized rounded cards so NO text ever clips or touches borders. Use font-family="system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif".`,
-      hasArabicChars
-        ? `- Arabic Presentation Mode: Render headings, badge ("${sceneBadge}"), diagram labels, and explanation points in crystal-clear natural Arabic (or concise bilingual technical keywords where helpful), keeping plenty of horizontal width inside boxes so Arabic text fits cleanly without clipping.`
-        : `- Presentation Language Mode (${langNameMap[lang]}): Render headings, badge ("${sceneBadge}"), diagram labels, and explanation points cleanly in natural ${langNameMap[lang]}.`,
-      `- Strictly valid XML (<defs> gradients, proper closing tags, escape & as &amp;, total size ~5KB–16KB).`,
+    const artPrompt = [
+      `Design a rich, vibrant, infographic-grade full-bleed 16:9 SVG visual illustration (viewBox="0 0 ${dims.w} ${dims.h}") for an interactive digital classroom slide.`,
+      slideMeta?.lessonTitle ? `Lesson context: ${slideMeta.lessonTitle}` : '',
+      `Visual subject to illustrate with expressive icons, diagrams & visual metaphors: ${sceneConcept}`,
+      '',
+      'STRICT ART DIRECTION RULES:',
+      `1. Output ONLY raw valid <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dims.w} ${dims.h}" preserveAspectRatio="xMidYMid slice">...</svg> — NO markdown fences, NO commentary.`,
+      `2. First element after <defs> MUST be <rect x="0" y="0" width="${dims.w}" height="${dims.h}" fill="url(#bgGrad)"/> covering the full 1440x810 canvas so there are zero transparent edges.`,
+      '3. Palette: deep obsidian midnight (#060A18 -> #0D1533 -> #141038) with glowing accents in sky cyan (#38BDF8), electric violet (#8B5CF6), lime (#B6F36A), and warm amber (#FBBF24).',
+      '4. Draw bold, unmistakable visual storytelling motifs around the perimeter & sides (connected flow arrows, mini rising chart bars, geometric frames, animals, fruits, books, storefront silhouettes, IDE brackets, shield emblems, sound waves — 18-40 crisp paths/shapes/gradients) with balanced breathing room in the middle so centered interactive diagrams & Arabic examples pop sharply.',
+      '5. CRITICAL: Do NOT emit ANY <text> or <tspan> tags inside the SVG! Our slide engine renders crisp responsive Arabic/multilingual diagrams and examples separately on top, so text inside the SVG would clash or clip.',
+      '6. Zero <script>, zero <foreignObject>, zero external URLs, zero event handlers.',
     ]
       .filter(Boolean)
       .join('\n');
 
     const candidateModels: Array<{ model: string; useLowThinking?: boolean }> = [
-      { model: 'gemini-3.1-flash-lite' },
       { model: 'gemini-4-hydrogen', useLowThinking: true },
+      { model: 'gemini-3.1-flash-lite' },
     ];
 
     for (const candidate of candidateModels) {
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          const response = await ai.models.generateContent({
-            model: candidate.model,
-            contents: vectorPrompt,
-            config: candidate.useLowThinking
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : undefined,
-          });
-
-          const svg = sanitizeSvgMarkup(response.text ?? '');
-          if (svg && svg.length > 260) {
-            const base64 = Buffer.from(svg, 'utf8').toString('base64');
-            return {
-              dataUrl: `data:image/svg+xml;base64,${base64}`,
-              model: `${candidate.model} (Presentation Slide)`,
-              provider: 'gemini',
-              caption: 'Educational presentation slide',
-            };
-          }
-        } catch (err: unknown) {
-          if (!isTransientHighDemandError(err)) break;
+      try {
+        const config: Record<string, unknown> = {
+          maxOutputTokens: 2600,
+          abortSignal: AbortSignal.timeout(13_000),
+        };
+        if (candidate.useLowThinking) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
         }
+
+        const response = await ai.models.generateContent({
+          model: candidate.model,
+          contents: artPrompt,
+          config,
+        });
+
+        const rawText = (response.text ?? '').trim();
+        const sanitized = rawText ? sanitizeGeneratedSvg(rawText, dims.w, dims.h) : null;
+        if (sanitized) {
+          const base64 = Buffer.from(sanitized, 'utf8').toString('base64');
+          return {
+            dataUrl: `data:image/svg+xml;base64,${base64}`,
+            model: `${candidate.model} (Free SVG Art)`,
+            provider: 'gemini',
+            caption: 'AI-illustrated educational slide',
+          };
+        }
+      } catch (err: unknown) {
+        if (!isTransientHighDemandError(err)) break;
       }
     }
 
-    return buildGuaranteedPresentationSvg(sceneConcept, aspectRatio, slideMeta);
-  }
-
-  async function generateWithGeminiImage(
-    apiKey: string,
-    styledPrompt: string,
-    quality: 'lite' | 'hd',
-    aspectRatio: '16:9' | '4:3' | '1:1' | '9:16',
-    useSearchGrounding: boolean
-  ): Promise<{ dataUrl: string; model: string; provider: 'gemini'; caption?: string }> {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        timeout: 45_000,
-        headers: { 'User-Agent': 'aistudio-build' },
-      },
-    });
-
-    const invokeModel = async (
-      modelName: 'gemini-3.1-flash-lite-image' | 'gemini-nano-banana-2.1',
-      withSearch: boolean
-    ) => {
-      const config: Record<string, unknown> = {
-        imageConfig:
-          modelName === 'gemini-nano-banana-2.1'
-            ? { aspectRatio, imageSize: '1K' }
-            : { aspectRatio },
-      };
-
-      if (modelName === 'gemini-nano-banana-2.1' && withSearch) {
-        config.tools = [
-          {
-            googleSearch: {
-              searchTypes: {
-                webSearch: {},
-                imageSearch: {},
-              },
-            },
-          },
-        ];
-      }
-
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents: {
-          parts: [{ text: styledPrompt }],
-        },
-        config,
-      });
-
-      let dataUrl = '';
-      let caption = '';
-
-      for (const part of response.candidates?.[0]?.content?.parts ?? []) {
-        if (part.inlineData?.data && !dataUrl) {
-          const mime = part.inlineData.mimeType ?? 'image/png';
-          dataUrl = `data:${mime};base64,${part.inlineData.data}`;
-        } else if (part.text) {
-          caption = `${caption} ${part.text}`.trim();
-        }
-      }
-
-      if (!dataUrl) {
-        const finishReason = response.candidates?.[0]?.finishReason;
-        throw new Error(
-          finishReason
-            ? `Gemini image model returned no image (${finishReason}).`
-            : 'Gemini image model returned no image bytes.'
-        );
-      }
-
-      return {
-        dataUrl,
-        model: modelName,
-        provider: 'gemini' as const,
-        caption: caption || undefined,
-      };
-    };
-
-    const primaryModel: 'gemini-3.1-flash-lite-image' | 'gemini-nano-banana-2.1' =
-      quality === 'hd' ? 'gemini-nano-banana-2.1' : 'gemini-3.1-flash-lite-image';
-
-    try {
-      return await invokeModel(primaryModel, quality === 'hd' && useSearchGrounding);
-    } catch (firstErr: unknown) {
-      const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-      if (isPaidKeyOrQuotaLockError(msg)) {
-        throw firstErr;
-      }
-
-      if (primaryModel === 'gemini-nano-banana-2.1') {
-        if (useSearchGrounding) {
-          try {
-            return await invokeModel('gemini-nano-banana-2.1', false);
-          } catch (noToolErr: unknown) {
-            const noToolMsg = noToolErr instanceof Error ? noToolErr.message : String(noToolErr);
-            if (isPaidKeyOrQuotaLockError(noToolMsg)) {
-              throw noToolErr;
-            }
-          }
-        }
-        return await invokeModel('gemini-3.1-flash-lite-image', false);
-      }
-
-      throw firstErr;
-    }
+    return renderArtisticFallbackSlideSvg(sceneConcept, aspectRatio, slideMeta);
   }
 
   async function generateWithOpenAiImage(
@@ -2149,7 +2538,6 @@ async function startServer() {
       req.body?.providerPreference === 'auto'
         ? req.body.providerPreference
         : 'gemini';
-    const useSearchGrounding = Boolean(req.body?.useSearchGrounding) && quality === 'hd';
     const aspectRatio: '16:9' | '4:3' | '1:1' | '9:16' =
       req.body?.aspectRatio === '1:1' ||
       req.body?.aspectRatio === '4:3' ||
@@ -2177,160 +2565,119 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `${providerPreference}::${quality}::${aspectRatio}::${slideLanguage}::${sceneNumber ?? 0}/${totalScenes ?? 0}::${useSearchGrounding ? 'g' : 'n'}::${prompt.toLowerCase()}`;
+    const cacheKey = `${providerPreference}::${aspectRatio}::${slideLanguage}::${sceneNumber ?? 0}/${totalScenes ?? 0}::${prompt.toLowerCase()}`;
     const cached = sceneImageCache.get(cacheKey);
     if (cached) {
       res.json({ ...cached, cached: true });
       return;
     }
 
+    const existingInFlight = sceneImageInFlight.get(cacheKey);
+    if (existingInFlight) {
+      try {
+        const result = await existingInFlight;
+        res.json({ ...result, cached: true });
+        return;
+      } catch {
+        // Fall through to regeneration if shared promise failed
+      }
+    }
+
     const styledPrompt = [
       'Clean modern educational presentation slide visual for an interactive digital classroom.',
       'Deep midnight navy backdrop (#0A0D1E) with crisp violet (#8B5CF6), sky cyan (#38BDF8), and neon lime (#B6F36A) highlights.',
-      'Clear visual focal diagram/illustration with high contrast, sleek 3D vector aesthetic, structured layout, zero cluttered paragraphs.',
       sceneNumber && totalScenes ? `Include subtle header tag "Scene ${sceneNumber}/${totalScenes}".` : '',
       `Scene concept: ${prompt}`,
     ]
       .filter(Boolean)
       .join(' ');
 
-    const storeAndRespond = (result: {
+    const generationWork = (async (): Promise<{
       dataUrl: string;
       model: string;
       provider: 'gemini' | 'openai';
       caption?: string;
-    }) => {
-      if (sceneImageCache.size >= 64) {
+    }> => {
+      if (providerPreference === 'openai') {
+        if (!openAiKey) {
+          throw new Error('OpenAI API key is not configured.');
+        }
+        return await generateWithOpenAiImage(openAiKey, styledPrompt, quality, aspectRatio);
+      }
+
+      // Strictly Free-Tier Gemini Art-Directed SVG Scene Generation (never triggers paid image APIs)
+      if (geminiKey) {
+        return await generateAiArtisticSceneSvg(geminiKey, prompt, aspectRatio, {
+          sceneNumber,
+          totalScenes,
+          lessonTitle,
+          language: slideLanguage,
+        });
+      }
+
+      if (openAiKey && providerPreference === 'auto') {
+        return await generateWithOpenAiImage(openAiKey, styledPrompt, quality, aspectRatio);
+      }
+
+      return renderArtisticFallbackSlideSvg(prompt, aspectRatio, {
+        sceneNumber,
+        totalScenes,
+        lessonTitle,
+        language: slideLanguage,
+      });
+    })().finally(() => {
+      sceneImageInFlight.delete(cacheKey);
+    });
+
+    sceneImageInFlight.set(cacheKey, generationWork);
+
+    try {
+      const result = await generationWork;
+      if (sceneImageCache.size >= 200) {
         const oldestKey = sceneImageCache.keys().next().value;
         if (oldestKey) sceneImageCache.delete(oldestKey);
       }
       sceneImageCache.set(cacheKey, result);
       res.json({ ...result, cached: false });
-    };
-
-    const geminiKeyHash = geminiKey
-      ? crypto.createHash('sha256').update(geminiKey).digest('hex').slice(0, 16)
-      : '';
-
-    const tryGeminiFreeOrPaid = async (): Promise<
-      | { dataUrl: string; model: string; provider: 'gemini'; caption?: string }
-      | null
-    > => {
-      if (!geminiKey) return null;
-      const blockedUntil = geminiPaidRasterBlockedUntil.get(geminiKeyHash) ?? 0;
-      if (Date.now() > blockedUntil) {
-        try {
-          return await generateWithGeminiImage(
-            geminiKey,
-            styledPrompt,
-            quality,
-            aspectRatio,
-            useSearchGrounding
-          );
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          if (!isPaidKeyOrQuotaLockError(msg)) {
-            throw err;
-          }
-          geminiPaidRasterBlockedUntil.set(geminiKeyHash, Date.now() + 120_000);
+    } catch (err: unknown) {
+      if (providerPreference !== 'openai') {
+        const fallbackSlide = renderArtisticFallbackSlideSvg(prompt, aspectRatio, {
+          sceneNumber,
+          totalScenes,
+          lessonTitle,
+          language: slideLanguage,
+        });
+        if (sceneImageCache.size >= 200) {
+          const oldestKey = sceneImageCache.keys().next().value;
+          if (oldestKey) sceneImageCache.delete(oldestKey);
         }
+        sceneImageCache.set(cacheKey, fallbackSlide);
+        res.json({ ...fallbackSlide, cached: false });
+        return;
       }
-      return await generateWithGeminiFreeVector(geminiKey, prompt, quality, aspectRatio, {
-        sceneNumber,
-        totalScenes,
-        lessonTitle,
-        language: slideLanguage,
+
+      const errMsg = err instanceof Error ? err.message : 'AI image generation failed.';
+      const lower = errMsg.toLowerCase();
+
+      if (isPaidKeyOrQuotaLockError(errMsg)) {
+        res.status(402).json({
+          error: 'OpenAI image generation requires an active billing balance on your OpenAI API key.',
+          code: 'PAID_KEY_REQUIRED',
+        });
+        return;
+      }
+      if (lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')) {
+        res.status(429).json({
+          error: 'Image generation rate limit reached temporarily. Please retry in a moment.',
+          code: 'RATE_LIMITED',
+        });
+        return;
+      }
+      res.status(502).json({
+        error: `Image generation failed: ${errMsg}`,
+        code: 'IMAGE_GEN_ERROR',
       });
-    };
-
-    let primaryError: unknown = null;
-    let lastError: unknown = null;
-
-    if (providerPreference === 'openai') {
-      if (openAiKey) {
-        try {
-          const result = await generateWithOpenAiImage(openAiKey, styledPrompt, quality, aspectRatio);
-          storeAndRespond(result);
-          return;
-        } catch (err: unknown) {
-          primaryError = err;
-          lastError = err;
-        }
-      } else {
-        primaryError = new Error('OpenAI API key is not configured.');
-      }
-    } else if (providerPreference === 'gemini') {
-      if (geminiKey) {
-        try {
-          const result = await tryGeminiFreeOrPaid();
-          if (result) {
-            storeAndRespond(result);
-            return;
-          }
-        } catch (err: unknown) {
-          primaryError = err;
-          lastError = err;
-        }
-      }
-    } else {
-      // Auto: try Gemini (paid raster or free vector) first, then OpenAI if configured
-      if (geminiKey) {
-        try {
-          const result = await tryGeminiFreeOrPaid();
-          if (result) {
-            storeAndRespond(result);
-            return;
-          }
-        } catch (err: unknown) {
-          if (!primaryError) primaryError = err;
-          lastError = err;
-        }
-      }
-      if (openAiKey) {
-        try {
-          const result = await generateWithOpenAiImage(openAiKey, styledPrompt, quality, aspectRatio);
-          storeAndRespond(result);
-          return;
-        } catch (err: unknown) {
-          if (!primaryError) primaryError = err;
-          lastError = err;
-        }
-      }
     }
-
-    const chosenError = primaryError ?? lastError;
-    if (providerPreference !== 'openai') {
-      const fallbackSlide = buildGuaranteedPresentationSvg(prompt, aspectRatio, {
-        sceneNumber,
-        totalScenes,
-        lessonTitle,
-        language: slideLanguage,
-      });
-      storeAndRespond(fallbackSlide);
-      return;
-    }
-
-    const errMsg = chosenError instanceof Error ? chosenError.message : 'AI image generation failed.';
-    const lower = errMsg.toLowerCase();
-
-    if (isPaidKeyOrQuotaLockError(errMsg)) {
-      res.status(402).json({
-        error: 'OpenAI image generation requires an active billing balance on your OpenAI API key.',
-        code: 'PAID_KEY_REQUIRED',
-      });
-      return;
-    }
-    if (lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')) {
-      res.status(429).json({
-        error: 'Image generation rate limit reached temporarily. Please retry in a moment.',
-        code: 'RATE_LIMITED',
-      });
-      return;
-    }
-    res.status(502).json({
-      error: `Image generation failed: ${errMsg}`,
-      code: 'IMAGE_GEN_ERROR',
-    });
   });
 
   app.post(

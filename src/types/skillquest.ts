@@ -14,7 +14,7 @@ export type ViewRoute =
   | 'profile'
   | 'ai-studio';
 
-export type DemoPersonaId = 'experienced' | 'fresh';
+export type DemoPersonaId = 'learner';
 
 export type SkillCategoryId =
   | 'programming-software'
@@ -95,7 +95,8 @@ export interface Lesson {
   subSkillId: string;
   order: number;
   title: string;
-  durationMinutes: number;
+  sessionCount: number;
+  sessionOutline?: string[];
   xpReward: number;
   objectives: string[];
   conceptSummary: string;
@@ -302,6 +303,7 @@ export interface LearnerProfile {
   completedLessonIds?: string[];
   lessonQuizScores?: Record<string, number>;
   lastLessonBySubSkill?: Record<string, string>;
+  lessonSessionProgress?: Record<string, number>;
   activeSubSkillId?: string;
   unlockedAchievementIds: string[];
   claimedRewardMilestones?: number[];
@@ -543,8 +545,7 @@ export interface AuthProviderAdapter {
 
 export interface DataRepository {
   getActivePersonaId: () => DemoPersonaId;
-  setActivePersonaId: (personaId: DemoPersonaId) => void;
-  loadProfile: (personaId: DemoPersonaId) => LearnerProfile;
+  loadProfile: () => LearnerProfile;
   saveProfile: (profile: LearnerProfile) => void;
-  resetProfile: (personaId: DemoPersonaId) => LearnerProfile;
+  resetProfile: () => LearnerProfile;
 }

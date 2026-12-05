@@ -18,6 +18,7 @@ import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import { getUiCopy } from '../lib/i18n';
 import { translateTriOrMulti } from '../lib/languages';
+import { copyTextSafely } from '../lib/shareLinks';
 import { LearningLanguage, PortfolioProject, ProjectStatus } from '../types/skillquest';
 
 export function PortfolioPage() {
@@ -327,7 +328,7 @@ export function PortfolioPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard?.writeText(project.deliverableUrl);
+                      void copyTextSafely(project.deliverableUrl);
                       showToast(
                         t({
                           en: 'Deliverable link copied',
