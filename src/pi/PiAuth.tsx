@@ -101,6 +101,7 @@ interface PiSdk {
 declare global {
   interface Window {
     Pi?: PiSdk;
+    __sqPiSdkInitialized?: boolean;
   }
 }
 
@@ -156,9 +157,15 @@ let sdkInitialized = false;
 let sdkLoadPromise: Promise<PiSdk> | null = null;
 
 function ensurePiInitialized(pi: PiSdk): PiSdk {
+  if (typeof window !== 'undefined' && window.__sqPiSdkInitialized) {
+    sdkInitialized = true;
+  }
   if (!sdkInitialized) {
     pi.init({ version: '2.0', sandbox: detectSandboxMode() });
     sdkInitialized = true;
+    if (typeof window !== 'undefined') {
+      window.__sqPiSdkInitialized = true;
+    }
   }
   return pi;
 }
@@ -398,8 +405,14 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
       let authRes;
       try {
         authRes = await pi.authenticate(['username', 'payments'], handleIncompletePayment);
-      } catch {
-        authRes = await pi.authenticate(['username'], handleIncompletePayment);
+      } catch (scopeErr) {
+        const scopeMsg =
+          scopeErr instanceof Error ? scopeErr.message.toLowerCase() : String(scopeErr || '').toLowerCase();
+        if (scopeMsg.includes('payment') || scopeMsg.includes('scope')) {
+          authRes = await pi.authenticate(['username'], handleIncompletePayment);
+        } else {
+          throw scopeErr;
+        }
       }
 
       const verifyRes = await fetch('/api/pi/verify', {
@@ -417,7 +430,9 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
       };
 
       if (!verifyRes.ok || !body.uid || !body.username) {
-        throw new Error(body.error || 'Server verification for Pi sign-in failed.');
+        throw new Error(
+          body.error || `Server verification for Pi sign-in failed (HTTP ${verifyRes.status}).`
+        );
       }
 
       const verifiedUser: PiUser = {

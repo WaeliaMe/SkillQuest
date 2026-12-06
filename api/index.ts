@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type express from 'express';
-import { createApiApp } from '../server';
+import { createApiApp } from '../server/createApiApp';
 
 let cachedApp: express.Express | null = null;
 
@@ -12,18 +12,25 @@ function getApp(): express.Express {
 }
 
 export default function handler(
-  req: IncomingMessage & { body?: unknown; _body?: boolean },
+  req: IncomingMessage & { body?: unknown; _body?: boolean; originalUrl?: string },
   res: ServerResponse
 ) {
-  // Restore rewritten /api/* path if Vercel passes __path query parameter
+  // Restore rewritten /api/* path when Vercel passes __path query parameter
   if (req.url) {
     try {
       const parsed = new URL(req.url, 'http://localhost');
-      const targetPath = parsed.searchParams.get('__path');
-      if (targetPath && targetPath.startsWith('/api/')) {
+      const rawTarget = parsed.searchParams.get('__path');
+      if (rawTarget) {
+        const normalizedTarget = rawTarget.startsWith('/api/')
+          ? rawTarget
+          : rawTarget.startsWith('/')
+            ? `/api${rawTarget}`
+            : `/api/${rawTarget}`;
         parsed.searchParams.delete('__path');
         const qs = parsed.searchParams.toString();
-        req.url = targetPath + (qs ? `?${qs}` : '');
+        const restored = normalizedTarget + (qs ? `?${qs}` : '');
+        req.url = restored;
+        req.originalUrl = restored;
       }
     } catch {
       // Keep original req.url if parsing fails
