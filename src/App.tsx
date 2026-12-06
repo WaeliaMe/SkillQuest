@@ -125,7 +125,7 @@ function SkillQuestShell() {
       case 'levels':
         return <LevelsRanksPage />;
       case 'profile':
-        return <ProfilePage />;
+        return <ProfilePage onOpenLogin={() => setAuthModalOpen(true)} />;
       case 'ai-studio':
         return <AiLearningStudioPage />;
       case 'wallet':

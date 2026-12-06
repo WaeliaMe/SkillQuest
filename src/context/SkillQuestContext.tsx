@@ -69,11 +69,14 @@ export interface ToastMessage {
   tone: 'success' | 'info' | 'warning';
 }
 
+export type WalletTabOption = 'entry' | 'deposit' | 'withdraw';
+
 interface NavigateOptions {
   questId?: string;
   categoryFilter?: SkillCategoryId | 'all';
   subSkillId?: string;
   lessonId?: string;
+  walletTab?: WalletTabOption;
 }
 
 interface SkillQuestContextValue {
@@ -81,6 +84,8 @@ interface SkillQuestContextValue {
   selectedQuestId: string;
   selectedSubSkillId: string;
   selectedLessonId: string | null;
+  selectedWalletTab: WalletTabOption;
+  setSelectedWalletTab: (tab: WalletTabOption) => void;
   exploreCategoryFilter: SkillCategoryId | 'all';
   profile: LearnerProfile;
   levelInfo: ReturnType<typeof calculateLevelInfo>;
@@ -250,6 +255,7 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     () => profile.activeSubSkillId ?? SUB_SKILLS[4]?.id ?? SUB_SKILLS[0].id
   );
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
+  const [selectedWalletTab, setSelectedWalletTab] = useState<WalletTabOption>('entry');
   const [exploreCategoryFilter, setExploreCategoryFilter] = useState<SkillCategoryId | 'all'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [levelUpEvent, setLevelUpEvent] = useState<LevelUpEvent | null>(null);
@@ -308,7 +314,7 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
             displayName: isPlaceholder && display ? display : merged.displayName,
             handle:
               merged.handle === 'learner' && emailPrefix
-                ? emailPrefix.toLowerCase().replace(/[^a-z0-9._-]/g, '')
+                ? emailPrefix.toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'learner'
                 : merged.handle,
             avatarUrl: merged.avatarUrl || googleUser.photoURL || undefined,
           };
@@ -415,6 +421,9 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
     }
     if (options?.lessonId !== undefined) {
       setSelectedLessonId(options.lessonId);
+    }
+    if (options?.walletTab) {
+      setSelectedWalletTab(options.walletTab);
     }
     if (view !== 'sub-skill') {
       setLessonTheaterActive(false);
@@ -1968,6 +1977,8 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       selectedQuestId,
       selectedSubSkillId,
       selectedLessonId,
+      selectedWalletTab,
+      setSelectedWalletTab,
       exploreCategoryFilter,
       profile,
       levelInfo,
@@ -2029,6 +2040,7 @@ export function SkillQuestProvider({ children }: { children: React.ReactNode }) 
       selectedQuestId,
       selectedSubSkillId,
       selectedLessonId,
+      selectedWalletTab,
       exploreCategoryFilter,
       profile,
       levelInfo,

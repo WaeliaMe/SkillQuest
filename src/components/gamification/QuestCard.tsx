@@ -1,11 +1,12 @@
 import React from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Info, Play } from 'lucide-react';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedQuest } from '../../data/catalog';
 import { getUiCopy } from '../../lib/i18n';
 import { translateTriOrMulti } from '../../lib/languages';
 import { Quest } from '../../types/skillquest';
 import {
+  AISTUDIO_ASSET_PATHS,
   AssetIcon,
   getQuestPedestalSpritePath,
   KitCategoryBadge,
@@ -232,90 +233,105 @@ export function DailyQuestSpotlightCard({
     : 0;
 
   return (
-    <div className="sq-card-cyan rounded-2xl p-6 relative overflow-hidden">
+    <section
+      aria-label={locQuest.title}
+      className="relative overflow-hidden rounded-2xl border border-[#8B5CF6]/45 bg-gradient-to-br from-[#1C1442] via-[#0E1129] to-[#080C1C] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)]"
+    >
       <div
-        className="pointer-events-none absolute -top-20 -right-12 w-56 h-56 rounded-full bg-[#38BDF8]/15 blur-3xl"
+        className="pointer-events-none absolute -top-16 -start-12 w-56 h-56 rounded-full bg-[#8B5CF6]/20 blur-3xl"
         aria-hidden="true"
       />
-      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="flex items-start gap-4 flex-1 min-w-0">
-          <div className="relative w-20 h-20 sm:w-28 sm:h-24 flex items-center justify-center shrink-0">
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-1.5 rounded-full blur-xl ${
-                completed ? 'bg-[#B6F36A]/30' : 'bg-[#8B5CF6]/40'
-              }`}
-            />
-            <img
-              src={getQuestPedestalSpritePath(locQuest.id, locQuest.categoryId)}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              draggable={false}
-              className="relative z-10 w-full h-full object-contain drop-shadow-[0_10px_22px_rgba(139,92,246,0.55)]"
-            />
-          </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#DDD6FE]">
-                {translateTriOrMulti(preferredLanguage, {
-                  en: 'Daily Quest',
-                  ar: 'مهمة اليوم',
-                  fr: 'Quête du jour',
-                  es: 'Misión diaria',
-                  de: 'Tages-Quest',
-                  tr: 'Günlük Görev',
-                })}
-              </span>
-              <KitCategoryBadge categoryId={locQuest.categoryId} />
-              <KitDifficultyBadge difficulty={locQuest.difficulty} />
-              <KitStatChip
-                icon="quest-checklist"
-                label={`${totalReqs} ${copy.classroom.stepsLabel}`}
-              />
-            </div>
+      {/* Top Row: Badges + XP */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F59E0B]/15 text-[#FDE68A] border border-[#F59E0B]/40">
+            {translateTriOrMulti(preferredLanguage, {
+              en: 'Daily Quest',
+              ar: 'مهمة اليوم',
+              fr: 'Quête du jour',
+              es: 'Misión diaria',
+              de: 'Tages-Quest',
+              tr: 'Günlük Görev',
+            })}
+          </span>
+          <KitCategoryBadge categoryId={locQuest.categoryId} />
+        </div>
+        <span
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold bg-[#B6F36A]/15 text-[#B6F36A] border border-[#B6F36A]/45 tabular-nums"
+          dir="ltr"
+        >
+          +{locQuest.xpReward} XP
+        </span>
+      </div>
 
-            <h2 className="text-lg sm:text-xl font-bold text-[#F3F4F6] mt-2">
-              {locQuest.title}
-            </h2>
-            <p className="text-sm text-[#9CA3AF] mt-1 leading-relaxed max-w-2xl">
-              {locQuest.summary}
-            </p>
-
-            {(checkedCount > 0 || completed) && (
-              <div className="mt-3 max-w-md">
-                <XpProgressTrack
-                  variant="compact"
-                  percent={stepPercent}
-                  currentValueLabel={translateTriOrMulti(preferredLanguage, {
-                    en: 'Quest Readiness',
-                    ar: 'جاهزية المهمة',
-                    fr: 'Avancement',
-                    es: 'Progreso',
-                    de: 'Fortschritt',
-                    tr: 'Hazırlık',
-                  })}
-                  targetValueLabel={`${checkedCount}/${totalReqs} ${copy.classroom.stepsLabel}`}
-                />
-              </div>
-            )}
-          </div>
+      {/* Center Split: Glowing 3D Clipboard + Copy */}
+      <div className="relative z-10 flex items-center gap-4">
+        <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-1.5 rounded-full blur-xl ${
+              completed ? 'bg-[#B6F36A]/30' : 'bg-[#8B5CF6]/45'
+            }`}
+          />
+          <img
+            src={AISTUDIO_ASSET_PATHS.questClipboardLg}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="relative z-10 w-full h-full object-contain drop-shadow-[0_12px_26px_rgba(139,92,246,0.55)]"
+          />
         </div>
 
-        <div className="flex sm:flex-row md:flex-col items-center md:items-end justify-between gap-3 shrink-0">
-          <KitStatChip
-            icon="sq-emblem-3d"
-            label={`+${locQuest.xpReward} XP`}
-            tone="lime"
-            className="px-3 py-1 text-xs"
-          />
-          <button
-            type="button"
-            onClick={() => onStart(locQuest.id)}
-            className="sq-btn-primary text-sm font-semibold px-5 py-2.5 rounded-full inline-flex items-center gap-2 whitespace-nowrap"
-          >
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h2 className="font-display text-base sm:text-xl font-extrabold text-[#F3F4F6] leading-snug">
+            {locQuest.title}
+          </h2>
+          <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed line-clamp-3">
+            {locQuest.summary}
+          </p>
+          {(checkedCount > 0 || completed) && (
+            <div className="pt-1.5">
+              <XpProgressTrack
+                variant="compact"
+                percent={stepPercent}
+                currentValueLabel={`${checkedCount}/${totalReqs} ${copy.classroom.stepsLabel}`}
+                targetValueLabel={`${stepPercent}%`}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Row: Details + Lime Start Quest CTA */}
+      <div className="relative z-10 flex items-center justify-between gap-3 pt-1">
+        <button
+          type="button"
+          onClick={() => onStart(locQuest.id)}
+          className="min-h-[40px] px-2 text-xs font-medium text-[#CBD5E1] hover:text-[#F3F4F6] inline-flex items-center gap-1.5 transition-colors"
+        >
+          <span>
+            {translateTriOrMulti(preferredLanguage, {
+              en: 'Details',
+              ar: 'التفاصيل',
+              fr: 'Détails',
+              es: 'Detalles',
+              de: 'Details',
+              tr: 'Detaylar',
+            })}
+          </span>
+          <Info className="w-3.5 h-3.5 text-[#9CA3AF]" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onStart(locQuest.id)}
+          className="sq-btn-lime min-h-[42px] px-5 py-2 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+        >
+          <Play className="w-3.5 h-3.5 fill-current rtl:rotate-180" aria-hidden="true" />
+          <span>
             {completed
               ? translateTriOrMulti(preferredLanguage, {
                   en: 'Review Quest',
@@ -326,26 +342,25 @@ export function DailyQuestSpotlightCard({
                   tr: 'İncele',
                 })
               : checkedCount > 0
-              ? translateTriOrMulti(preferredLanguage, {
-                  en: 'Continue Quest',
-                  ar: 'متابعة المهمة',
-                  fr: 'Continuer',
-                  es: 'Continuar',
-                  de: 'Fortsetzen',
-                  tr: 'Devam Et',
-                })
-              : translateTriOrMulti(preferredLanguage, {
-                  en: 'Start Quest',
-                  ar: 'ابدأ المهمة',
-                  fr: 'Démarrer',
-                  es: 'Iniciar',
-                  de: 'Starten',
-                  tr: 'Başla',
-                })}
-            <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-          </button>
-        </div>
+                ? translateTriOrMulti(preferredLanguage, {
+                    en: 'Continue Quest',
+                    ar: 'متابعة المهمة',
+                    fr: 'Continuer',
+                    es: 'Continuar',
+                    de: 'Fortsetzen',
+                    tr: 'Devam Et',
+                  })
+                : translateTriOrMulti(preferredLanguage, {
+                    en: 'Start Quest',
+                    ar: 'ابدأ المهمة',
+                    fr: 'Démarrer',
+                    es: 'Iniciar',
+                    de: 'Starten',
+                    tr: 'Başla',
+                  })}
+          </span>
+        </button>
       </div>
-    </div>
+    </section>
   );
 }

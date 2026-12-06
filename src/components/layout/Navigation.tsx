@@ -62,6 +62,8 @@ export function LandingTopBar({ onGetStarted }: { onGetStarted?: () => void }) {
         copy.nav.account
       : null;
 
+  const isSignedIn = isAuthenticated || Boolean(piUser);
+
   const links: { id: ViewRoute; label: string }[] = [
     { id: 'landing', label: copy.nav.home },
     { id: 'explore', label: copy.nav.learn },
@@ -80,7 +82,7 @@ export function LandingTopBar({ onGetStarted }: { onGetStarted?: () => void }) {
       <div className="max-w-7xl mx-auto h-full px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-6">
         <button
           type="button"
-          onClick={() => navigate('landing')}
+          onClick={() => navigate(isSignedIn ? 'dashboard' : 'landing')}
           className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8B5CF6] rounded-lg shrink-0"
         >
           <SkillQuestLogo variant="horizontal" size="md" />
@@ -246,6 +248,9 @@ function getSecondaryTools(copy: ReturnType<typeof getUiCopy>): {
 export function WorkspaceSidebar() {
   const { currentView, navigate, profile, levelInfo, preferredLanguage, isProSubscribed } =
     useSkillQuest();
+  const { isAuthenticated } = useAuth();
+  const { user: piUser } = usePiUser();
+  const isSignedIn = isAuthenticated || Boolean(piUser);
   const copy = getUiCopy(preferredLanguage);
   const primaryItems = getPrimaryNavItems(copy);
   const secondaryTools = getSecondaryTools(copy);
@@ -265,7 +270,7 @@ export function WorkspaceSidebar() {
         <div className="px-2 pt-1">
           <button
             type="button"
-            onClick={() => navigate('landing')}
+            onClick={() => navigate(isSignedIn ? 'dashboard' : 'landing')}
             className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8B5CF6] rounded-lg"
           >
             <SkillQuestLogo variant="horizontal" size="md" />
@@ -390,7 +395,9 @@ export function WorkspaceTopBar() {
     hasClaimedDailyToday,
     setDailyCheckInModalOpen,
   } = useSkillQuest();
-  const { piNotifications, markPiNotificationsRead } = usePiUser();
+  const { isAuthenticated } = useAuth();
+  const { user: piUser, piNotifications, markPiNotificationsRead } = usePiUser();
+  const isSignedIn = isAuthenticated || Boolean(piUser);
   const [notifOpen, setNotifOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [unreadRead, setUnreadRead] = useState(false);
@@ -508,35 +515,94 @@ export function WorkspaceTopBar() {
   );
 
   return (
-    <header className="sticky top-0 z-30 h-[56px] lg:h-16 border-b border-white/10 bg-[#070B18]/92 backdrop-blur-xl">
-      <div className="h-full px-3 sm:px-5 lg:px-8 grid grid-cols-[1fr_auto_1fr] lg:flex items-center justify-between gap-2 sm:gap-3">
-        {/* Start Zone: Mobile/Tablet Language Switcher · Desktop View Title */}
-        <div className="flex items-center justify-self-start min-w-0">
-          <div className="lg:hidden">
-            <LanguageSelector compact />
+    <header
+      ref={menuContainerRef}
+      className="sticky top-0 z-30 h-[58px] lg:h-16 border-b border-white/10 bg-[#070B18]/94 backdrop-blur-xl"
+    >
+      <div className="relative h-full px-3 sm:px-5 lg:px-8 grid grid-cols-[1fr_auto_1fr] lg:flex items-center justify-between gap-2 sm:gap-3">
+        {/* Start Zone: Mobile/Tablet [Menu · Avatar · Bell] · Desktop [View Title] */}
+        <div className="flex items-center justify-self-start gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex lg:hidden items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setToolsOpen((prev) => !prev);
+                setNotifOpen(false);
+              }}
+              aria-expanded={toolsOpen}
+              aria-label={copy.nav.tools}
+              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+                isSecondaryActive
+                  ? 'border-[#38BDF8]/60 bg-[#38BDF8]/18 text-[#F3F4F6]'
+                  : 'border-white/14 bg-[#0D1326] hover:border-[#38BDF8]/45 text-[#D1D5DB]'
+              }`}
+            >
+              <Menu className="w-4 h-4 text-[#E5E7EB]" strokeWidth={1.9} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('profile')}
+              aria-label={copy.nav.profile}
+              className="relative w-9 h-9 rounded-full border border-[#8B5CF6]/45 bg-[#0D1326] hover:border-[#38BDF8]/65 flex items-center justify-center overflow-hidden shrink-0 transition-colors"
+            >
+              {profile.avatarUrl ? (
+                <SafeImage
+                  src={profile.avatarUrl}
+                  alt={profile.displayName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="w-full h-full bg-[#8B5CF6]/30 flex items-center justify-center text-[11px] font-bold text-[#F3F4F6]">
+                  {profile.displayName
+                    .split(' ')
+                    .map((n) => n[0])
+                    .join('')
+                    .slice(0, 2)}
+                </span>
+              )}
+              <span className="absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full bg-[#38BDF8] ring-2 ring-[#070B18]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen((prev) => !prev);
+                setToolsOpen(false);
+              }}
+              aria-label={copy.nav.notificationsTitle}
+              aria-expanded={notifOpen}
+              className="relative w-9 h-9 rounded-full border border-white/14 bg-[#0D1326] hover:border-[#38BDF8]/45 flex items-center justify-center text-[#D1D5DB] transition-colors shrink-0"
+            >
+              <Bell
+                className={`w-4 h-4 ${unreadCount > 0 ? 'text-[#E5E7EB]' : 'text-[#9CA3AF]'}`}
+                strokeWidth={1.85}
+              />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -end-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B6F36A] text-[#070B18] font-mono-num text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(182,243,106,0.65)]">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
           </div>
+
           <span className="hidden lg:inline-block font-display text-sm font-semibold text-[#D1D5DB] whitespace-nowrap truncate">
             {copy.views[currentView]}
           </span>
         </div>
 
-        {/* Center Zone: Unobstructed Logo on Mobile & Tablet */}
+        {/* Center Zone: Unobstructed Logo on Mobile & Tablet -> Always Home/Dashboard when signed in */}
         <button
           type="button"
-          onClick={() => navigate('landing')}
-          className="lg:hidden justify-self-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] rounded-lg px-1.5 py-1 shrink-0"
+          onClick={() => navigate(isSignedIn ? 'dashboard' : 'landing')}
+          className="lg:hidden justify-self-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] rounded-lg px-1 py-1 shrink-0"
         >
           <SkillQuestLogo variant="horizontal" size="sm" />
         </button>
 
-        {/* End Zone: Clean Essentials Only */}
-        <div
-          ref={menuContainerRef}
-          className="relative flex items-center justify-self-end gap-1.5 sm:gap-2.5 shrink-0"
-        >
-          <div className="hidden lg:inline-flex">
-            <LanguageSelector compact />
-          </div>
+        {/* End Zone: Clean Language Selector on Mobile · Tools + Bell + Profile on Desktop */}
+        <div className="flex items-center justify-self-end gap-2 sm:gap-2.5 shrink-0">
+          <LanguageSelector compact />
 
           <button
             type="button"
@@ -546,15 +612,14 @@ export function WorkspaceTopBar() {
             }}
             aria-expanded={toolsOpen}
             aria-label={copy.nav.tools}
-            className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            className={`hidden lg:inline-flex min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-medium items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               isSecondaryActive
                 ? 'border-[#38BDF8]/55 bg-[#38BDF8]/15 text-[#F3F4F6]'
                 : 'border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-[#D1D5DB]'
             }`}
           >
-            <Menu className="w-4 h-4 text-[#38BDF8] lg:hidden" aria-hidden="true" />
-            <span className="hidden lg:inline">{copy.nav.tools}</span>
-            <ChevronDown className="hidden lg:inline w-3.5 h-3.5 text-[#38BDF8]" />
+            <span>{copy.nav.tools}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-[#38BDF8]" />
           </button>
 
           <button
@@ -565,7 +630,7 @@ export function WorkspaceTopBar() {
             }}
             aria-label={copy.nav.notificationsTitle}
             aria-expanded={notifOpen}
-            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 flex items-center justify-center text-[#D1D5DB] transition-colors shrink-0"
+            className="hidden lg:flex relative w-10 h-10 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 items-center justify-center text-[#D1D5DB] transition-colors shrink-0"
           >
             <Bell className={`w-4 h-4 ${unreadCount > 0 ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}`} strokeWidth={1.85} />
             {unreadCount > 0 && (
@@ -579,7 +644,7 @@ export function WorkspaceTopBar() {
             type="button"
             onClick={() => navigate('profile')}
             aria-label={copy.nav.profile}
-            className="min-h-[38px] sm:min-h-[40px] px-1.5 sm:ps-1.5 sm:pe-3 py-1 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+            className="hidden lg:inline-flex min-h-[40px] ps-1.5 pe-3 py-1 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-xs font-medium text-[#F3F4F6] items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
           >
             {profile.avatarUrl ? (
               <SafeImage
@@ -595,125 +660,120 @@ export function WorkspaceTopBar() {
                   .join('')}
               </span>
             )}
-            <span className="hidden lg:inline">{profile.displayName.split(' ')[0]}</span>
-            <span className="hidden sm:inline font-mono-num text-[#B6F36A] tabular-nums">
+            <span>{profile.displayName.split(' ')[0]}</span>
+            <span className="font-mono-num text-[#B6F36A] tabular-nums">
               {isRtl ? `م${levelInfo.level}` : `Lv.${levelInfo.level}`}
             </span>
           </button>
+        </div>
 
-          {toolsOpen && (
-            <div
-              className={`absolute ${
-                isRtl ? 'left-0' : 'right-0'
-              } top-12 w-64 rounded-2xl sq-card p-3 z-50 space-y-3 border border-[#8B5CF6]/35 shadow-[0_18px_40px_-10px_rgba(4,6,18,0.95)]`}
+        {/* Tools Popover */}
+        {toolsOpen && (
+          <div
+            className={`absolute top-14 start-3 lg:start-auto lg:end-8 w-64 max-w-[calc(100vw-24px)] rounded-2xl sq-card p-3 z-50 space-y-3 border border-[#8B5CF6]/35 shadow-[0_18px_40px_-10px_rgba(4,6,18,0.95)]`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setToolsOpen(false);
+                setDailyCheckInModalOpen(true);
+              }}
+              className={`w-full min-h-[40px] px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs font-semibold transition-colors ${
+                hasClaimedDailyToday
+                  ? 'border-white/12 bg-[#0D1326] text-[#D1D5DB] hover:border-[#FBBF24]/50'
+                  : 'border-[#F59E0B]/55 bg-[#F59E0B]/15 text-[#FDE68A] hover:bg-[#F59E0B]/25'
+              }`}
             >
-              {/* Quick Daily Check-In Entry inside Tools */}
+              <span className="inline-flex items-center gap-2">
+                <Flame className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
+                <span>{copy.checkIn.weeklyCheckInTitle}</span>
+              </span>
+              <span className="font-mono-num tabular-nums text-[#FBBF24]">
+                {profile.streakDays} {copy.common.days}
+              </span>
+            </button>
+
+            {(['learning', 'progress'] as const).map((groupKey) => {
+              const groupTools = secondaryTools.filter((t) => t.groupKey === groupKey);
+              const groupLabel = groupTools[0]?.groupLabel ?? '';
+              return (
+                <div key={groupKey} className="space-y-1">
+                  <p className="px-2 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+                    {groupLabel}
+                  </p>
+                  {groupTools.map((tool) => {
+                    const Icon = tool.icon;
+                    const active = currentView === tool.id;
+                    return (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        onClick={() => {
+                          setToolsOpen(false);
+                          navigate(tool.id);
+                        }}
+                        className={`w-full min-h-[38px] px-2.5 py-2 rounded-xl flex items-center gap-2.5 text-xs font-medium transition-colors ${
+                          active
+                            ? 'bg-[#8B5CF6]/25 text-[#F3F4F6] border border-[#8B5CF6]/45'
+                            : 'text-[#D1D5DB] hover:bg-white/5 hover:text-[#F3F4F6]'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 text-[#B6F36A] shrink-0" />
+                        <span className="flex-1 text-start truncate">{tool.label}</span>
+                        {tool.id === 'wallet' && (
+                          <span className="font-mono-num text-[11px] text-[#FDE68A] tabular-nums" dir="ltr">
+                            {(profile.testPiBalance ?? 0).toFixed(1)} π
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Notifications Popover */}
+        {notifOpen && (
+          <div className="absolute top-14 start-3 lg:start-auto lg:end-8 w-80 max-w-[calc(100vw-24px)] rounded-2xl sq-card p-4 z-50 space-y-3 border border-[#8B5CF6]/35 shadow-[0_18px_40px_-10px_rgba(4,6,18,0.95)]">
+            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+              <span className="font-display text-xs font-bold text-[#F3F4F6] inline-flex items-center gap-1.5">
+                <Trophy className="w-3.5 h-3.5 text-[#B6F36A]" />
+                <span>{copy.nav.notificationsTitle}</span>
+              </span>
               <button
                 type="button"
                 onClick={() => {
-                  setToolsOpen(false);
-                  setDailyCheckInModalOpen(true);
+                  setUnreadRead(true);
+                  markPiNotificationsRead();
+                  cloudNotifications.forEach((cn) => {
+                    if (!cn.read) markCloudNotificationRead(cn.id);
+                  });
                 }}
-                className={`w-full min-h-[40px] px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs font-semibold transition-colors ${
-                  hasClaimedDailyToday
-                    ? 'border-white/12 bg-[#0D1326] text-[#D1D5DB] hover:border-[#FBBF24]/50'
-                    : 'border-[#F59E0B]/55 bg-[#F59E0B]/15 text-[#FDE68A] hover:bg-[#F59E0B]/25'
-                }`}
+                className="text-[11px] text-[#A78BFA] hover:text-[#B6F36A] inline-flex items-center gap-1"
               >
-                <span className="inline-flex items-center gap-2">
-                  <Flame className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
-                  <span>{copy.checkIn.weeklyCheckInTitle}</span>
-                </span>
-                <span className="font-mono-num tabular-nums text-[#FBBF24]">
-                  {profile.streakDays} {copy.common.days}
-                </span>
+                <Check className="w-3 h-3" />
+                <span>{copy.nav.markRead}</span>
               </button>
-
-              {(['learning', 'progress'] as const).map((groupKey) => {
-                const groupTools = secondaryTools.filter((t) => t.groupKey === groupKey);
-                const groupLabel = groupTools[0]?.groupLabel ?? '';
-                return (
-                  <div key={groupKey} className="space-y-1">
-                    <p className="px-2 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                      {groupLabel}
-                    </p>
-                    {groupTools.map((tool) => {
-                      const Icon = tool.icon;
-                      const active = currentView === tool.id;
-                      return (
-                        <button
-                          key={tool.id}
-                          type="button"
-                          onClick={() => {
-                            setToolsOpen(false);
-                            navigate(tool.id);
-                          }}
-                          className={`w-full min-h-[38px] px-2.5 py-2 rounded-xl flex items-center gap-2.5 text-xs font-medium transition-colors ${
-                            active
-                              ? 'bg-[#8B5CF6]/25 text-[#F3F4F6] border border-[#8B5CF6]/45'
-                              : 'text-[#D1D5DB] hover:bg-white/5 hover:text-[#F3F4F6]'
-                          }`}
-                        >
-                          <Icon className="w-4 h-4 text-[#B6F36A] shrink-0" />
-                          <span className="flex-1 text-start truncate">{tool.label}</span>
-                          {tool.id === 'wallet' && (
-                            <span className="font-mono-num text-[11px] text-[#FDE68A] tabular-nums" dir="ltr">
-                              {(profile.testPiBalance ?? 0).toFixed(1)} π
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
             </div>
-          )}
-
-          {notifOpen && (
-            <div
-              className={`absolute ${
-                isRtl ? 'left-0' : 'right-0'
-              } top-12 w-80 rounded-2xl sq-card p-4 z-50 space-y-3`}
-            >
-              <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                <span className="font-display text-xs font-bold text-[#F3F4F6] inline-flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5 text-[#B6F36A]" />
-                  <span>{copy.nav.notificationsTitle}</span>
-                </span>
+            <div className="space-y-2 max-h-72 overflow-y-auto pe-0.5">
+              {notifications.map((n) => (
                 <button
+                  key={n.id}
                   type="button"
-                  onClick={() => {
-                    setUnreadRead(true);
-                    markPiNotificationsRead();
-                    cloudNotifications.forEach((cn) => {
-                      if (!cn.read) markCloudNotificationRead(cn.id);
-                    });
-                  }}
-                  className="text-[11px] text-[#A78BFA] hover:text-[#B6F36A] inline-flex items-center gap-1"
+                  onClick={n.action}
+                  className="w-full text-start rounded-xl border border-white/10 bg-[#0D1222]/80 hover:border-[#8B5CF6]/50 p-3 transition-colors"
                 >
-                  <Check className="w-3 h-3" />
-                  <span>{copy.nav.markRead}</span>
+                  <p className="text-xs font-semibold text-[#F3F4F6] leading-snug">{n.title}</p>
+                  <p className="font-mono-num text-[11px] text-[#B6F36A] mt-1 line-clamp-2">
+                    {n.meta}
+                  </p>
                 </button>
-              </div>
-              <div className="space-y-2 max-h-72 overflow-y-auto pe-0.5">
-                {notifications.map((n) => (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={n.action}
-                    className="w-full text-start rounded-xl border border-white/10 bg-[#0D1222]/80 hover:border-[#8B5CF6]/50 p-3 transition-colors"
-                  >
-                    <p className="text-xs font-semibold text-[#F3F4F6] leading-snug">{n.title}</p>
-                    <p className="font-mono-num text-[11px] text-[#B6F36A] mt-1 line-clamp-2">
-                      {n.meta}
-                    </p>
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -734,15 +794,15 @@ export function MobileBottomNav() {
     matchViews: ViewRoute[];
   }[] = [
     { id: 'dashboard', label: copy.nav.home, icon: Home, matchViews: ['dashboard'] },
+    { id: 'wallet', label: copy.nav.wallet, icon: Wallet, matchViews: ['wallet'] },
+    { id: 'quests', label: copy.nav.quests, icon: Zap, matchViews: ['quests', 'quest-detail'] },
+    { id: 'ai-studio', label: copy.nav.aiStudio, icon: Sparkles, matchViews: ['ai-studio'] },
     {
       id: 'explore',
       label: copy.nav.learn,
       icon: LayoutGrid,
       matchViews: ['explore', 'my-learning', 'skill-map', 'sub-skill', 'assessment'],
     },
-    { id: 'ai-studio', label: copy.nav.aiStudio, icon: Sparkles, matchViews: ['ai-studio'] },
-    { id: 'quests', label: copy.nav.quests, icon: Zap, matchViews: ['quests', 'quest-detail'] },
-    { id: 'wallet', label: copy.nav.wallet, icon: Wallet, matchViews: ['wallet'] },
   ];
 
   return (
@@ -750,7 +810,7 @@ export function MobileBottomNav() {
       aria-label="Mobile navigation"
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-white/12 bg-[#070B18]/96 backdrop-blur-xl pb-safe"
     >
-      <div className="grid grid-cols-5 h-16 items-center">
+      <div className="grid grid-cols-5 h-16 items-stretch">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = tab.matchViews.includes(currentView);
@@ -759,15 +819,23 @@ export function MobileBottomNav() {
               key={tab.id}
               type="button"
               onClick={() => navigate(tab.id)}
-              className={`min-h-[44px] h-full flex flex-col items-center justify-center gap-1 transition-colors ${
-                active ? 'text-[#B6F36A]' : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+              className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-1 transition-colors overflow-hidden ${
+                active
+                  ? 'text-[#B6F36A] bg-gradient-to-b from-[#B6F36A]/18 via-[#B6F36A]/5 to-transparent'
+                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
               }`}
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 inset-x-3 h-[3px] rounded-b-full bg-[#B6F36A] shadow-[0_0_12px_rgba(182,243,106,0.9)]"
+                />
+              )}
               <Icon
-                className={`w-5 h-5 ${active ? 'text-[#38BDF8]' : 'text-[#9CA3AF]'}`}
-                strokeWidth={1.85}
+                className={`w-5 h-5 ${active ? 'text-[#B6F36A]' : 'text-[#9CA3AF]'}`}
+                strokeWidth={active ? 2.1 : 1.85}
               />
-              <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">
+              <span className={`text-[10px] tracking-tight whitespace-nowrap ${active ? 'font-bold' : 'font-medium'}`}>
                 {tab.label}
               </span>
             </button>

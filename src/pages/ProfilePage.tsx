@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   Copy,
+  LogIn,
+  LogOut,
   RotateCcw,
   Share2,
+  ShieldCheck,
   Wallet,
 } from 'lucide-react';
 import { AchievementBadge } from '../components/gamification/AchievementBadge';
@@ -18,6 +21,7 @@ import {
   KitStatChip,
 } from '../components/ui/AssetKitPrimitives';
 import { SafeImage } from '../components/ui/SafeImage';
+import { useAuth } from '../context/AuthContext';
 import { useSkillQuest } from '../context/SkillQuestContext';
 import {
   ACHIEVEMENTS,
@@ -29,6 +33,7 @@ import {
 import { getUiCopy } from '../lib/i18n';
 import { translateTriOrMulti } from '../lib/languages';
 import { buildPiNetProfileUrl, copyTextSafely } from '../lib/shareLinks';
+import { PiSignInButton, usePiUser } from '../pi/PiAuth';
 
 const RANK_TIER_SHOWCASE = [
   { sampleLevel: 1, minLevel: 1 },
@@ -38,7 +43,7 @@ const RANK_TIER_SHOWCASE = [
   { sampleLevel: 36, minLevel: 36 },
 ];
 
-export function ProfilePage() {
+export function ProfilePage({ onOpenLogin }: { onOpenLogin?: () => void }) {
   const {
     profile,
     levelInfo,
@@ -48,6 +53,12 @@ export function ProfilePage() {
     showToast,
     isProSubscribed,
   } = useSkillQuest();
+  const { isAuthenticated, googleUser, user: authUser, signOut } = useAuth();
+  const { user: piUser, signOut: piSignOut } = usePiUser();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const isSignedIn = isAuthenticated || Boolean(piUser);
+  const connectedEmail = googleUser?.email || authUser?.email || null;
 
   const ui = getUiCopy(preferredLanguage);
   const t = (map: { en: string; ar: string; fr: string; es: string; de: string; tr: string }) =>
@@ -59,6 +70,29 @@ export function ProfilePage() {
     getLocalizedQuest(q, preferredLanguage)
   );
   const shareUrl = buildPiNetProfileUrl(profile.handle);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      piSignOut();
+      showToast(
+        t({
+          en: 'Signed out',
+          ar: 'تم تسجيل الخروج بنجاح',
+          fr: 'Déconnecté',
+          es: 'Sesión cerrada',
+          de: 'Abgemeldet',
+          tr: 'Çıkış yapıldı',
+        }),
+        undefined,
+        'info'
+      );
+      navigate('landing');
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const handleCopyShareLink = () => {
     void copyTextSafely(shareUrl);
@@ -170,52 +204,143 @@ export function ProfilePage() {
 
         {/* Share & Account Actions */}
         <div className="flex flex-col items-start lg:items-end gap-3 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('wallet')}
-              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 text-xs font-semibold text-[#FDE68A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{ui.nav.wallet}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyShareLink}
-              className="sq-btn-primary min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {t({
-                  en: 'Share Portfolio',
-                  ar: 'مشاركة المعرض',
-                  fr: 'Partager le portfolio',
-                  es: 'Compartir portafolio',
-                  de: 'Portfolio teilen',
-                  tr: 'Portföyü Paylaş',
-                })}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={resetCurrentProfile}
-              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#8B5CF6]/25 bg-[#0D1322] hover:border-[#8B5CF6]/60 text-xs font-medium text-[#9CA3AF] hover:text-[#F3F4F6] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {t({
-                  en: 'Reset Progress',
-                  ar: 'إعادة تعيين التقدّم',
-                  fr: 'Réinitialiser',
-                  es: 'Restablecer',
-                  de: 'Zurücksetzen',
-                  tr: 'Sıfırla',
-                })}
-              </span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate('wallet')}
+                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 text-xs font-semibold text-[#FDE68A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{ui.nav.wallet}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyShareLink}
+                className="sq-btn-primary min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {t({
+                    en: 'Share Portfolio',
+                    ar: 'مشاركة المعرض',
+                    fr: 'Partager le portfolio',
+                    es: 'Compartir portafolio',
+                    de: 'Portfolio teilen',
+                    tr: 'Portföyü Paylaş',
+                  })}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={resetCurrentProfile}
+                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#8B5CF6]/25 bg-[#0D1322] hover:border-[#8B5CF6]/60 text-xs font-medium text-[#9CA3AF] hover:text-[#F3F4F6] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {t({
+                    en: 'Reset Progress',
+                    ar: 'إعادة تعيين التقدّم',
+                    fr: 'Réinitialiser',
+                    es: 'Restablecer',
+                    de: 'Zurücksetzen',
+                    tr: 'Sıfırla',
+                  })}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+
+      {/* Account Session & Sign-In / Sign-Out Card */}
+      <section className="rounded-2xl border border-[#8B5CF6]/30 bg-[#0A1024]/95 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-11 h-11 rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/12 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5 text-[#38BDF8]" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-display text-sm font-bold text-[#F3F4F6]">
+              {isSignedIn
+                ? t({
+                    en: 'Account Connected & Cloud Synced',
+                    ar: 'الحساب متصل ومُزامَن سحابياً',
+                    fr: 'Compte connecté et synchronisé',
+                    es: 'Cuenta conectada y sincronizada',
+                    de: 'Konto verbunden & synchronisiert',
+                    tr: 'Hesap Bağlı ve Senkronize',
+                  })
+                : t({
+                    en: 'Sign In to Sync Your Progress',
+                    ar: 'سجّل الدخول لحفظ ومزامنة تقدمك',
+                    fr: 'Connectez-vous pour synchroniser vos progrès',
+                    es: 'Inicia sesión para guardar tu progreso',
+                    de: 'Anmelden zum Speichern deines Fortschritts',
+                    tr: 'İlerlemeni kaydetmek için giriş yap',
+                  })}
+            </p>
+            <p className="text-xs text-[#9CA3AF] truncate mt-0.5" dir="ltr">
+              {connectedEmail && piUser
+                ? `${connectedEmail} · @${piUser.username}`
+                : connectedEmail
+                  ? connectedEmail
+                  : piUser
+                    ? `Pi Network: @${piUser.username}`
+                    : t({
+                        en: 'Guest mode — sign in with Google, Email, or Pi Network',
+                        ar: 'وضع الضيف — سجّل الدخول عبر Google أو البريد أو Pi Network',
+                        fr: 'Mode invité — connectez Google, e-mail ou Pi Network',
+                        es: 'Modo invitado — inicia sesión con Google, correo o Pi Network',
+                        de: 'Gastmodus — melde dich mit Google, E-Mail oder Pi an',
+                        tr: 'Misafir modu — Google, e-posta veya Pi Network ile giriş yap',
+                      })}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {!isAuthenticated && onOpenLogin && (
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="sq-btn-lime min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap"
+            >
+              <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t({
+                  en: 'Sign In / Create Account',
+                  ar: 'تسجيل الدخول / إنشاء حساب',
+                  fr: 'Connexion / Inscription',
+                  es: 'Iniciar sesión / Registro',
+                  de: 'Anmelden / Registrieren',
+                  tr: 'Giriş Yap / Kayıt Ol',
+                })}
+              </span>
+            </button>
+          )}
+
+          {!piUser && <PiSignInButton />}
+
+          {isSignedIn && (
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => void handleSignOut()}
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-rose-400/35 bg-rose-500/12 hover:bg-rose-500/22 text-xs font-semibold text-rose-200 inline-flex items-center gap-2 transition-colors whitespace-nowrap disabled:opacity-60"
+            >
+              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t({
+                  en: 'Sign Out',
+                  ar: 'تسجيل الخروج',
+                  fr: 'Se déconnecter',
+                  es: 'Cerrar sesión',
+                  de: 'Abmelden',
+                  tr: 'Çıkış Yap',
+                })}
+              </span>
+            </button>
+          )}
+        </div>
+      </section>
 
       {/* Level Emblem & Advanced XP Progression */}
       <LevelRankCard

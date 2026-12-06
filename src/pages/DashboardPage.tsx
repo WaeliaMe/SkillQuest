@@ -1,17 +1,15 @@
-import React from 'react';
+import React, { useId, useMemo } from 'react';
 import {
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
+  Clock,
   Compass,
-  Crown,
-  Flame,
-  GraduationCap,
+  Link2,
   Lock,
+  Play,
   PlusCircle,
-  Sparkles,
-  Wallet,
 } from 'lucide-react';
 import { AchievementBadge } from '../components/gamification/AchievementBadge';
 import { DailyMiningCard } from '../components/gamification/DailyMiningCard';
@@ -22,6 +20,7 @@ import { SkillMapSection } from '../components/gamification/SkillMapSection';
 import { StreakRewardsCard } from '../components/gamification/StreakRewardsCard';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
 import {
+  AISTUDIO_ASSET_PATHS,
   AssetIcon,
   getCategoryAssetName,
   KitCircularProgress,
@@ -37,10 +36,10 @@ import {
   LEARNING_PATHS,
   QUESTS,
 } from '../data/catalog';
-import { getLocalizedCategories } from '../data/taxonomy';
+import { getLocalizedCategories, normalizeCategoryId } from '../data/taxonomy';
 import { getUiCopy } from '../lib/i18n';
 import { translateTriOrMulti } from '../lib/languages';
-import type { LearningLanguage } from '../types/skillquest';
+import type { LearningLanguage, SkillCategoryId, WalletTransactionType } from '../types/skillquest';
 
 export function DashboardPage() {
   const {
@@ -80,247 +79,324 @@ export function DashboardPage() {
     profile.unlockedAchievementIds.includes(a.id)
   ).slice(0, 3);
 
+  const uid = useId().replace(/:/g, '');
   const activeQuestsCount = QUESTS.filter(
     (q) => !profile.completedQuestIds.includes(q.id)
   ).length;
+  const walletHistory = profile.walletHistory ?? [];
+
+  const compactAxes = useMemo(() => {
+    const findSkillEntry = (catId: SkillCategoryId) =>
+      profile.skillsProgress.find((s) => normalizeCategoryId(s.categoryId) === catId);
+
+    const getCategoryScore = (catId: SkillCategoryId, fallbackIfAssessed: number) => {
+      const skillEntry = findSkillEntry(catId);
+      const questsInCat = QUESTS.filter((q) => q.categoryId === catId);
+      const completedInCat = questsInCat.filter((q) =>
+        profile.completedQuestIds.includes(q.id)
+      ).length;
+      const checklistBonus = questsInCat.reduce(
+        (acc, q) =>
+          acc +
+          (profile.completedQuestIds.includes(q.id)
+            ? 0
+            : (profile.questChecklist[q.id]?.length ?? 0) * 7),
+        0
+      );
+
+      if (skillEntry) {
+        return Math.min(100, skillEntry.proficiency + checklistBonus);
+      }
+      const baseline = profile.assessmentResult ? fallbackIfAssessed : 0;
+      return Math.min(100, baseline + completedInCat * 28 + checklistBonus);
+    };
+
+    const problemSolvingScore = Math.min(
+      100,
+      profile.completedQuestIds.length * 14 +
+        profile.portfolioProjects.length * 6 +
+        (profile.assessmentResult ? 12 : 0)
+    );
+
+    return [
+      {
+        id: 'artificial-intelligence',
+        label: t({ en: 'AI & Prompts', ar: 'الذكاء والأوامر', fr: 'IA & Prompts', es: 'IA y Prompts', de: 'KI & Prompts', tr: 'YZ & İstemler' }),
+        score: getCategoryScore('artificial-intelligence', 18),
+        iconSrc: AISTUDIO_ASSET_PATHS.aiChip,
+      },
+      {
+        id: 'digital-marketing',
+        label: t({ en: 'Marketing', ar: 'التسويق', fr: 'Marketing', es: 'Marketing', de: 'Marketing', tr: 'Pazarlama' }),
+        score: getCategoryScore('digital-marketing', 14),
+        iconSrc: AISTUDIO_ASSET_PATHS.bolt,
+      },
+      {
+        id: 'entrepreneurship-pm',
+        label: t({ en: 'Business Mgmt', ar: 'إدارة الأعمال', fr: 'Gestion', es: 'Gestión', de: 'Management', tr: 'İş Yönetimi' }),
+        score: getCategoryScore('entrepreneurship-pm', 12),
+        iconSrc: AISTUDIO_ASSET_PATHS.growthChart,
+      },
+      {
+        id: 'programming-software',
+        label: t({ en: 'Programming', ar: 'البرمجة', fr: 'Code & API', es: 'Código', de: 'Software', tr: 'Yazılım' }),
+        score: getCategoryScore('programming-software', 16),
+        iconSrc: AISTUDIO_ASSET_PATHS.codeLaptop,
+      },
+      {
+        id: 'problem-solving',
+        label: t({ en: 'Problem Solving', ar: 'حل المشكلات', fr: 'Résolution', es: 'Resolución', de: 'Problemlösung', tr: 'Problem Çözme' }),
+        score: problemSolvingScore,
+        iconSrc: AISTUDIO_ASSET_PATHS.target,
+      },
+      {
+        id: 'languages-communication',
+        label: t({ en: 'Languages', ar: 'اللغات', fr: 'Langues', es: 'Idiomas', de: 'Sprachen', tr: 'Diller' }),
+        score: getCategoryScore('languages-communication', 15),
+        iconSrc: AISTUDIO_ASSET_PATHS.openBook,
+      },
+    ];
+  }, [
+    preferredLanguage,
+    profile.assessmentResult,
+    profile.completedQuestIds,
+    profile.portfolioProjects.length,
+    profile.questChecklist,
+    profile.skillsProgress,
+  ]);
+
+  const compactCx = 90;
+  const compactCy = 90;
+  const compactMaxR = 64;
+  const compactHexRing = (pct: number) =>
+    [0, 1, 2, 3, 4, 5]
+      .map((i) => {
+        const angle = (-90 + i * 60) * (Math.PI / 180);
+        const r = (pct / 100) * compactMaxR;
+        return `${(compactCx + r * Math.cos(angle)).toFixed(1)},${(compactCy + r * Math.sin(angle)).toFixed(1)}`;
+      })
+      .join(' ');
+  const compactDataPoly = compactAxes
+    .map((axis, i) => {
+      const angle = (-90 + i * 60) * (Math.PI / 180);
+      const r = (Math.max(12, axis.score) / 100) * compactMaxR;
+      return `${(compactCx + r * Math.cos(angle)).toFixed(1)},${(compactCy + r * Math.sin(angle)).toFixed(1)}`;
+    })
+    .join(' ');
+
+  const formatTxType = (type: WalletTransactionType) => {
+    switch (type) {
+      case 'entry':
+        return t({ en: 'Entry', ar: 'إدخال', fr: 'Entrée', es: 'Ingreso', de: 'Einbuchung', tr: 'Giriş' });
+      case 'deposit':
+        return t({ en: 'Deposit', ar: 'إيداع', fr: 'Dépôt', es: 'Depósito', de: 'Einzahlung', tr: 'Yatırma' });
+      case 'withdraw':
+        return t({ en: 'Withdraw', ar: 'سحب', fr: 'Retrait', es: 'Retiro', de: 'Auszahlung', tr: 'Çekim' });
+      case 'subscription':
+        return t({ en: 'Monthly Plan', ar: 'اشتراك شهري', fr: 'Abonnement', es: 'Suscripción', de: 'Monatsabo', tr: 'Aylık Plan' });
+      case 'refund':
+        return t({ en: 'Refund', ar: 'استرداد', fr: 'Remboursement', es: 'Reembolso', de: 'Rückerstattung', tr: 'İade' });
+    }
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-5 md:py-7 space-y-5 md:space-y-6">
-      {/* Compact 4-Metric Status Strip (Lives cleanly inside page instead of crowding Top Nav) */}
+      {/* Compact 4-Metric Status Strip */}
       <section
         aria-label={ui.views.dashboard}
-        className="rounded-2xl border border-white/12 bg-[#0A1024]/95 grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-white/10 overflow-hidden"
+        className="rounded-2xl border border-[#8B5CF6]/35 bg-[#0A1024]/95 grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-white/10 overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
       >
         <button
           type="button"
-          onClick={() => navigate('wallet')}
-          className="px-4 py-3 flex items-center justify-between gap-2 text-start hover:bg-white/[0.03] transition-colors"
+          onClick={() => navigate('wallet', { walletTab: 'entry' })}
+          className="px-4 py-2.5 flex items-center gap-3 text-start hover:bg-white/[0.03] transition-colors"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-lg border border-[#F59E0B]/45 bg-[#F59E0B]/12 flex items-center justify-center font-display font-extrabold text-sm text-[#FBBF24] shrink-0">
-              π
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] text-[#9CA3AF]">Test-π</p>
-              <p className="font-mono-num text-sm font-bold text-[#F8FAFC] tabular-nums" dir="ltr">
-                {(profile.testPiBalance ?? 0).toFixed(2)}
-              </p>
-            </div>
+          <img
+            src={AISTUDIO_ASSET_PATHS.piCoin}
+            alt=""
+            aria-hidden="true"
+            className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(245,158,11,0.45)]"
+          />
+          <div className="min-w-0">
+            <p className="text-[11px] text-[#9CA3AF]">Test-π</p>
+            <p className="font-mono-num text-sm sm:text-base font-bold text-[#F8FAFC] tabular-nums" dir="ltr">
+              {(profile.testPiBalance ?? 0).toFixed(2)}
+            </p>
           </div>
-          <ArrowRight className="w-3.5 h-3.5 text-[#6B7280] shrink-0 rtl:rotate-180" aria-hidden="true" />
         </button>
 
         <button
           type="button"
-          onClick={() => navigate('wallet')}
-          className="px-4 py-3 flex items-center justify-between gap-2 text-start hover:bg-white/[0.03] transition-colors"
+          onClick={() => navigate('wallet', { walletTab: 'entry' })}
+          className="px-4 py-2.5 flex items-center gap-3 text-start hover:bg-white/[0.03] transition-colors"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-lg border border-[#38BDF8]/40 bg-[#38BDF8]/12 flex items-center justify-center shrink-0">
-              <AssetIcon name="sq-emblem-3d" size="xs" glow="cyan" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] text-[#9CA3AF] flex items-center gap-1">
-                <span>SQT</span>
-                <Lock className="w-2.5 h-2.5 text-amber-300" aria-hidden="true" />
-              </p>
-              <p className="font-mono-num text-sm font-bold text-[#BAE6FD] tabular-nums" dir="ltr">
-                {(profile.skillTokens ?? 0).toLocaleString()}
-              </p>
-            </div>
+          <img
+            src={AISTUDIO_ASSET_PATHS.sqtCoin}
+            alt=""
+            aria-hidden="true"
+            className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(139,92,246,0.5)]"
+          />
+          <div className="min-w-0">
+            <p className="text-[11px] text-[#9CA3AF] flex items-center gap-1">
+              <span>SQT</span>
+              <Lock className="w-2.5 h-2.5 text-amber-300" aria-hidden="true" />
+            </p>
+            <p className="font-mono-num text-sm sm:text-base font-bold text-[#E9D5FF] tabular-nums" dir="ltr">
+              {(profile.skillTokens ?? 0).toLocaleString()}
+            </p>
           </div>
-          <ArrowRight className="w-3.5 h-3.5 text-[#6B7280] shrink-0 rtl:rotate-180" aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => setDailyCheckInModalOpen(true)}
-          className="px-4 py-3 flex items-center justify-between gap-2 text-start hover:bg-white/[0.03] transition-colors"
+          className="px-4 py-2.5 flex items-center gap-3 text-start hover:bg-white/[0.03] transition-colors"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/12 flex items-center justify-center shrink-0">
-              <Flame className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] text-[#9CA3AF]">{ui.common.streak}</p>
-              <p className="font-mono-num text-sm font-bold text-[#FDE68A] tabular-nums">
-                {profile.streakDays} {ui.common.days}
-              </p>
-            </div>
+          <img
+            src={AISTUDIO_ASSET_PATHS.flame}
+            alt=""
+            aria-hidden="true"
+            className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(251,146,60,0.5)]"
+          />
+          <div className="min-w-0">
+            <p className="text-[11px] text-[#9CA3AF]">{ui.common.streak}</p>
+            <p className="font-mono-num text-sm sm:text-base font-bold text-[#FBBF24] tabular-nums">
+              {profile.streakDays} {ui.common.days}
+            </p>
           </div>
-          <ArrowRight className="w-3.5 h-3.5 text-[#6B7280] shrink-0 rtl:rotate-180" aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => navigate('levels')}
-          className="px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-white/[0.03] transition-colors"
+          className="px-4 py-2.5 flex items-center gap-3 text-start hover:bg-white/[0.03] transition-colors"
         >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <span className="w-8 h-8 rounded-lg border border-[#8B5CF6]/45 bg-[#8B5CF6]/15 flex items-center justify-center shrink-0">
-              <Crown className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center justify-between gap-1 text-[11px] font-mono-num tabular-nums">
-                <span className="font-bold text-[#F3F4F6]">Lv. {levelInfo.level}</span>
-                <span className="text-[#B6F36A]" dir="ltr">
-                  {levelInfo.xpIntoLevel}/{levelInfo.xpNeededForNext} XP
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#B6F36A]"
-                  style={{ width: `${Math.min(100, Math.max(6, levelInfo.progressPercent))}%` }}
-                />
-              </div>
+          <img
+            src={AISTUDIO_ASSET_PATHS.crown}
+            alt=""
+            aria-hidden="true"
+            className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(251,191,36,0.5)]"
+          />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center justify-between gap-2 text-xs font-mono-num tabular-nums">
+              <span className="font-bold text-[#F8FAFC]">Lv. {levelInfo.level}</span>
+              <span className="text-[11px] text-[#B6F36A]" dir="ltr">
+                {levelInfo.xpIntoLevel} / {levelInfo.xpNeededForNext} XP
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#B6F36A]"
+                style={{ width: `${Math.min(100, Math.max(6, levelInfo.progressPercent))}%` }}
+              />
             </div>
           </div>
         </button>
       </section>
 
-      {/* Immersive Home Hero Banner matching reference visual */}
-      <section className="relative rounded-3xl overflow-hidden border border-white/12 bg-[#080D1F] p-5 sm:p-7 md:p-8 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
+      {/* Immersive Home Hero Banner + 4 KPI Tiles matching reference */}
+      <section className="relative rounded-3xl overflow-hidden border border-[#8B5CF6]/35 bg-[#080D1F] p-5 sm:p-7 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
         <SectionBackdrop section="home" variant="banner" />
 
-        <div className="relative z-10 space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5 max-w-2xl">
-              <GamificationIconContainer size="md" tone="purple">
-                <AssetIcon name="sq-emblem-3d" size="md" glow="purple" />
-              </GamificationIconContainer>
-              <div>
-                <p className="text-xs font-semibold text-[#38BDF8] mb-1">
-                  SkillQuest · {localizedRank.label}
-                </p>
-                <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#F3F4F6]">
-                  {t({
-                    en: `Welcome back, ${profile.displayName.split(' ')[0]}!`,
-                    ar: `أهلاً بعودتك، ${profile.displayName.split(' ')[0]}!`,
-                    fr: `Bon retour, ${profile.displayName.split(' ')[0]} !`,
-                    es: `¡Bienvenido de nuevo, ${profile.displayName.split(' ')[0]}!`,
-                    de: `Willkommen zurück, ${profile.displayName.split(' ')[0]}!`,
-                    tr: `Tekrar hoş geldin, ${profile.displayName.split(' ')[0]}!`,
-                  })}
-                </h1>
-                <p className="text-sm text-[#D1D5DB] mt-1 leading-relaxed">
-                  {profile.xp === 0 && profile.completedQuestIds.length === 0
-                    ? t({
-                        en: 'Start your skill assessment or pick a starter quest to earn your first XP.',
-                        ar: 'ابدأ تقييم المهارات أو اختر مهمة بداية لتكسب أولى نقاط الخبرة.',
-                        fr: 'Lancez votre évaluation ou choisissez une quête pour gagner vos premiers XP.',
-                        es: 'Inicia tu evaluación o elige una misión inicial para ganar tus primeros XP.',
-                        de: 'Starte deine Skill-Bewertung oder wähle eine erste Quest für deine ersten XP.',
-                        tr: 'İlk XP puanlarını kazanmak için değerlendirmeyi başlat veya bir görev seç.',
-                      })
-                    : t({
-                        en: "Keep going! You're one quest closer to your next rank milestone.",
-                        ar: 'واصل التعلّم وطوّر مهاراتك خطوة بخطوة نحو أهدافك.',
-                        fr: 'Continuez ! Vous êtes à une quête du prochain palier.',
-                        es: '¡Sigue así! Estás a una misión de tu próximo rango.',
-                        de: 'Weiter so! Nur noch eine Quest bis zum nächsten Meilenstein.',
-                        tr: 'Devam et! Bir sonraki rütbe hedefine bir adım daha yakınsın.',
-                      })}
-                </p>
+        <div className="relative z-10 space-y-5">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+            {/* Keep visual hiker clear on the start side on large screens; show greeting on end/center */}
+            <div className="hidden lg:block w-36 shrink-0" aria-hidden="true" />
+
+            <div className="flex-1 min-w-0 space-y-2">
+              <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-[#F8FAFC] via-[#E9D5FF] to-[#C4B5FD]">
+                {t({
+                  en: `Welcome back, ${profile.displayName.split(' ')[0]}!`,
+                  ar: `أهلاً بعودتك، ${profile.displayName.split(' ')[0]}!`,
+                  fr: `Bon retour, ${profile.displayName.split(' ')[0]} !`,
+                  es: `¡Bienvenido de nuevo, ${profile.displayName.split(' ')[0]}!`,
+                  de: `Willkommen zurück, ${profile.displayName.split(' ')[0]}!`,
+                  tr: `Tekrar hoş geldin, ${profile.displayName.split(' ')[0]}!`,
+                })}
+              </h1>
+              <p className="text-xs sm:text-sm text-[#D1D5DB] leading-relaxed max-w-xl">
+                {profile.xp === 0 && profile.completedQuestIds.length === 0
+                  ? t({
+                      en: 'Start your skill assessment or pick a starter quest to earn your first XP.',
+                      ar: 'ابدأ تقييم المهارات أو اختر مهمة بداية لتكسب أولى نقاط الخبرة.',
+                      fr: 'Lancez votre évaluation ou choisissez une quête pour gagner vos premiers XP.',
+                      es: 'Inicia tu evaluación o elige una misión inicial para ganar tus primeros XP.',
+                      de: 'Starte deine Skill-Bewertung oder wähle eine erste Quest für deine ersten XP.',
+                      tr: 'İlk XP puanlarını kazanmak için değerlendirmeyi başlat veya bir görev seç.',
+                    })
+                  : t({
+                      en: "Keep going! You're one quest closer to your next rank milestone.",
+                      ar: 'واصل التعلّم وطوّر مهاراتك خطوة بخطوة نحو أهدافك.',
+                      fr: 'Continuez ! Vous êtes à une quête du prochain palier.',
+                      es: '¡Sigue así! Estás a una misión de tu próximo rango.',
+                      de: 'Weiter so! Nur noch eine Quest bis zum nächsten Meilenstein.',
+                      tr: 'Devam et! Bir sonraki rütbe hedefine bir adım daha yakınsın.',
+                    })}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('quest-detail', { questId: dailyQuest.id })}
+                  className="sq-btn-lime min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current shrink-0 rtl:rotate-180" aria-hidden="true" />
+                  <span>{ui.common.continueLearning}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('assessment')}
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-white/20 bg-[#0A1024]/80 hover:border-[#8B5CF6]/60 text-xs sm:text-sm font-semibold text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 backdrop-blur-md transition-colors"
+                >
+                  <img
+                    src={AISTUDIO_ASSET_PATHS.layers}
+                    alt=""
+                    aria-hidden="true"
+                    className="w-4 h-4 object-contain shrink-0"
+                  />
+                  <span>
+                    {profile.assessmentResult
+                      ? t({
+                          en: 'Recalibrate Path',
+                          ar: 'إعادة ضبط المسار',
+                          fr: 'Recalibrer le parcours',
+                          es: 'Recalibrar ruta',
+                          de: 'Pfad neu kalibrieren',
+                          tr: 'Yolu Yeniden Kalibre Et',
+                        })
+                      : ui.nav.assessment}
+                  </span>
+                </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate('quest-detail', { questId: dailyQuest.id })}
-                className="sq-btn-lime min-h-[44px] px-5 py-2.5 rounded-xl text-xs md:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <span>{ui.common.continueLearning}</span>
-                <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('assessment')}
-                className="sq-glass-btn min-h-[44px] px-4 py-2 rounded-xl text-xs md:text-sm font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <GraduationCap className="w-4 h-4 text-[#B6F36A]" strokeWidth={1.85} aria-hidden="true" />
-                <span>
-                  {profile.assessmentResult
-                    ? t({
-                        en: 'Recalibrate Path',
-                        ar: 'إعادة ضبط المسار',
-                        fr: 'Recalibrer le parcours',
-                        es: 'Recalibrar ruta',
-                        de: 'Pfad neu kalibrieren',
-                        tr: 'Yolu Yeniden Kalibre Et',
-                      })
-                    : ui.nav.assessment}
-                </span>
-              </button>
+            {/* 3D Emblem Glass Frame on top-end */}
+            <div className="hidden sm:flex w-20 h-20 md:w-24 md:h-24 rounded-2xl border border-[#8B5CF6]/55 bg-[#121633]/85 backdrop-blur-md items-center justify-center shadow-[0_0_32px_rgba(139,92,246,0.4)] shrink-0">
+              <img
+                src={AISTUDIO_ASSET_PATHS.emblemS}
+                alt=""
+                aria-hidden="true"
+                className="w-14 h-14 md:w-16 md:h-16 object-contain drop-shadow-[0_6px_16px_rgba(139,92,246,0.6)]"
+              />
             </div>
           </div>
 
-          {/* Balanced 4-Tile KPI Bar matching reference screenshot */}
+          {/* 4-Tile KPI Bar matching reference order */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-white/12 items-stretch">
             <button
               type="button"
-              onClick={() => setDailyCheckInModalOpen(true)}
-              className="rounded-xl bg-[#070B18]/80 border border-[#F59E0B]/35 hover:border-[#FBBF24]/75 px-3.5 py-2.5 flex items-center justify-between gap-2 text-start transition-colors"
-            >
-              <div>
-                <p className="text-[11px] text-[#9CA3AF]">{ui.checkIn.streakDaysLabel}</p>
-                <p className="font-mono-num text-base sm:text-lg font-bold text-[#FDE68A] tabular-nums">
-                  {profile.streakDays} {ui.common.days}
-                </p>
-              </div>
-              <AssetIcon name="streak-flame" size="sm" glow="gold" />
-            </button>
-
-            <div className="rounded-xl bg-[#070B18]/80 border border-[#B6F36A]/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[11px] text-[#9CA3AF]">
-                  {t({
-                    en: 'Total XP',
-                    ar: 'إجمالي النقاط',
-                    fr: 'XP Total',
-                    es: 'XP Total',
-                    de: 'Gesamt-XP',
-                    tr: 'Toplam XP',
-                  })}
-                </p>
-                <p className="font-mono-num text-base sm:text-lg font-bold text-[#B6F36A] tabular-nums" dir="ltr">
-                  {profile.xp.toLocaleString()} XP
-                </p>
-              </div>
-              <AssetIcon name="sq-emblem-3d" size="sm" glow="lime" />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('levels')}
-              className="rounded-xl bg-[#070B18]/80 border border-[#8B5CF6]/30 hover:border-[#C4B5FD]/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-start transition-colors"
-            >
-              <div className="min-w-0">
-                <p className="text-[11px] text-[#9CA3AF]">
-                  {t({
-                    en: 'Current Level',
-                    ar: 'المستوى',
-                    fr: 'Niveau actuel',
-                    es: 'Nivel actual',
-                    de: 'Aktuelles Level',
-                    tr: 'Mevcut Seviye',
-                  })}
-                </p>
-                <p className="font-mono-num text-base sm:text-lg font-bold text-[#F3F4F6] tabular-nums truncate">
-                  {levelInfo.level} · {localizedRank.label}
-                </p>
-              </div>
-              <AssetIcon name="crown" size="sm" glow="gold" />
-            </button>
-
-            <button
-              type="button"
               onClick={() => navigate('quests')}
-              className="rounded-xl bg-[#070B18]/80 border border-[#38BDF8]/25 hover:border-[#38BDF8]/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-start transition-colors"
+              className="rounded-2xl bg-[#070B18]/85 border border-[#8B5CF6]/30 hover:border-[#C4B5FD]/65 px-3.5 py-3 flex items-center gap-3 text-start transition-colors"
             >
-              <div>
-                <p className="text-[11px] text-[#9CA3AF]">
+              <img
+                src={AISTUDIO_ASSET_PATHS.target}
+                alt=""
+                aria-hidden="true"
+                className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(139,92,246,0.45)]"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#9CA3AF] truncate">
                   {t({
                     en: 'Active Quests',
                     ar: 'المهام المفتوحة',
@@ -330,11 +406,81 @@ export function DashboardPage() {
                     tr: 'Aktif Görevler',
                   })}
                 </p>
-                <p className="font-mono-num text-base sm:text-lg font-bold text-[#BAE6FD] tabular-nums">
+                <p className="font-mono-num text-base sm:text-lg font-extrabold text-[#F8FAFC] tabular-nums">
                   {activeQuestsCount}
                 </p>
               </div>
-              <AssetIcon name="target" size="sm" glow="cyan" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('levels')}
+              className="rounded-2xl bg-[#070B18]/85 border border-[#8B5CF6]/30 hover:border-[#FBBF24]/60 px-3.5 py-3 flex items-center gap-3 text-start transition-colors"
+            >
+              <img
+                src={AISTUDIO_ASSET_PATHS.crown}
+                alt=""
+                aria-hidden="true"
+                className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(251,191,36,0.45)]"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#9CA3AF] truncate">
+                  {t({
+                    en: 'Current Level',
+                    ar: 'المستوى',
+                    fr: 'Niveau actuel',
+                    es: 'Nivel actual',
+                    de: 'Aktuelles Level',
+                    tr: 'Mevcut Seviye',
+                  })}
+                </p>
+                <p className="font-mono-num text-sm sm:text-base font-extrabold text-[#F8FAFC] tabular-nums truncate">
+                  Lv. {levelInfo.level} · {localizedRank.label}
+                </p>
+              </div>
+            </button>
+
+            <div className="rounded-2xl bg-[#070B18]/85 border border-[#B6F36A]/30 px-3.5 py-3 flex items-center gap-3">
+              <img
+                src={AISTUDIO_ASSET_PATHS.layers}
+                alt=""
+                aria-hidden="true"
+                className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(139,92,246,0.45)]"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#9CA3AF] truncate">
+                  {t({
+                    en: 'Total XP',
+                    ar: 'إجمالي النقاط',
+                    fr: 'XP Total',
+                    es: 'XP Total',
+                    de: 'Gesamt-XP',
+                    tr: 'Toplam XP',
+                  })}
+                </p>
+                <p className="font-mono-num text-base sm:text-lg font-extrabold text-[#B6F36A] tabular-nums" dir="ltr">
+                  {profile.xp.toLocaleString()} XP
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDailyCheckInModalOpen(true)}
+              className="rounded-2xl bg-[#070B18]/85 border border-[#F59E0B]/35 hover:border-[#FBBF24]/70 px-3.5 py-3 flex items-center gap-3 text-start transition-colors"
+            >
+              <img
+                src={AISTUDIO_ASSET_PATHS.flame}
+                alt=""
+                aria-hidden="true"
+                className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(251,146,60,0.5)]"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#9CA3AF] truncate">{ui.checkIn.streakDaysLabel}</p>
+                <p className="font-mono-num text-base sm:text-lg font-extrabold text-[#FDE68A] tabular-nums">
+                  {profile.streakDays} {ui.common.days}
+                </p>
+              </div>
             </button>
           </div>
         </div>
@@ -366,57 +512,62 @@ export function DashboardPage() {
 
       {/* Two-Column Row 2: Test-Pi Wallet Summary + Single Monthly Pro Subscription */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Test-Pi Wallet Card */}
-        <section className="lg:col-span-6 rounded-2xl border border-[#F59E0B]/35 bg-[#0A1024] p-5 sm:p-6 flex flex-col justify-between gap-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs font-mono-num text-[#FBBF24]">
-                {t({
-                  en: 'Test-Pi Wallet & Future SQT',
-                  ar: 'محفظة Test-Pi',
-                  fr: 'Portefeuille Test-Pi',
-                  es: 'Billetera Test-Pi',
-                  de: 'Test-Pi-Wallet',
-                  tr: 'Test-Pi Cüzdanı',
-                })}
-              </p>
+        {/* Test-Pi Wallet Card matching 3D glowing Pi wallet artwork */}
+        <section className="lg:col-span-6 rounded-2xl border border-[#8B5CF6]/35 bg-gradient-to-br from-[#121330] via-[#0B1024] to-[#080B1A] p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="flex items-center gap-4">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-[#16193A]/70 border border-[#8B5CF6]/35 flex items-center justify-center shrink-0">
+              <img
+                src={AISTUDIO_ASSET_PATHS.walletPi}
+                alt=""
+                aria-hidden="true"
+                className="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-[0_10px_22px_rgba(139,92,246,0.5)]"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-extrabold text-[#F8FAFC]">
+                  {t({
+                    en: 'Test-Pi Wallet',
+                    ar: 'محفظة Test-Pi',
+                    fr: 'Portefeuille Test-Pi',
+                    es: 'Billetera Test-Pi',
+                    de: 'Test-Pi-Wallet',
+                    tr: 'Test-Pi Cüzdanı',
+                  })}
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#070B18] px-2.5 py-0.5 text-[11px] font-mono-num text-[#BAE6FD] tabular-nums" dir="ltr">
+                  <Lock className="w-3 h-3 text-amber-300" aria-hidden="true" />
+                  {(profile.skillTokens ?? 0).toLocaleString()} SQT
+                </span>
+              </div>
               <p className="text-xs text-[#9CA3AF]">
                 {t({
-                  en: 'Enter, deposit, and withdraw Test-Pi and track future SQT tokens.',
-                  ar: 'أدخل وأودع واسحب رصيدك بسهولة مع متابعة رصيد SQT المستقبلي.',
-                  fr: 'Entrez, déposez et retirez des Test-Pi en toute simplicité.',
-                  es: 'Ingresa, deposita y retira Test-Pi y revisa tu saldo SQT.',
-                  de: 'Test-Pi einzahlen, einbuchen, auszahlen und SQT verwalten.',
-                  tr: 'Test-Pi ekleyin, yatırın, çekin ve SQT bakiyenizi izleyin.',
+                  en: 'Enter, deposit, and withdraw Test-Pi.',
+                  ar: 'أدخل وأودع واسحب رصيد Test-Pi بسهولة.',
+                  fr: 'Entrez, déposez et retirez des Test-Pi.',
+                  es: 'Ingresa, deposita y retira Test-Pi.',
+                  de: 'Test-Pi einbuchen, einzahlen und auszahlen.',
+                  tr: 'Test-Pi girin, yatırın ve çekin.',
                 })}
               </p>
-            </div>
-            <div className="w-11 h-11 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 flex items-center justify-center shrink-0">
-              <Wallet className="w-5 h-5 text-[#FBBF24]" aria-hidden="true" />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-xl border border-white/10 bg-[#070B18] px-4 py-3">
-            <div className="flex items-baseline gap-2" dir="ltr">
-              <span className="font-display text-3xl font-extrabold text-[#F8FAFC] tabular-nums">
-                {(profile.testPiBalance ?? 0).toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </span>
-              <span className="font-mono-num text-sm font-bold text-[#FBBF24]">Test-π</span>
-            </div>
-            <div className="font-mono-num text-xs text-[#BAE6FD] inline-flex items-center gap-1.5 tabular-nums" dir="ltr">
-              <Lock className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
-              <span>{(profile.skillTokens ?? 0).toLocaleString()} SQT</span>
+              <div className="flex items-baseline gap-2 pt-1" dir="ltr">
+                <span className="font-display text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] tabular-nums">
+                  {(profile.testPiBalance ?? 0).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+                <span className="font-mono-num text-sm sm:text-base font-bold text-[#FBBF24]">Test-π</span>
+              </div>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
-              onClick={() => navigate('wallet')}
-              className="sq-btn-lime min-h-[42px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              onClick={() => navigate('wallet', { walletTab: 'entry' })}
+              className="sq-btn-lime min-h-[42px] px-3 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
@@ -432,10 +583,10 @@ export function DashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate('wallet')}
-              className="min-h-[42px] px-3 rounded-xl border border-white/15 bg-[#070B18] hover:border-[#38BDF8]/50 text-xs font-semibold text-[#F3F4F6] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+              onClick={() => navigate('wallet', { walletTab: 'deposit' })}
+              className="min-h-[42px] px-3 rounded-xl border border-white/15 bg-[#070B18] hover:border-[#38BDF8]/55 text-xs font-semibold text-[#F3F4F6] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
             >
-              <ArrowDownLeft className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+              <ArrowDownLeft className="w-4 h-4 text-[#9CA3AF] shrink-0" aria-hidden="true" />
               <span>
                 {t({
                   en: 'Deposit',
@@ -449,10 +600,10 @@ export function DashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate('wallet')}
-              className="min-h-[42px] px-3 rounded-xl border border-white/15 bg-[#070B18] hover:border-[#F59E0B]/50 text-xs font-semibold text-[#F3F4F6] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+              onClick={() => navigate('wallet', { walletTab: 'withdraw' })}
+              className="min-h-[42px] px-3 rounded-xl border border-white/15 bg-[#070B18] hover:border-[#F59E0B]/55 text-xs font-semibold text-[#F3F4F6] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
             >
-              <ArrowUpRight className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
+              <ArrowUpRight className="w-4 h-4 text-[#9CA3AF] shrink-0" aria-hidden="true" />
               <span>
                 {t({
                   en: 'Withdraw',
@@ -467,97 +618,90 @@ export function DashboardPage() {
           </div>
         </section>
 
-        {/* Single Monthly Subscription Plan Card */}
-        <section className="lg:col-span-6 rounded-2xl border border-[#8B5CF6]/45 bg-gradient-to-b from-[#13173A] to-[#0A1024] p-5 sm:p-6 flex flex-col justify-between gap-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 flex items-center justify-center shrink-0">
-                <Crown className="w-5 h-5 text-[#FBBF24]" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="font-display text-lg font-extrabold text-[#F8FAFC] truncate">
-                  SkillQuest Pro Monthly
-                </h2>
-                <p className="text-xs text-[#C4B5FD]">
-                  {isProSubscribed
-                    ? t({
-                        en: 'Active Monthly Plan',
-                        ar: 'اشتراكك الشهري نشط',
-                        fr: 'Abonnement actif',
-                        es: 'Suscripción activa',
-                        de: 'Monatsabo aktiv',
-                        tr: 'Aylık Abonelik Aktif',
-                      })
-                    : t({
-                        en: 'Single Monthly Plan · Test-Pi',
-                        ar: 'الباقة الشهرية الوحيدة · Test-Pi',
-                        fr: 'Plan Mensuel Unique · Test-Pi',
-                        es: 'Plan Mensual Único · Test-Pi',
-                        de: 'Einzelnes Monatsabo · Test-Pi',
-                        tr: 'Tek Aylık Plan · Test-Pi',
-                      })}
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#F59E0B]/40 bg-[#070B18]/90 px-3 py-2 text-center shrink-0">
-              <p className="font-display text-base font-extrabold text-[#FBBF24] tabular-nums" dir="ltr">
-                {MONTHLY_SUBSCRIPTION_PRICE_PI} Test-π
-              </p>
-              <p className="text-[10px] text-[#9CA3AF]">
-                {t({
-                  en: '30 days',
-                  ar: 'كل 30 يوماً',
-                  fr: '30 jours',
-                  es: '30 días',
-                  de: '30 Tage',
-                  tr: '30 gün',
-                })}
-              </p>
-            </div>
+        {/* Single Monthly Subscription Plan Card matching reference */}
+        <section className="lg:col-span-6 rounded-2xl border border-[#8B5CF6]/45 bg-gradient-to-br from-[#17183B] via-[#10132E] to-[#090D1F] p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-center sm:justify-start gap-2.5">
+            <img
+              src={AISTUDIO_ASSET_PATHS.crown}
+              alt=""
+              aria-hidden="true"
+              className="w-7 h-7 object-contain drop-shadow-[0_4px_10px_rgba(251,191,36,0.5)] shrink-0"
+            />
+            <h2 className="font-display text-lg font-extrabold text-[#F8FAFC] truncate">
+              SkillQuest Pro Monthly
+            </h2>
+            {isProSubscribed && (
+              <span className="rounded-full border border-[#B6F36A]/50 bg-[#B6F36A]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#B6F36A]">
+                PRO
+              </span>
+            )}
           </div>
 
-          <ul className="space-y-2 text-xs text-[#E5E7EB]">
-            <li className="flex items-center gap-2">
-              <Check className="w-4 h-4 text-[#B6F36A] shrink-0" aria-hidden="true" />
-              <span>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="rounded-2xl border border-[#8B5CF6]/50 bg-[#1B1942]/80 px-4 py-3 text-center shrink-0 sm:min-w-[136px]">
+              <p className="font-display text-lg font-extrabold text-[#F8FAFC] tabular-nums" dir="ltr">
+                {MONTHLY_SUBSCRIPTION_PRICE_PI} Test-π
+              </p>
+              <p className="text-[11px] text-[#C4B5FD]">
                 {t({
-                  en: '+25% Bonus XP on lessons and daily check-ins',
-                  ar: 'زيادة تلقائية 25%+ في نقاط XP عند إكمال الدروس',
-                  fr: '+25% de bonus XP sur les leçons et présences',
-                  es: '+25% de XP extra en lecciones y registros',
-                  de: '+25% Bonus-XP auf Lektionen und Check-ins',
-                  tr: 'Derslerde ve günlük girişlerde +%25 ekstra XP',
+                  en: 'per 30 Days',
+                  ar: 'كل 30 يوماً',
+                  fr: 'par 30 jours',
+                  es: 'por 30 días',
+                  de: 'pro 30 Tage',
+                  tr: '30 günde bir',
                 })}
-              </span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Check className="w-4 h-4 text-[#B6F36A] shrink-0" aria-hidden="true" />
-              <span>
-                {t({
-                  en: 'HD AI lesson visuals & priority interactive teaching',
-                  ar: 'شرائح شرح عالية الدقة (HD) وتدريس تفاعلي متقدم',
-                  fr: 'Visuels IA haute définition (HD) débloqués',
-                  es: 'Diapositivas visuales IA en alta definición (HD)',
-                  de: 'HD-KI-Lernfolien im interaktiven Studio',
-                  tr: 'Etkileşimli stüdyoda HD görsel ders slaytları',
-                })}
-              </span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Check className="w-4 h-4 text-[#B6F36A] shrink-0" aria-hidden="true" />
-              <span>
-                {t({
-                  en: 'Pro supporter distinction & priority streak protection',
-                  ar: 'شارة الداعم المحترف وحماية متقدمة لسلسلة الأيام',
-                  fr: 'Statut Pro et protection de série sur votre profil',
-                  es: 'Distinción Pro y protección de racha avanzada',
-                  de: 'Pro-Status und erweiterter Serienschutz',
-                  tr: 'Pro destekçi rozeti ve seri koruması',
-                })}
-              </span>
-            </li>
-          </ul>
+              </p>
+            </div>
+
+            <ul className="space-y-1.5 text-xs text-[#E5E7EB] flex-1 min-w-0">
+              <li className="flex items-start gap-2">
+                <span className="w-4 h-4 rounded-full bg-[#B6F36A] text-[#070B18] inline-flex items-center justify-center shrink-0 mt-0.5">
+                  <Check className="w-3 h-3" strokeWidth={3} aria-hidden="true" />
+                </span>
+                <span>
+                  {t({
+                    en: '+25% Bonus XP on lessons & check-ins',
+                    ar: 'زيادة تلقائية 25%+ في XP للدروس والتسجيل اليومي',
+                    fr: '+25% de bonus XP sur leçons et présences',
+                    es: '+25% de XP extra en lecciones y registros',
+                    de: '+25% Bonus-XP auf Lektionen & Check-ins',
+                    tr: 'Derslerde ve günlük girişlerde +%25 XP',
+                  })}
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="w-4 h-4 rounded-full bg-[#B6F36A] text-[#070B18] inline-flex items-center justify-center shrink-0 mt-0.5">
+                  <Check className="w-3 h-3" strokeWidth={3} aria-hidden="true" />
+                </span>
+                <span>
+                  {t({
+                    en: 'HD AI lesson visuals & interactive theater',
+                    ar: 'شرائح شرح عالية الدقة (HD) وتدريس تفاعلي',
+                    fr: 'Visuels IA HD et studio interactif',
+                    es: 'Diapositivas IA HD y teatro interactivo',
+                    de: 'HD-KI-Visuals & interaktives Studio',
+                    tr: 'HD yapay zeka ders görselleri ve stüdyo',
+                  })}
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="w-4 h-4 rounded-full bg-[#B6F36A] text-[#070B18] inline-flex items-center justify-center shrink-0 mt-0.5">
+                  <Check className="w-3 h-3" strokeWidth={3} aria-hidden="true" />
+                </span>
+                <span>
+                  {t({
+                    en: 'Pro supporter distinction & streak shield',
+                    ar: 'شارة الداعم المحترف وحماية سلسلة الأيام',
+                    fr: 'Statut Pro et protection de série',
+                    es: 'Distinción Pro y escudo de racha',
+                    de: 'Pro-Status & Serienschutz',
+                    tr: 'Pro rozeti ve seri koruması',
+                  })}
+                </span>
+              </li>
+            </ul>
+          </div>
 
           <button
             type="button"
@@ -565,10 +709,10 @@ export function DashboardPage() {
             className={`w-full min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors ${
               isProSubscribed
                 ? 'border border-[#B6F36A]/50 bg-[#B6F36A]/15 text-[#B6F36A] hover:bg-[#B6F36A]/22'
-                : 'bg-[#F59E0B] hover:bg-[#FBBF24] text-[#070B18]'
+                : 'bg-gradient-to-r from-[#FBBF24] via-[#F59E0B] to-[#FBBF24] hover:brightness-110 text-[#070B18] shadow-[0_6px_22px_rgba(245,158,11,0.35)]'
             }`}
           >
-            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
               {isProSubscribed
                 ? t({
@@ -592,6 +736,220 @@ export function DashboardPage() {
               ({MONTHLY_SUBSCRIPTION_PRICE_PI} Test-π)
             </span>
           </button>
+        </section>
+      </div>
+
+      {/* Two-Column Row 3 matching reference bottom row: Compact My Skill Map + Test-Pi Wallet History */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Compact My Skill Map Card */}
+        <section className="lg:col-span-6 rounded-2xl border border-[#8B5CF6]/35 bg-gradient-to-b from-[#111530] to-[#090D1F] p-5 sm:p-6 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] inline-flex items-center gap-2.5">
+              <img
+                src={AISTUDIO_ASSET_PATHS.layers}
+                alt=""
+                aria-hidden="true"
+                className="w-6 h-6 object-contain shrink-0"
+              />
+              <span>{ui.views['skill-map']}</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('skill-map')}
+              className="text-xs font-semibold text-[#C4B5FD] hover:text-[#B6F36A] inline-flex items-center gap-1 transition-colors"
+            >
+              <span>{ui.common.viewAll}</span>
+              <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            onClick={() => navigate('skill-map')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigate('skill-map');
+              }
+            }}
+            className="relative h-[250px] sm:h-[268px] w-full max-w-[380px] mx-auto flex items-center justify-center cursor-pointer group focus:outline-none"
+          >
+            {/* Central Compact Hexagonal Radar */}
+            <svg viewBox="0 0 180 180" className="w-[152px] h-[152px] overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id={`compact-radar-${uid}`} x1="20" y1="20" x2="160" y2="160" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.6" />
+                </linearGradient>
+              </defs>
+              {[33, 66, 100].map((ring) => (
+                <polygon
+                  key={ring}
+                  points={compactHexRing(ring)}
+                  fill="none"
+                  stroke={ring === 100 ? '#A78BFA' : '#8B5CF6'}
+                  strokeOpacity={ring === 100 ? 0.45 : 0.22}
+                  strokeWidth={ring === 100 ? 1.4 : 1}
+                />
+              ))}
+              {compactAxes.map((axis, i) => {
+                const angle = (-90 + i * 60) * (Math.PI / 180);
+                return (
+                  <line
+                    key={axis.id}
+                    x1={compactCx}
+                    y1={compactCy}
+                    x2={compactCx + compactMaxR * Math.cos(angle)}
+                    y2={compactCy + compactMaxR * Math.sin(angle)}
+                    stroke="#A78BFA"
+                    strokeOpacity="0.28"
+                    strokeWidth="1"
+                  />
+                );
+              })}
+              <polygon
+                points={compactDataPoly}
+                fill={`url(#compact-radar-${uid})`}
+                stroke="#DDD6FE"
+                strokeWidth="1.8"
+              />
+            </svg>
+
+            {/* Center 3D Emblem */}
+            <img
+              src={AISTUDIO_ASSET_PATHS.emblemS}
+              alt=""
+              aria-hidden="true"
+              className="absolute w-10 h-10 object-contain drop-shadow-[0_0_16px_rgba(139,92,246,0.75)] group-hover:scale-105 transition-transform"
+            />
+
+            {/* 6 Orbital Domain Nodes matching reference */}
+            {[
+              { idx: 0, pos: 'top-0 left-1/2 -translate-x-1/2' },
+              { idx: 1, pos: 'top-[18%] right-1 sm:right-2' },
+              { idx: 2, pos: 'bottom-[18%] right-1 sm:right-2' },
+              { idx: 3, pos: 'bottom-0 left-1/2 -translate-x-1/2' },
+              { idx: 4, pos: 'bottom-[18%] left-1 sm:left-2' },
+              { idx: 5, pos: 'top-[18%] left-1 sm:left-2' },
+            ].map(({ idx, pos }) => {
+              const axis = compactAxes[idx];
+              return (
+                <div key={axis.id} className={`absolute ${pos} flex flex-col items-center text-center`}>
+                  <div className="w-9 h-9 rounded-full border border-[#8B5CF6]/55 bg-[#151A38]/95 flex items-center justify-center shadow-[0_0_14px_rgba(139,92,246,0.4)]">
+                    <img src={axis.iconSrc} alt="" aria-hidden="true" className="w-5 h-5 object-contain" />
+                  </div>
+                  <span className="mt-1 text-[10px] font-semibold text-[#E5E7EB] max-w-[82px] truncate leading-tight">
+                    {axis.label}
+                  </span>
+                  <span className="mt-0.5 rounded-full bg-[#B6F36A] text-[#070B18] font-mono-num text-[9px] font-extrabold px-1.5 py-0.2 tabular-nums">
+                    {axis.score}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Test-Pi Wallet History Preview Card matching reference */}
+        <section className="lg:col-span-6 rounded-2xl border border-[#8B5CF6]/35 bg-gradient-to-b from-[#111530] to-[#090D1F] p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] inline-flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#C4B5FD] shrink-0" aria-hidden="true" />
+              <span>
+                {t({
+                  en: 'Test-Pi Wallet History',
+                  ar: 'سجل عمليات المحفظة',
+                  fr: 'Historique du portefeuille',
+                  es: 'Historial de billetera',
+                  de: 'Wallet-Verlauf',
+                  tr: 'Cüzdan Geçmişi',
+                })}
+              </span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('wallet')}
+              className="font-mono-num text-xs text-[#9CA3AF] hover:text-[#B6F36A] tabular-nums transition-colors"
+            >
+              {walletHistory.length}{' '}
+              {t({
+                en: 'records',
+                ar: 'سجل',
+                fr: 'opérations',
+                es: 'registros',
+                de: 'Einträge',
+                tr: 'kayıt',
+              })}
+            </button>
+          </div>
+
+          {walletHistory.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center py-6 space-y-2.5">
+              <img
+                src={AISTUDIO_ASSET_PATHS.docAnalytics}
+                alt=""
+                aria-hidden="true"
+                className="w-16 h-16 object-contain opacity-75 drop-shadow-[0_6px_16px_rgba(139,92,246,0.3)]"
+              />
+              <p className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
+                {t({
+                  en: 'No transactions yet',
+                  ar: 'لا توجد معاملات بعد',
+                  fr: 'Aucune transaction pour le moment',
+                  es: 'Aún no hay transacciones',
+                  de: 'Noch keine Transaktionen',
+                  tr: 'Henüz işlem yok',
+                })}
+              </p>
+              <p className="text-xs text-[#9CA3AF] max-w-xs leading-relaxed">
+                {t({
+                  en: 'Your deposits, withdrawals, and entries will appear here.',
+                  ar: 'ستظهر هنا جميع عمليات الإيداع والسحب والإدخال الخاصة بك.',
+                  fr: 'Vos dépôts, retraits et entrées apparaîtront ici.',
+                  es: 'Tus depósitos, retiros e ingresos aparecerán aquí.',
+                  de: 'Deine Einzahlungen, Auszahlungen und Buchungen erscheinen hier.',
+                  tr: 'Yatırma, çekme ve giriş işlemleriniz burada görünecek.',
+                })}
+              </p>
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col justify-between gap-3">
+              <div className="divide-y divide-white/10">
+                {walletHistory.slice(0, 4).map((tx) => {
+                  const isCredit =
+                    tx.type === 'entry' || tx.type === 'deposit' || tx.type === 'refund';
+                  return (
+                    <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#F3F4F6] truncate">{tx.note}</p>
+                        <p className="font-mono-num text-[11px] text-[#9CA3AF] truncate tabular-nums">
+                          {formatTxType(tx.type)} · {new Date(tx.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span
+                        dir="ltr"
+                        className={`font-mono-num font-bold tabular-nums shrink-0 ${
+                          isCredit ? 'text-[#B6F36A]' : 'text-[#FBBF24]'
+                        }`}
+                      >
+                        {isCredit ? '+' : '-'}
+                        {tx.amountPi} Test-π
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('wallet')}
+                className="self-end text-xs font-semibold text-[#C4B5FD] hover:text-[#B6F36A] inline-flex items-center gap-1 transition-colors"
+              >
+                <span>{ui.common.viewAll}</span>
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </section>
       </div>
 

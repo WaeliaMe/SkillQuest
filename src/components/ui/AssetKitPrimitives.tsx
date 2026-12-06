@@ -61,6 +61,96 @@ const GLOW_MAP: Record<NonNullable<AssetIconProps['glow']>, string> = {
   none: '',
 };
 
+export const AISTUDIO_ASSET_PATHS = {
+  emblemS: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_001_6557823a.png',
+  crown: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_002_20e41a3b.png',
+  flame: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_003_de45c3c1.png',
+  bolt: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_004_c8ce40e3.png',
+  layers: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_005_f0b65dd6.png',
+  target: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_006_11cb2692.png',
+  trophy: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_007_5012d458.png',
+  medal: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_008_ec380a19.png',
+  star: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_009_e7a03e7d.png',
+  xpHex: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_010_b7bf7d0a.png',
+  piCoin: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_011_eb745455.png',
+  sqtCoin: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_012_f5700d3b.png',
+  gradCap: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_013_8ce3ab57.png',
+  openBook: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_014_12e10cd1.png',
+  codeLaptop: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_015_29833425.png',
+  aiChip: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_016_473f70db.png',
+  robot: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_017_76400f36.png',
+  checklistIcon: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_018_47dc68ba.png',
+  calendar: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_019_cd91ccf9.png',
+  hourglass: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_020_553a8632.png',
+  growthChart: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_021_c6e6ab92.png',
+  pieChart: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_022_4366c384.png',
+  walletPi: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_023_2aaa39d9.png',
+  piCoinsStack: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_024_aa31723f.png',
+  chainLink: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_025_c1be6aea.png',
+  shieldCheck: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_026_193dfff2.png',
+  lock: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_027_12736f0a.png',
+  unlock: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_028_53a72582.png',
+  docCheck: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_032_69cfc263.png',
+  docAnalytics: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_033_ea85cad7.png',
+  magnifier: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_034_5b3d306f.png',
+  questClipboardLg: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_079_e1e9e77b.png',
+  miningCrystalsLg: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_080_8c50ec1f.png',
+  mountainsLg: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_081_10e43643.png',
+  pedestalLg: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_082_d30bdf45.png',
+  chestLg: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_083_4df062bd.png',
+  hexRadarLg: '/assets/aistudio/file_0000000046cc82109c68b24b9a2a76e9_084_75dfe6e5.png',
+} as const;
+
+export type AiStudioAssetKey = keyof typeof AISTUDIO_ASSET_PATHS;
+
+const AISTUDIO_ICON_OVERRIDE: Partial<Record<AssetIconName, string>> = {
+  'sq-emblem-3d': AISTUDIO_ASSET_PATHS.emblemS,
+  crown: AISTUDIO_ASSET_PATHS.crown,
+  'streak-flame': AISTUDIO_ASSET_PATHS.flame,
+  target: AISTUDIO_ASSET_PATHS.target,
+  'target-growth': AISTUDIO_ASSET_PATHS.target,
+  'project-layers': AISTUDIO_ASSET_PATHS.layers,
+  'learn-books': AISTUDIO_ASSET_PATHS.openBook,
+  'code-laptop': AISTUDIO_ASSET_PATHS.codeLaptop,
+  'ai-brain-chip': AISTUDIO_ASSET_PATHS.aiChip,
+  'quest-checklist': AISTUDIO_ASSET_PATHS.checklistIcon,
+  'trophy-laurel': AISTUDIO_ASSET_PATHS.trophy,
+  'badge-ribbon': AISTUDIO_ASSET_PATHS.medal,
+  calendar: AISTUDIO_ASSET_PATHS.calendar,
+  'growth-chart': AISTUDIO_ASSET_PATHS.growthChart,
+  'verified-shield': AISTUDIO_ASSET_PATHS.shieldCheck,
+  clock: AISTUDIO_ASSET_PATHS.hourglass,
+  'pedestal-3d': AISTUDIO_ASSET_PATHS.pedestalLg,
+  'mountain-range-3d': AISTUDIO_ASSET_PATHS.mountainsLg,
+};
+
+export function getAssetIconSrc(name: AssetIconName): string {
+  return AISTUDIO_ICON_OVERRIDE[name] ?? `/assets/extracted/${name}.png`;
+}
+
+export function AiStudioAsset({
+  asset,
+  className = 'w-8 h-8',
+  alt = '',
+}: {
+  asset: AiStudioAssetKey;
+  className?: string;
+  alt?: string;
+}) {
+  return (
+    <img
+      src={AISTUDIO_ASSET_PATHS[asset]}
+      alt={alt}
+      aria-hidden={alt === ''}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      referrerPolicy="no-referrer"
+      className={`object-contain select-none shrink-0 ${className}`}
+    />
+  );
+}
+
 export function AssetIcon({
   name,
   size = 'md',
@@ -70,7 +160,7 @@ export function AssetIcon({
 }: AssetIconProps) {
   return (
     <img
-      src={`/assets/extracted/${name}.png`}
+      src={getAssetIconSrc(name)}
       alt=""
       aria-hidden="true"
       loading="lazy"
@@ -154,7 +244,7 @@ export function PlatformStage({
           children
         ) : asset ? (
           <img
-            src={`/assets/extracted/${asset}.png`}
+            src={getAssetIconSrc(asset)}
             alt=""
             aria-hidden="true"
             loading="lazy"
@@ -173,7 +263,7 @@ export function PlatformStage({
 
       {/* Extracted 3D Purple Glowing Circular Pedestal */}
       <img
-        src="/assets/extracted/pedestal-3d.png"
+        src={AISTUDIO_ASSET_PATHS.pedestalLg}
         alt=""
         aria-hidden="true"
         loading="lazy"
@@ -199,7 +289,7 @@ export function MountainBackdrop({
       style={{ opacity }}
     >
       <img
-        src="/assets/extracted/mountain-range-3d.png"
+        src={AISTUDIO_ASSET_PATHS.mountainsLg}
         alt=""
         loading="lazy"
         decoding="async"

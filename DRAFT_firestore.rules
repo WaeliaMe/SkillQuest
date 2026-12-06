@@ -72,6 +72,7 @@ service cloud.firestore {
           'piUsername',
           'preferredLanguage',
           'selectedCategoryId',
+          'activeSubSkillId',
           'onboardingCompleted',
           'xp',
           'skillTokens',
@@ -79,6 +80,10 @@ service cloud.firestore {
           'lastMiningClaimDate',
           'miningPowerLevel',
           'tokenHistory',
+          'testPiBalance',
+          'piWalletAddress',
+          'walletHistory',
+          'subscription',
           'streakDays',
           'repairedDaysCount',
           'lastDailyClaimDate',
@@ -87,6 +92,13 @@ service cloud.firestore {
           'enrolledPathIds',
           'completedQuestIds',
           'completedLessonIds',
+          'lessonQuizScores',
+          'lessonSessionProgress',
+          'lastLessonBySubSkill',
+          'questChecklist',
+          'portfolioProjects',
+          'assessmentResult',
+          'learningMemory',
           'unlockedAchievementIds',
           'claimedRewardMilestones',
           'weeklyDays',
@@ -106,6 +118,7 @@ service cloud.firestore {
         && (!('piUsername' in data) || isValidString(data.piUsername, 0, 64))
         && isValidLanguage(data.preferredLanguage)
         && (!('selectedCategoryId' in data) || isValidString(data.selectedCategoryId, 0, 64))
+        && (!('activeSubSkillId' in data) || isValidString(data.activeSubSkillId, 0, 80))
         && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
         && data.xp is number && data.xp >= 0 && data.xp <= 10000000
         && (!('skillTokens' in data) || (data.skillTokens is number && data.skillTokens >= 0 && data.skillTokens <= 10000000))
@@ -113,6 +126,10 @@ service cloud.firestore {
         && (!('lastMiningClaimDate' in data) || isValidString(data.lastMiningClaimDate, 0, 20))
         && (!('miningPowerLevel' in data) || (data.miningPowerLevel is number && data.miningPowerLevel >= 1 && data.miningPowerLevel <= 1000))
         && (!('tokenHistory' in data) || (data.tokenHistory is list && data.tokenHistory.size() <= 50 && (data.tokenHistory.size() == 0 || data.tokenHistory[0] is map)))
+        && (!('testPiBalance' in data) || (data.testPiBalance is number && data.testPiBalance >= 0 && data.testPiBalance <= 1000000))
+        && (!('piWalletAddress' in data) || isValidString(data.piWalletAddress, 0, 128))
+        && (!('walletHistory' in data) || (data.walletHistory is list && data.walletHistory.size() <= 50 && (data.walletHistory.size() == 0 || data.walletHistory[0] is map)))
+        && (!('subscription' in data) || data.subscription == null || data.subscription is map)
         && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 10000
         && (!('repairedDaysCount' in data) || (data.repairedDaysCount is number && data.repairedDaysCount >= 0 && data.repairedDaysCount <= 10000))
         && (!('lastDailyClaimDate' in data) || isValidString(data.lastDailyClaimDate, 0, 20))
@@ -121,6 +138,13 @@ service cloud.firestore {
         && isValidBoundedList(data.enrolledPathIds, 60)
         && isValidBoundedList(data.completedQuestIds, 200)
         && isValidBoundedList(data.completedLessonIds, 500)
+        && (!('lessonQuizScores' in data) || (data.lessonQuizScores is map && data.lessonQuizScores.size() <= 200))
+        && (!('lessonSessionProgress' in data) || (data.lessonSessionProgress is map && data.lessonSessionProgress.size() <= 200))
+        && (!('lastLessonBySubSkill' in data) || (data.lastLessonBySubSkill is map && data.lastLessonBySubSkill.size() <= 60))
+        && (!('questChecklist' in data) || (data.questChecklist is map && data.questChecklist.size() <= 100))
+        && (!('portfolioProjects' in data) || (data.portfolioProjects is list && data.portfolioProjects.size() <= 40 && (data.portfolioProjects.size() == 0 || data.portfolioProjects[0] is map)))
+        && (!('assessmentResult' in data) || data.assessmentResult == null || data.assessmentResult is map)
+        && (!('learningMemory' in data) || data.learningMemory == null || data.learningMemory is map)
         && isValidBoundedList(data.unlockedAchievementIds, 100)
         && (!('claimedRewardMilestones' in data) || (data.claimedRewardMilestones is list && data.claimedRewardMilestones.size() <= 40 && (data.claimedRewardMilestones.size() == 0 || data.claimedRewardMilestones[0] is number)))
         && (!('weeklyDays' in data) || (data.weeklyDays is list && data.weeklyDays.size() <= 7 && (data.weeklyDays.size() == 0 || data.weeklyDays[0] is map)))
@@ -154,7 +178,7 @@ service cloud.firestore {
         && isValidString(data.memo, 1, 240)
         && (data.status in ['pending', 'completed', 'cancelled'])
         && (!('txid' in data) || isValidString(data.txid, 0, 160))
-        && (data.benefit in ['supporter_badge', 'streak_shield', 'pro_pass'])
+        && (data.benefit in ['supporter_badge', 'streak_shield', 'pro_pass', 'wallet_deposit', 'monthly_subscription'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -200,6 +224,7 @@ service cloud.firestore {
             'piUsername',
             'preferredLanguage',
             'selectedCategoryId',
+            'activeSubSkillId',
             'onboardingCompleted',
             'xp',
             'skillTokens',
@@ -207,6 +232,10 @@ service cloud.firestore {
             'lastMiningClaimDate',
             'miningPowerLevel',
             'tokenHistory',
+            'testPiBalance',
+            'piWalletAddress',
+            'walletHistory',
+            'subscription',
             'streakDays',
             'repairedDaysCount',
             'lastDailyClaimDate',
@@ -215,6 +244,13 @@ service cloud.firestore {
             'enrolledPathIds',
             'completedQuestIds',
             'completedLessonIds',
+            'lessonQuizScores',
+            'lessonSessionProgress',
+            'lastLessonBySubSkill',
+            'questChecklist',
+            'portfolioProjects',
+            'assessmentResult',
+            'learningMemory',
             'unlockedAchievementIds',
             'claimedRewardMilestones',
             'weeklyDays',

@@ -155,10 +155,34 @@ const ALLOWED_USER_DOC_KEYS = new Set<string>([
   'updatedAt',
 ]);
 
+const VALID_LANGUAGES = new Set(['en', 'ar', 'fr', 'es', 'de', 'tr']);
+const VALID_AUTH_PROVIDERS = new Set(['google', 'pi', 'hybrid']);
+
+function isNonNegativeBoundedNumber(val: unknown, min: number, max: number): boolean {
+  return typeof val === 'number' && Number.isFinite(val) && val >= min && val <= max;
+}
+
 function needsUserDocMigration(data: Record<string, unknown>, uid: string): boolean {
   if (data.uid !== uid) return true;
   if (typeof data.email !== 'string' || data.email.length > 200) return true;
+  if (typeof data.displayName !== 'string' || data.displayName.length < 1 || data.displayName.length > 100) return true;
+  if (typeof data.handle !== 'string' || data.handle.length < 1 || data.handle.length > 64) return true;
+  if (typeof data.preferredLanguage !== 'string' || !VALID_LANGUAGES.has(data.preferredLanguage)) return true;
+  if ('authProvider' in data && (typeof data.authProvider !== 'string' || !VALID_AUTH_PROVIDERS.has(data.authProvider))) return true;
   if (!(data.createdAt instanceof Timestamp)) return true;
+  if (!(data.updatedAt instanceof Timestamp)) return true;
+  if (!isNonNegativeBoundedNumber(data.xp, 0, 10000000)) return true;
+  if (!isNonNegativeBoundedNumber(data.streakDays, 0, 10000)) return true;
+  if (!isNonNegativeBoundedNumber(data.weeklyGoalXp, 0, 100000)) return true;
+  if (!isNonNegativeBoundedNumber(data.weeklyEarnedXp, 0, 1000000)) return true;
+  if ('miningPowerLevel' in data && !isNonNegativeBoundedNumber(data.miningPowerLevel, 1, 1000)) return true;
+  if ('assessmentResult' in data && data.assessmentResult !== null && !isPlainObject(data.assessmentResult)) return true;
+  if ('learningMemory' in data && data.learningMemory !== null && !isPlainObject(data.learningMemory)) return true;
+  if ('subscription' in data && data.subscription !== null && !isPlainObject(data.subscription)) return true;
+  if (!Array.isArray(data.enrolledPathIds) || data.enrolledPathIds.length > 60) return true;
+  if (!Array.isArray(data.completedQuestIds) || data.completedQuestIds.length > 200) return true;
+  if (!Array.isArray(data.completedLessonIds) || data.completedLessonIds.length > 500) return true;
+  if (!Array.isArray(data.unlockedAchievementIds) || data.unlockedAchievementIds.length > 100) return true;
   for (const key of REQUIRED_USER_DOC_KEYS) {
     if (!(key in data)) return true;
   }
@@ -692,16 +716,13 @@ function buildFirestoreUserPayload(
     updatedAt: serverTimestamp(),
   };
 
-  if (profile.assessmentResult) {
-    const cleanAssessment = sanitizeAssessmentResult(profile.assessmentResult);
-    if (cleanAssessment) {
-      base.assessmentResult = cleanAssessment;
-    }
-  }
+  const cleanAssessment = profile.assessmentResult
+    ? sanitizeAssessmentResult(profile.assessmentResult)
+    : null;
+  base.assessmentResult = cleanAssessment ?? null;
+
   const cleanMem = sanitizeLearningMemory(profile.learningMemory);
-  if (cleanMem) {
-    base.learningMemory = cleanMem;
-  }
+  base.learningMemory = cleanMem ?? null;
 
   if (isCreate) {
     base.createdAt = serverTimestamp();

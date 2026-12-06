@@ -3,9 +3,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Check,
-  Coins,
   Copy,
-  Crown,
   Gift,
   Lock,
   PlusCircle,
@@ -14,6 +12,7 @@ import {
   Tv,
   Wallet,
 } from 'lucide-react';
+import { AISTUDIO_ASSET_PATHS } from '../components/ui/AssetKitPrimitives';
 import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import {
   MONTHLY_SUBSCRIPTION_PRICE_PI,
@@ -30,6 +29,8 @@ export function WalletPage() {
   const {
     profile,
     preferredLanguage,
+    selectedWalletTab,
+    setSelectedWalletTab,
     activeSubscription,
     isProSubscribed,
     savePiWalletAddress,
@@ -53,7 +54,7 @@ export function WalletPage() {
     translateTriOrMulti(preferredLanguage, map);
   const isRtl = preferredLanguage === 'ar';
 
-  const [activeTab, setActiveTab] = useState<WalletTab>('entry');
+  const [activeTab, setActiveTab] = useState<WalletTab>(selectedWalletTab);
   const [entryAmount, setEntryAmount] = useState('10');
   const [entryNote, setEntryNote] = useState('');
   const [depositAmount, setDepositAmount] = useState('5');
@@ -68,6 +69,10 @@ export function WalletPage() {
   );
   const [submittingWithdraw, setSubmittingWithdraw] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveTab(selectedWalletTab);
+  }, [selectedWalletTab]);
 
   useEffect(() => {
     if (!withdrawAddress && (profile.piWalletAddress || piUser?.username)) {
@@ -348,8 +353,13 @@ export function WalletPage() {
               </p>
             </div>
 
-            <div className="w-12 h-12 rounded-2xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 flex items-center justify-center shrink-0">
-              <Wallet className="w-6 h-6 text-[#FBBF24]" aria-hidden="true" />
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-[#8B5CF6]/40 bg-[#141738]/80 flex items-center justify-center shrink-0">
+              <img
+                src={AISTUDIO_ASSET_PATHS.walletPi}
+                alt=""
+                aria-hidden="true"
+                className="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow-[0_6px_16px_rgba(139,92,246,0.5)]"
+              />
             </div>
           </div>
 
@@ -421,8 +431,16 @@ export function WalletPage() {
               </div>
             </div>
 
-            <div className="w-11 h-11 rounded-2xl border border-amber-400/40 bg-amber-500/12 flex items-center justify-center shrink-0">
-              <Lock className="w-5 h-5 text-amber-300" aria-hidden="true" />
+            <div className="w-16 h-16 rounded-2xl border border-[#38BDF8]/35 bg-[#121636]/80 flex items-center justify-center shrink-0 relative">
+              <img
+                src={AISTUDIO_ASSET_PATHS.miningCrystalsLg}
+                alt=""
+                aria-hidden="true"
+                className="w-12 h-12 object-contain drop-shadow-[0_4px_14px_rgba(139,92,246,0.5)]"
+              />
+              <span className="absolute -bottom-1 -end-1 w-6 h-6 rounded-full border border-amber-400/50 bg-[#0A1024] flex items-center justify-center">
+                <Lock className="w-3 h-3 text-amber-300" aria-hidden="true" />
+              </span>
             </div>
           </div>
 
@@ -573,7 +591,10 @@ export function WalletPage() {
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => {
+                    setActiveTab(id);
+                    setSelectedWalletTab(id);
+                  }}
                   className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                     selected
                       ? 'bg-[#8B5CF6]/28 text-[#F8FAFC] border border-[#8B5CF6]/55'
@@ -759,7 +780,12 @@ export function WalletPage() {
                   disabled={paymentBusy}
                   className="flex-1 min-h-[46px] px-5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#070B18] text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
                 >
-                  <Coins className="w-4 h-4" aria-hidden="true" />
+                  <img
+                    src={AISTUDIO_ASSET_PATHS.piCoin}
+                    alt=""
+                    aria-hidden="true"
+                    className="w-5 h-5 object-contain shrink-0"
+                  />
                   <span>
                     {paymentBusy
                       ? t({
@@ -910,7 +936,12 @@ export function WalletPage() {
                 })}
               </p>
               <h2 className="font-display text-xl font-extrabold text-[#F8FAFC] flex items-center gap-2">
-                <Crown className="w-5 h-5 text-[#FBBF24]" aria-hidden="true" />
+                <img
+                  src={AISTUDIO_ASSET_PATHS.crown}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-6 h-6 object-contain shrink-0"
+                />
                 <span>SkillQuest Pro Monthly</span>
               </h2>
             </div>
@@ -1022,7 +1053,12 @@ export function WalletPage() {
               onClick={() => void handleSubscribeViaPiSdk()}
               className="w-full min-h-[46px] px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#070B18] text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
             >
-              <Coins className="w-4 h-4" aria-hidden="true" />
+              <img
+                src={AISTUDIO_ASSET_PATHS.piCoin}
+                alt=""
+                aria-hidden="true"
+                className="w-5 h-5 object-contain shrink-0"
+              />
               <span>
                 {isProSubscribed
                   ? t({
@@ -1115,16 +1151,34 @@ export function WalletPage() {
           </div>
 
           {walletHistory.length === 0 ? (
-            <p className="text-xs sm:text-sm text-[#9CA3AF] py-6 text-center">
-              {t({
-                en: 'No Test-Pi transactions yet. Enter Test-Pi, make a deposit, or subscribe above.',
-                ar: 'لا توجد معاملات Test-Pi بعد. يمكنك إدخال رصيد أو الإيداع أو تفعيل الاشتراك الشهري من الأعلى.',
-                fr: 'Aucune transaction Test-Pi pour le moment.',
-                es: 'Aún no hay movimientos de Test-Pi.',
-                de: 'Noch keine Test-Pi-Transaktionen vorhanden.',
-                tr: 'Henüz Test-Pi işlemi bulunmuyor.',
-              })}
-            </p>
+            <div className="py-8 flex flex-col items-center justify-center text-center space-y-2.5">
+              <img
+                src={AISTUDIO_ASSET_PATHS.docAnalytics}
+                alt=""
+                aria-hidden="true"
+                className="w-16 h-16 object-contain opacity-75 drop-shadow-[0_6px_16px_rgba(139,92,246,0.3)]"
+              />
+              <p className="text-xs sm:text-sm font-semibold text-[#F3F4F6]">
+                {t({
+                  en: 'No Test-Pi transactions yet',
+                  ar: 'لا توجد معاملات Test-Pi بعد',
+                  fr: 'Aucune transaction Test-Pi pour le moment',
+                  es: 'Aún no hay movimientos de Test-Pi',
+                  de: 'Noch keine Test-Pi-Transaktionen vorhanden',
+                  tr: 'Henüz Test-Pi işlemi bulunmuyor',
+                })}
+              </p>
+              <p className="text-xs text-[#9CA3AF] max-w-md">
+                {t({
+                  en: 'Enter Test-Pi, make a deposit, withdraw, or subscribe above to see your ledger.',
+                  ar: 'يمكنك إدخال رصيد أو الإيداع أو السحب أو تفعيل الاشتراك الشهري من الأعلى لتظهر هنا.',
+                  fr: 'Effectuez une entrée, un dépôt, un retrait ou un abonnement ci-dessus.',
+                  es: 'Ingresa Test-Pi, deposita, retira o suscríbete arriba para ver tu historial.',
+                  de: 'Führe oben eine Einzahlung, Auszahlung oder ein Abo aus.',
+                  tr: 'Geçmişi görmek için yukarıdan işlem yapın veya abone olun.',
+                })}
+              </p>
+            </div>
           ) : (
             <div className="divide-y divide-white/10 max-h-80 overflow-y-auto pe-1">
               {walletHistory.slice(0, 20).map((tx) => {
