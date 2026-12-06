@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from '@/src/components/ui/lucideIcons';
 import { translateTriOrMulti } from '../../lib/languages';
 import { splitMarkdownSegments } from '../../services/voiceTeacherService';
 import type { LearningLanguage } from '../../types/skillquest';

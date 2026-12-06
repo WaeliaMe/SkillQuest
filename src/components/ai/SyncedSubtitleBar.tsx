@@ -1,5 +1,5 @@
 import React from 'react';
-import { Captions, ChevronDown, ChevronUp } from 'lucide-react';
+import { Captions, ChevronDown, ChevronUp } from '@/src/components/ui/lucideIcons';
 import { getUiCopy } from '../../lib/i18n';
 import {
   extractSpokenSentencePlan,

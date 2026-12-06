@@ -7,7 +7,7 @@ import {
   Loader2,
   Send,
   Square,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
 import {
   AssetIcon,

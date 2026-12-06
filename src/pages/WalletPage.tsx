@@ -11,7 +11,7 @@ import {
   Sparkles,
   Tv,
   Wallet,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { AISTUDIO_ASSET_PATHS } from '../components/ui/AssetKitPrimitives';
 import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import {

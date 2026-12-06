@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Bot, Mic, Sparkles } from 'lucide-react';
+import { Bot, Mic, Sparkles } from '@/src/components/ui/lucideIcons';
 import { translateTriOrMulti } from '../../lib/languages';
 import type { LearningLanguage } from '../../types/skillquest';
 

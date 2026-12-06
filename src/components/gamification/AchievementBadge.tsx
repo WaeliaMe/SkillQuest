@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { Lock } from 'lucide-react';
+import { Lock } from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedAchievement } from '../../data/catalog';
 import { getUiCopy } from '../../lib/i18n';

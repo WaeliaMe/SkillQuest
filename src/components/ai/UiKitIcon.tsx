@@ -25,7 +25,7 @@ import {
   Trophy,
   Video,
   Zap,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 
 export type UiKitAssetName =
   | 'icon-book'

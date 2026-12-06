@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Layers } from 'lucide-react';
+import { Layers } from '@/src/components/ui/lucideIcons';
 
 interface SafeImageProps {
   src?: string;

@@ -4,7 +4,7 @@ import {
   Check,
   Lock,
   Sparkles,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import {
   LevelEmblem,

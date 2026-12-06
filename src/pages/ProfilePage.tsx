@@ -8,7 +8,7 @@ import {
   Share2,
   ShieldCheck,
   Wallet,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { AchievementBadge } from '../components/gamification/AchievementBadge';
 import {
   GamificationIconContainer,

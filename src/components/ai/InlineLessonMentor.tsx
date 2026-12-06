@@ -12,7 +12,7 @@ import {
   Send,
   Sparkles,
   Target,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedCycleStage, getUiCopy, translateDifficulty } from '../../lib/i18n';
 import { translateTriOrMulti } from '../../lib/languages';

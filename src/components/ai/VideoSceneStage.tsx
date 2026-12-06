@@ -14,7 +14,7 @@ import {
   RotateCcw,
   Sparkles,
   XCircle,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLanguageMeta, translateTriOrMulti } from '../../lib/languages';
 import { aiTutorService } from '../../services/aiTutorService';

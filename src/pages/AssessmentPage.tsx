@@ -6,7 +6,7 @@ import {
   Loader2,
   Sparkles,
   Target,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import { QuestCard } from '../components/gamification/QuestCard';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';

@@ -5,7 +5,7 @@ import {
   MessageSquare,
   Target,
   X,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import {
   AssetIcon,

@@ -7,7 +7,7 @@ import {
   Loader2,
   Sparkles,
   X,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useAuth } from '../../context/AuthContext';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedCategories } from '../../data/taxonomy';

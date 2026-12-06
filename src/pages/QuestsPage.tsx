@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Target } from 'lucide-react';
+import { Search, Target } from '@/src/components/ui/lucideIcons';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import { QuestCard } from '../components/gamification/QuestCard';
 import { AssetIcon, KitStatChip } from '../components/ui/AssetKitPrimitives';

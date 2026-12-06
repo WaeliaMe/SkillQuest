@@ -16,7 +16,7 @@ import {
   Sparkles,
   Target,
   Trash2,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { AiTeacherCharacter } from '../components/ai/AiTeacherCharacter';
 import { InteractiveLearningBoard } from '../components/ai/InteractiveLearningBoard';
 import { MentorRichContent } from '../components/ai/MentorRichContent';

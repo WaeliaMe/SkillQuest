@@ -5,7 +5,7 @@ import {
   Info,
   Sparkles,
   TrendingUp,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedRankTier, QUESTS, XP_PER_LEVEL } from '../../data/catalog';
 import { normalizeCategoryId } from '../../data/taxonomy';

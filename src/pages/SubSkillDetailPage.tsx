@@ -6,7 +6,7 @@ import {
   ChevronRight,
   Play,
   Sparkles,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { LessonTheater } from '../components/ai/LessonTheater';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import { QuestCard } from '../components/gamification/QuestCard';

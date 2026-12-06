@@ -7,7 +7,7 @@ import {
   Lock,
   Sparkles,
   X,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import {
   BadgeArtworkSvg,
   RARITY_THEMES,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { QUESTS, SKILL_CATEGORIES } from '../../data/catalog';
 import { translateTriOrMulti } from '../../lib/languages';

@@ -13,7 +13,7 @@ import {
   Wallet,
   Wrench,
   X,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getUiCopy, translateDay } from '../../lib/i18n';
 import { translateTriOrMulti } from '../../lib/languages';

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ArrowRight, Award, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Award, Sparkles, Zap } from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedRankTier, getNextLevelRewards, getRankTierInfo } from '../../data/catalog';
 import { getUiCopy } from '../../lib/i18n';

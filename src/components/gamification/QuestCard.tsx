@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, CheckCircle2, Info, Play } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Info, Play } from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedQuest } from '../../data/catalog';
 import { getUiCopy } from '../../lib/i18n';

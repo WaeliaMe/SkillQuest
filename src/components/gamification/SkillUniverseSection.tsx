@@ -14,7 +14,7 @@ import {
   Target,
   TrendingUp,
   Zap,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import {
   getLocalizedLearningPath,

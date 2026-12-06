@@ -10,7 +10,7 @@ import {
   Lock,
   Play,
   PlusCircle,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { AchievementBadge } from '../components/gamification/AchievementBadge';
 import { DailyMiningCard } from '../components/gamification/DailyMiningCard';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';

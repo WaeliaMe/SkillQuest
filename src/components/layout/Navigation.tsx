@@ -17,7 +17,7 @@ import {
   User,
   Wallet,
   Zap,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useAuth } from '../../context/AuthContext';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import {

@@ -19,7 +19,7 @@ import {
   Server,
   Sparkles,
   Table2,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { translateTriOrMulti } from '../../lib/languages';
 import type {
   LearningBoardAnalogyBlock,

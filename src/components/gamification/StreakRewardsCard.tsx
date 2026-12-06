@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, Check, Gift, Sparkles, Wrench } from 'lucide-react';
+import { ArrowUpRight, Check, Gift, Sparkles, Wrench } from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { translateDay } from '../../lib/i18n';
 import { translateTriOrMulti } from '../../lib/languages';

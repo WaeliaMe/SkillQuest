@@ -766,11 +766,12 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/validation-key.txt', (_req: Request, res: Response) => {
+    const validationKey =
+      sanitizeEnvSecret(process.env.PI_VALIDATION_KEY || parsedLocalEnv.PI_VALIDATION_KEY) ||
+      '1cf010c3447812f5e7795dcbfc9da79f712050a41b353aa265e9f62f6083d9276a5fed281c247b73f1d5e56c907bbe862ed088463dd8cb96fa5f1805fe626044';
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
-    res.send(
-      '85aa0e86e49343373a093adaeda6d3773e03793076a2716c40c987c7d004a1e7048a5e3ad4651913588b299e4c8318ea88faf516fbb041cb4de6f0cd3bb2e2b1'
-    );
+    res.send(validationKey);
   });
 
   app.get('/api/pi/status', async (req: Request, res: Response) => {

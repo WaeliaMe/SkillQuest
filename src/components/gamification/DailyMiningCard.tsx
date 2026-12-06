@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Lock, Pickaxe } from 'lucide-react';
+import { BookOpen, Lock, Pickaxe } from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getUiCopy } from '../../lib/i18n';
 import { AISTUDIO_ASSET_PATHS } from '../ui/AssetKitPrimitives';

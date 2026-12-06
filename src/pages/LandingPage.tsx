@@ -8,7 +8,7 @@ import {
   Play,
   Rocket,
   X,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import {
   FeaturePillarsBlueprintSection,
   HowSkillQuestWorksBlueprintSection,

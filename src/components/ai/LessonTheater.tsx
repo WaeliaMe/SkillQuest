@@ -29,7 +29,7 @@ import {
   Volume2,
   VolumeX,
   X,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import {
   aiTutorService,

@@ -11,7 +11,7 @@ import {
   Sparkles,
   Target,
   X,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLocalizedCycleStage, getUiCopy } from '../../lib/i18n';
 import { translateTriOrMulti } from '../../lib/languages';

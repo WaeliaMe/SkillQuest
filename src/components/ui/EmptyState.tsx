@@ -1,5 +1,5 @@
 import React from 'react';
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon } from '@/src/components/ui/lucideIcons';
 
 interface EmptyStateProps {
   icon: LucideIcon;

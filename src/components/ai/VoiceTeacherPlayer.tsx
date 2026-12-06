@@ -10,7 +10,7 @@ import {
   Square,
   Volume2,
   VolumeX,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import {
   EnginePlaybackStatus,
   unlockAudioEngine,

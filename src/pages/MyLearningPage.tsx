@@ -6,7 +6,7 @@ import {
   Circle,
   Compass,
   Play,
-} from 'lucide-react';
+} from '@/src/components/ui/lucideIcons';
 import { GamificationIconContainer } from '../components/gamification/GamificationIcons';
 import { XpProgressTrack } from '../components/gamification/XpProgressTrack';
 import {

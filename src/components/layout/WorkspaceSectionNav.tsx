@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Briefcase, Compass, Crown, GraduationCap, Radar, Sparkles, User } from 'lucide-react';
+import { Award, Briefcase, Compass, Crown, GraduationCap, Radar, Sparkles, User } from '@/src/components/ui/lucideIcons';
 import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getUiCopy } from '../../lib/i18n';
 import type { ViewRoute } from '../../types/skillquest';
