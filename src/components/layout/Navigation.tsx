@@ -5,14 +5,17 @@ import {
   Check,
   ChevronDown,
   Crown,
+  Flame,
   GraduationCap,
   Home,
   LayoutGrid,
+  Menu,
   Radar,
   Sparkles,
   Target,
   Trophy,
   User,
+  Wallet,
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -169,6 +172,7 @@ function getPrimaryNavItems(copy: ReturnType<typeof getUiCopy>): PrimaryNavItem[
       icon: Briefcase,
       matchViews: ['portfolio', 'achievements', 'levels'],
     },
+    { id: 'wallet', label: copy.nav.wallet, icon: Wallet, matchViews: ['wallet'] },
   ];
 }
 
@@ -202,6 +206,13 @@ function getSecondaryTools(copy: ReturnType<typeof getUiCopy>): {
       icon: Sparkles,
     },
     {
+      id: 'portfolio',
+      label: copy.nav.portfolio,
+      groupKey: 'progress',
+      groupLabel: copy.nav.progressIdentity,
+      icon: Briefcase,
+    },
+    {
       id: 'achievements',
       label: copy.nav.achievements,
       groupKey: 'progress',
@@ -222,11 +233,19 @@ function getSecondaryTools(copy: ReturnType<typeof getUiCopy>): {
       groupLabel: copy.nav.progressIdentity,
       icon: User,
     },
+    {
+      id: 'wallet',
+      label: copy.nav.wallet,
+      groupKey: 'progress',
+      groupLabel: copy.nav.progressIdentity,
+      icon: Wallet,
+    },
   ];
 }
 
 export function WorkspaceSidebar() {
-  const { currentView, navigate, profile, levelInfo, preferredLanguage } = useSkillQuest();
+  const { currentView, navigate, profile, levelInfo, preferredLanguage, isProSubscribed } =
+    useSkillQuest();
   const copy = getUiCopy(preferredLanguage);
   const primaryItems = getPrimaryNavItems(copy);
   const secondaryTools = getSecondaryTools(copy);
@@ -345,7 +364,10 @@ export function WorkspaceSidebar() {
         >
           <LevelEmblem level={levelInfo.level} size="sm" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-[#F3F4F6] truncate">{profile.displayName}</p>
+            <p className="text-xs font-semibold text-[#F3F4F6] truncate">
+              {profile.displayName}
+              {isProSubscribed ? ' · PRO' : ''}
+            </p>
             <p className="font-mono-num text-[11px] text-[#B6F36A] tabular-nums truncate">
               {localizedRank.label} · {profile.xp.toLocaleString()} XP
             </p>
@@ -365,6 +387,7 @@ export function WorkspaceTopBar() {
     preferredLanguage,
     cloudNotifications,
     markCloudNotificationRead,
+    hasClaimedDailyToday,
     setDailyCheckInModalOpen,
   } = useSkillQuest();
   const { piNotifications, markPiNotificationsRead } = usePiUser();
@@ -373,7 +396,6 @@ export function WorkspaceTopBar() {
   const [unreadRead, setUnreadRead] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const copy = getUiCopy(preferredLanguage);
-  const primaryItems = getPrimaryNavItems(copy);
   const secondaryTools = getSecondaryTools(copy);
   const isRtl = preferredLanguage === 'ar';
 
@@ -486,43 +508,35 @@ export function WorkspaceTopBar() {
   );
 
   return (
-    <header className="sticky top-0 z-30 h-[52px] lg:h-16 border-b border-white/10 bg-[#070B18]/88 backdrop-blur-xl">
-      <div className="h-full px-3 sm:px-4 md:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate('landing')}
-            className="lg:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] rounded-lg"
-          >
-            <SkillQuestLogo variant="horizontal" size="sm" />
-          </button>
-          <span className="hidden lg:inline-block font-display text-sm font-semibold text-[#D1D5DB] whitespace-nowrap">
+    <header className="sticky top-0 z-30 h-[56px] lg:h-16 border-b border-white/10 bg-[#070B18]/92 backdrop-blur-xl">
+      <div className="h-full px-3 sm:px-5 lg:px-8 grid grid-cols-[1fr_auto_1fr] lg:flex items-center justify-between gap-2 sm:gap-3">
+        {/* Start Zone: Mobile/Tablet Language Switcher · Desktop View Title */}
+        <div className="flex items-center justify-self-start min-w-0">
+          <div className="lg:hidden">
+            <LanguageSelector compact />
+          </div>
+          <span className="hidden lg:inline-block font-display text-sm font-semibold text-[#D1D5DB] whitespace-nowrap truncate">
             {copy.views[currentView]}
           </span>
         </div>
 
-        <nav aria-label="Tablet navigation" className="hidden md:flex lg:hidden items-center gap-5">
-          {primaryItems.map((item) => {
-            const active = item.matchViews.includes(currentView);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.id)}
-                className={`text-xs font-semibold py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'border-[#38BDF8] text-[#F3F4F6]'
-                    : 'border-transparent text-[#9CA3AF] hover:text-[#F3F4F6]'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+        {/* Center Zone: Unobstructed Logo on Mobile & Tablet */}
+        <button
+          type="button"
+          onClick={() => navigate('landing')}
+          className="lg:hidden justify-self-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] rounded-lg px-1.5 py-1 shrink-0"
+        >
+          <SkillQuestLogo variant="horizontal" size="sm" />
+        </button>
 
-        <div ref={menuContainerRef} className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <LanguageSelector compact />
+        {/* End Zone: Clean Essentials Only */}
+        <div
+          ref={menuContainerRef}
+          className="relative flex items-center justify-self-end gap-1.5 sm:gap-2.5 shrink-0"
+        >
+          <div className="hidden lg:inline-flex">
+            <LanguageSelector compact />
+          </div>
 
           <button
             type="button"
@@ -532,14 +546,15 @@ export function WorkspaceTopBar() {
             }}
             aria-expanded={toolsOpen}
             aria-label={copy.nav.tools}
-            className={`min-h-[38px] px-2 sm:px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               isSecondaryActive
                 ? 'border-[#38BDF8]/55 bg-[#38BDF8]/15 text-[#F3F4F6]'
                 : 'border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-[#D1D5DB]'
             }`}
           >
-            <span className="hidden sm:inline">{copy.nav.tools}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#38BDF8]" />
+            <Menu className="w-4 h-4 text-[#38BDF8] lg:hidden" aria-hidden="true" />
+            <span className="hidden lg:inline">{copy.nav.tools}</span>
+            <ChevronDown className="hidden lg:inline w-3.5 h-3.5 text-[#38BDF8]" />
           </button>
 
           <button
@@ -563,7 +578,8 @@ export function WorkspaceTopBar() {
           <button
             type="button"
             onClick={() => navigate('profile')}
-            className="min-h-[38px] sm:min-h-[40px] ps-1.5 pe-2.5 sm:pe-3 py-1 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+            aria-label={copy.nav.profile}
+            className="min-h-[38px] sm:min-h-[40px] px-1.5 sm:ps-1.5 sm:pe-3 py-1 rounded-xl border border-white/12 bg-[#0D1326] hover:border-[#38BDF8]/45 text-xs font-medium text-[#F3F4F6] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
           >
             {profile.avatarUrl ? (
               <SafeImage
@@ -579,8 +595,8 @@ export function WorkspaceTopBar() {
                   .join('')}
               </span>
             )}
-            <span className="hidden sm:inline">{profile.displayName.split(' ')[0]}</span>
-            <span className="font-mono-num text-[#B6F36A] tabular-nums">
+            <span className="hidden lg:inline">{profile.displayName.split(' ')[0]}</span>
+            <span className="hidden sm:inline font-mono-num text-[#B6F36A] tabular-nums">
               {isRtl ? `م${levelInfo.level}` : `Lv.${levelInfo.level}`}
             </span>
           </button>
@@ -591,6 +607,28 @@ export function WorkspaceTopBar() {
                 isRtl ? 'left-0' : 'right-0'
               } top-12 w-64 rounded-2xl sq-card p-3 z-50 space-y-3 border border-[#8B5CF6]/35 shadow-[0_18px_40px_-10px_rgba(4,6,18,0.95)]`}
             >
+              {/* Quick Daily Check-In Entry inside Tools */}
+              <button
+                type="button"
+                onClick={() => {
+                  setToolsOpen(false);
+                  setDailyCheckInModalOpen(true);
+                }}
+                className={`w-full min-h-[40px] px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs font-semibold transition-colors ${
+                  hasClaimedDailyToday
+                    ? 'border-white/12 bg-[#0D1326] text-[#D1D5DB] hover:border-[#FBBF24]/50'
+                    : 'border-[#F59E0B]/55 bg-[#F59E0B]/15 text-[#FDE68A] hover:bg-[#F59E0B]/25'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Flame className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
+                  <span>{copy.checkIn.weeklyCheckInTitle}</span>
+                </span>
+                <span className="font-mono-num tabular-nums text-[#FBBF24]">
+                  {profile.streakDays} {copy.common.days}
+                </span>
+              </button>
+
               {(['learning', 'progress'] as const).map((groupKey) => {
                 const groupTools = secondaryTools.filter((t) => t.groupKey === groupKey);
                 const groupLabel = groupTools[0]?.groupLabel ?? '';
@@ -617,7 +655,12 @@ export function WorkspaceTopBar() {
                           }`}
                         >
                           <Icon className="w-4 h-4 text-[#B6F36A] shrink-0" />
-                          <span>{tool.label}</span>
+                          <span className="flex-1 text-start truncate">{tool.label}</span>
+                          {tool.id === 'wallet' && (
+                            <span className="font-mono-num text-[11px] text-[#FDE68A] tabular-nums" dir="ltr">
+                              {(profile.testPiBalance ?? 0).toFixed(1)} π
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -699,12 +742,7 @@ export function MobileBottomNav() {
     },
     { id: 'ai-studio', label: copy.nav.aiStudio, icon: Sparkles, matchViews: ['ai-studio'] },
     { id: 'quests', label: copy.nav.quests, icon: Zap, matchViews: ['quests', 'quest-detail'] },
-    {
-      id: 'portfolio',
-      label: copy.nav.portfolio,
-      icon: Briefcase,
-      matchViews: ['portfolio', 'achievements', 'levels'],
-    },
+    { id: 'wallet', label: copy.nav.wallet, icon: Wallet, matchViews: ['wallet'] },
   ];
 
   return (

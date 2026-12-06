@@ -15,6 +15,7 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react';
+import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getLanguageMeta, translateTriOrMulti } from '../../lib/languages';
 import { aiTutorService } from '../../services/aiTutorService';
 import type {
@@ -94,6 +95,7 @@ export function VideoSceneStage({
   onInspectElement,
   onSlideReadyChange,
 }: VideoSceneStageProps) {
+  const { isProSubscribed } = useSkillQuest();
   const prefersReducedMotion = useReducedMotion();
   const langMeta = getLanguageMeta(language);
   const isAr = langMeta.rtl;
@@ -118,8 +120,8 @@ export function VideoSceneStage({
 
   const makeCacheKey = useCallback(
     (scene: VideoLessonScene, idx: number) =>
-      `${scene.id}::${idx + 1}/${scenes.length}::${language}::${targetAspectRatio}::${scene.title}::${scene.imagePrompt ?? ''}`,
-    [language, scenes.length]
+      `${scene.id}::${idx + 1}/${scenes.length}::${language}::${targetAspectRatio}::${isProSubscribed ? 'hd' : 'lite'}::${scene.title}::${scene.imagePrompt ?? ''}`,
+    [isProSubscribed, language, scenes.length]
   );
 
   const buildPresentationPrompt = useCallback(
@@ -177,7 +179,7 @@ export function VideoSceneStage({
           try {
             const res = await aiTutorService.requestSceneImage({
               prompt: buildPresentationPrompt(scene, idx),
-              quality: 'lite',
+              quality: isProSubscribed ? 'hd' : 'lite',
               providerPreference: 'gemini',
               aspectRatio: targetAspectRatio,
               useSearchGrounding: false,
@@ -209,7 +211,7 @@ export function VideoSceneStage({
       globalInFlightSlidePromises.set(key, work);
       return work;
     },
-    [buildPresentationPrompt, language, lessonTitle, makeCacheKey, scenes.length]
+    [buildPresentationPrompt, isProSubscribed, language, lessonTitle, makeCacheKey, scenes.length]
   );
 
   // Load visible active session visual first, then gently preload up to next 3 slides sequentially

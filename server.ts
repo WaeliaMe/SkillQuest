@@ -750,10 +750,55 @@ async function startServer() {
     );
   });
 
+  app.get('/api/pi/status', (req: Request, res: Response) => {
+    const cookies = parseCookies(req.headers.cookie);
+    const verified = verifyPiSessionCookie(cookies[PI_COOKIE_NAME]);
+    res.json({
+      sandbox: process.env.VITE_PI_SANDBOX !== 'false',
+      piApiConfigured: Boolean(getConfiguredPiApiKey()),
+      user: verified,
+    });
+  });
+
   app.get('/api/pi/session', (req: Request, res: Response) => {
     const cookies = parseCookies(req.headers.cookie);
     const verified = verifyPiSessionCookie(cookies[PI_COOKIE_NAME]);
     res.json({ user: verified });
+  });
+
+  app.post('/api/pi/wallet/withdraw', (req: Request, res: Response) => {
+    if (!isSameOriginOrClientHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin.', code: 'INVALID_ORIGIN' });
+      return;
+    }
+
+    const amountRaw = Number(req.body?.amountPi);
+    const destination =
+      typeof req.body?.destination === 'string' ? req.body.destination.trim().slice(0, 128) : '';
+    if (!Number.isFinite(amountRaw) || amountRaw <= 0 || amountRaw > 100000) {
+      res.status(400).json({ error: 'Valid positive Test-Pi withdrawal amount is required.' });
+      return;
+    }
+    if (!destination || destination.length < 3) {
+      res.status(400).json({ error: 'Valid Pi username or Testnet wallet address is required.' });
+      return;
+    }
+
+    const amountPi = Math.round(amountRaw * 10000) / 10000;
+    const cookies = parseCookies(req.headers.cookie);
+    const verified = verifyPiSessionCookie(cookies[PI_COOKIE_NAME]);
+    const receiptId = `tpi_wd_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+
+    res.json({
+      ok: true,
+      sandbox: true,
+      receiptId,
+      amountPi,
+      destination,
+      status: 'completed',
+      piUsername: verified?.username ?? null,
+      processedAt: new Date().toISOString(),
+    });
   });
 
   app.post('/api/pi/verify', async (req: Request, res: Response) => {

@@ -1,19 +1,20 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
+  collection,
+  deleteDoc,
   doc,
   getDocFromServer,
+  getDocs,
   getFirestore,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
-  updateDoc,
-  collection,
-  query,
-  orderBy,
-  limit,
-  getDocs,
-  onSnapshot,
   Timestamp,
+  updateDoc,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -89,6 +90,7 @@ void testConnection();
 
 export {
   collection,
+  deleteDoc,
   doc,
   getDocFromServer,
   getDocs,

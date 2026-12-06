@@ -35,6 +35,7 @@ import { QuestDetailPage } from './pages/QuestDetailPage';
 import { QuestsPage } from './pages/QuestsPage';
 import { SkillMapPage } from './pages/SkillMapPage';
 import { SubSkillDetailPage } from './pages/SubSkillDetailPage';
+import { WalletPage } from './pages/WalletPage';
 
 function SkillQuestShell() {
   const {
@@ -127,6 +128,8 @@ function SkillQuestShell() {
         return <ProfilePage />;
       case 'ai-studio':
         return <AiLearningStudioPage />;
+      case 'wallet':
+        return <WalletPage />;
       default:
         return (
           <LandingPage

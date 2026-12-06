@@ -23,6 +23,16 @@ function normalizeStoredProfile(rawProfile: LearnerProfile): LearnerProfile {
     miningStreakDays: typeof rawProfile.miningStreakDays === 'number' ? rawProfile.miningStreakDays : 0,
     miningPowerLevel: typeof rawProfile.miningPowerLevel === 'number' ? rawProfile.miningPowerLevel : 1,
     tokenHistory: Array.isArray(rawProfile.tokenHistory) ? rawProfile.tokenHistory : [],
+    testPiBalance:
+      typeof rawProfile.testPiBalance === 'number' && Number.isFinite(rawProfile.testPiBalance)
+        ? Math.max(0, Math.round(rawProfile.testPiBalance * 10000) / 10000)
+        : 0,
+    piWalletAddress: typeof rawProfile.piWalletAddress === 'string' ? rawProfile.piWalletAddress : '',
+    walletHistory: Array.isArray(rawProfile.walletHistory) ? rawProfile.walletHistory.slice(0, 50) : [],
+    subscription:
+      rawProfile.subscription && typeof rawProfile.subscription === 'object'
+        ? rawProfile.subscription
+        : null,
     completedLessonIds: rawProfile.completedLessonIds ?? [],
     lessonQuizScores: rawProfile.lessonQuizScores ?? {},
     lastLessonBySubSkill: rawProfile.lastLessonBySubSkill ?? {},

@@ -4,6 +4,7 @@ import {
   Copy,
   RotateCcw,
   Share2,
+  Wallet,
 } from 'lucide-react';
 import { AchievementBadge } from '../components/gamification/AchievementBadge';
 import {
@@ -45,6 +46,7 @@ export function ProfilePage() {
     resetCurrentProfile,
     navigate,
     showToast,
+    isProSubscribed,
   } = useSkillQuest();
 
   const ui = getUiCopy(preferredLanguage);
@@ -147,6 +149,16 @@ export function ProfilePage() {
               <span className="font-mono-num tabular-nums text-[#7DD3FC]">
                 {(profile.skillTokens ?? 0).toLocaleString()} {ui.common.sqt}
               </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-num tabular-nums text-[#FBBF24]">
+                {(profile.testPiBalance ?? 0).toFixed(2)} Test-π
+              </span>
+              {isProSubscribed && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num font-bold text-[#B6F36A]">PRO</span>
+                </>
+              )}
             </div>
             <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#F3F4F6] text-balance">
               {profile.displayName}
@@ -159,6 +171,14 @@ export function ProfilePage() {
         {/* Share & Account Actions */}
         <div className="flex flex-col items-start lg:items-end gap-3 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('wallet')}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 text-xs font-semibold text-[#FDE68A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{ui.nav.wallet}</span>
+            </button>
             <button
               type="button"
               onClick={handleCopyShareLink}

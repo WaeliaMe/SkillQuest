@@ -79,6 +79,19 @@
         "tokenHistory": {
           "type": "array"
         },
+        "testPiBalance": {
+          "type": "number"
+        },
+        "piWalletAddress": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "walletHistory": {
+          "type": "array"
+        },
+        "subscription": {
+          "type": "object"
+        },
         "streakDays": {
           "type": "number"
         },
@@ -234,7 +247,7 @@
         },
         "benefit": {
           "type": "string",
-          "enum": ["supporter_badge", "streak_shield", "pro_pass"],
+          "enum": ["supporter_badge", "streak_shield", "pro_pass", "wallet_deposit", "monthly_subscription"],
           "maxLength": 32
         },
         "createdAt": {

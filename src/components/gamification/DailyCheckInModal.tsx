@@ -3,12 +3,14 @@ import {
   Bell,
   Check,
   Coins,
+  Crown,
   Flame,
   Gift,
   Loader2,
   Play,
   ShieldCheck,
   Sparkles,
+  Wallet,
   Wrench,
   X,
 } from 'lucide-react';
@@ -16,6 +18,7 @@ import { useSkillQuest } from '../../context/SkillQuestContext';
 import { getUiCopy, translateDay } from '../../lib/i18n';
 import { translateTriOrMulti } from '../../lib/languages';
 import { type PiBenefitType, usePiUser } from '../../pi/PiAuth';
+import type { LearningLanguage } from '../../types/skillquest';
 import { AssetIcon } from '../ui/AssetKitPrimitives';
 
 interface DailyCheckInModalProps {
@@ -30,12 +33,16 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
     claimDailyReward,
     repairMissedDay,
     preferredLanguage,
+    isProSubscribed,
+    navigate,
     showToast,
   } = useSkillQuest();
+
   const {
     user: piUser,
     adBusy,
     paymentBusy,
+    isSandboxMode,
     piNotifications,
     showRewardedAd,
     startPiPayment,
@@ -48,14 +55,18 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
 
   if (!isOpen) return null;
 
+  const t = <T,>(map: Record<LearningLanguage, T>): T =>
+    translateTriOrMulti(preferredLanguage, map);
   const isRtl = preferredLanguage === 'ar';
   const copy = getUiCopy(preferredLanguage);
+
   const weeklyDays = profile.weeklyDays;
   const firstIncompleteIdx = weeklyDays.findIndex((d) => !d.completed);
   const todayIndex = firstIncompleteIdx >= 0 ? firstIncompleteIdx : weeklyDays.length - 1;
-  const dailyBonusXp = profile.streakDays >= 6 ? 75 : 35;
+  const baseBonusXp = profile.streakDays >= 6 ? 75 : 35;
+  const dailyBonusXp = isProSubscribed ? Math.round(baseBonusXp * 1.25) : baseBonusXp;
+  const completedDaysCount = weeklyDays.filter((d) => d.completed).length;
 
-  // Missed days are incomplete days appearing before an already-completed later day, or before todayIndex
   const highestCompletedIdx = weeklyDays.reduce(
     (acc, d, idx) => (d.completed ? idx : acc),
     -1
@@ -65,17 +76,17 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
     setNoticeText(null);
     setRepairingIdx(dayIndex);
     try {
-      const adResult = await showRewardedAd();
+      const adResult = await showRewardedAd('repair');
       if (!adResult.rewarded) {
         setNoticeText(
           adResult.reason ||
-            translateTriOrMulti(preferredLanguage, {
-              en: 'Pi Rewarded Ad could not finish. Open SkillQuest in Pi Browser to watch ads and repair missed days.',
-              ar: 'تعذر إكمال إعلان Pi. افتح التطبيق داخل متصفح Pi Browser لمشاهدة الإعلان وترقيع اليوم الفائت.',
-              fr: 'La publicité Pi n’a pas pu être complétée. Ouvrez l’app dans Pi Browser.',
-              es: 'No se pudo completar el anuncio de Pi. Abre la app en Pi Browser.',
-              de: 'Pi-Anzeige konnte nicht beendet werden. Öffne die App im Pi Browser.',
-              tr: 'Pi reklamı tamamlanamadı. Uygulamayı Pi Browser içinde açın.',
+            t({
+              en: 'Open SkillQuest inside Pi Browser to complete verification and repair this missed day.',
+              ar: 'افتح التطبيق داخل متصفح Pi Browser لإتمام التحقق وترقيع اليوم الفائت.',
+              fr: 'Ouvrez SkillQuest dans Pi Browser pour valider et réparer ce jour.',
+              es: 'Abre SkillQuest en Pi Browser para verificar y reparar este día.',
+              de: 'Öffne SkillQuest im Pi Browser, um diesen Tag zu retten.',
+              tr: 'Bu günü onarmak için uygulamayı Pi Browser içinde açın.',
             })
         );
         return;
@@ -94,25 +105,25 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
       if (!result.success) {
         setNoticeText(
           result.error ||
-            translateTriOrMulti(preferredLanguage, {
-              en: 'Pi payment did not complete.',
-              ar: 'لم تكتمل عملية الدفع عبر Pi.',
-              fr: 'Le paiement Pi n’a pas abouti.',
-              es: 'El pago con Pi no se completó.',
-              de: 'Pi-Zahlung wurde nicht abgeschlossen.',
-              tr: 'Pi ödemesi tamamlanmadı.',
+            t({
+              en: 'Test-Pi payment did not complete.',
+              ar: 'لم تكتمل عملية الدفع عبر Test-Pi.',
+              fr: 'Le paiement Test-Pi n’a pas abouti.',
+              es: 'El pago con Test-Pi no se completó.',
+              de: 'Test-Pi-Zahlung wurde nicht abgeschlossen.',
+              tr: 'Test-Pi ödemesi tamamlanmadı.',
             })
         );
         return;
       }
       showToast(
-        translateTriOrMulti(preferredLanguage, {
-          en: 'Pi Payment Verified',
-          ar: 'تم تأكيد الدفع عبر Pi',
-          fr: 'Paiement Pi vérifié',
-          es: 'Pago Pi verificado',
-          de: 'Pi-Zahlung bestätigt',
-          tr: 'Pi Ödemesi Onaylandı',
+        t({
+          en: 'Test-Pi Payment Verified',
+          ar: 'تم تأكيد الدفع عبر Test-Pi',
+          fr: 'Paiement Test-Pi vérifié',
+          es: 'Pago Test-Pi verificado',
+          de: 'Test-Pi-Zahlung bestätigt',
+          tr: 'Test-Pi Ödemesi Onaylandı',
         }),
         memo,
         'success'
@@ -120,6 +131,11 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
     } finally {
       setPayingBenefit(null);
     }
+  };
+
+  const handleOpenWallet = () => {
+    onClose();
+    navigate('wallet');
   };
 
   return (
@@ -133,51 +149,55 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-4xl sq-card-gold rounded-3xl p-5 sm:p-8 space-y-6 relative my-auto max-h-[92vh] overflow-y-auto shadow-[0_24px_80px_-15px_rgba(0,0,0,0.95)]">
+      <div className="w-full max-w-4xl rounded-3xl border border-white/12 bg-[#080D1F] p-5 sm:p-8 space-y-6 relative my-auto max-h-[92vh] overflow-y-auto shadow-[0_24px_80px_-15px_rgba(0,0,0,0.95)]">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl border border-[#F59E0B]/45 bg-gradient-to-br from-[#F59E0B]/25 to-[#8B5CF6]/20 flex items-center justify-center shrink-0">
+        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-[#F59E0B]/40 bg-[#0D1429] flex items-center justify-center shrink-0">
               <AssetIcon name="streak-flame" size="lg" glow="gold" />
             </div>
-            <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2
-                  id="daily-checkin-modal-title"
-                  className="font-display text-2xl sm:text-3xl font-extrabold text-[#F8FAFC]"
-                >
-                  {translateTriOrMulti(preferredLanguage, {
-                    en: 'Daily Check-In & Streak Hub',
-                    ar: 'مركز التسجيل اليومي والسلسلة',
-                    fr: 'Centre de Présence Quotidienne',
-                    es: 'Centro de Registro Diario',
-                    de: 'Täglicher Check-in & Serie',
-                    tr: 'Günlük Giriş ve Seri Merkezi',
-                  })}
-                </h2>
-                <span className="px-3 py-1 rounded-full bg-[#F59E0B]/20 border border-[#F59E0B]/45 text-xs font-mono-num font-bold text-[#FDE68A] inline-flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-[#FBBF24]" />
-                  <span>
-                    {profile.streakDays}
-                    {translateTriOrMulti(preferredLanguage, {
-                      en: 'd',
-                      ar: 'ي',
-                      fr: 'j',
-                      es: 'd',
-                      de: 'T',
-                      tr: 'g',
-                    })}
-                  </span>
+            <div className="min-w-0 space-y-1">
+              <p className="font-mono-num text-[11px] font-semibold text-[#FBBF24] flex flex-wrap items-center gap-2 tabular-nums">
+                <span className="inline-flex items-center gap-1">
+                  <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                  {profile.streakDays} {copy.common.days}
                 </span>
-              </div>
-              <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1">
-                {translateTriOrMulti(preferredLanguage, {
-                  en: 'Claim daily XP bonuses, watch a Pi Rewarded Ad to repair missed days, and manage Pi perks.',
-                  ar: 'احصل على مكافأة الحضور اليومي، وشاهد إعلان Pi لترقيع أي يوم فائت، وتابع إشعارات Pi.',
-                  fr: 'Réclamez votre bonus quotidien et réparez un jour manqué via une pub Pi.',
-                  es: 'Reclama bonos diarios y repara días perdidos viendo un anuncio de Pi.',
-                  de: 'Sichere tägliche Boni und repariere verpasste Tage mit einer Pi-Anzeige.',
-                  tr: 'Günlük XP bonuslarını al ve kaçırılan günleri Pi reklamı izleyerek onar.',
+                <span className="text-[#6B7280]" aria-hidden="true">·</span>
+                <span className="text-[#CBD5E1]">
+                  {completedDaysCount}/7 {copy.common.days}
+                </span>
+                <span className="text-[#6B7280]" aria-hidden="true">·</span>
+                <span className="text-[#7DD3FC]">
+                  {(profile.testPiBalance ?? 0).toFixed(2)} Test-π
+                </span>
+                {isProSubscribed && (
+                  <>
+                    <span className="text-[#6B7280]" aria-hidden="true">·</span>
+                    <span className="text-[#B6F36A]">PRO +25% XP</span>
+                  </>
+                )}
+              </p>
+              <h2
+                id="daily-checkin-modal-title"
+                className="font-display text-xl sm:text-2xl font-extrabold text-[#F8FAFC] truncate"
+              >
+                {t({
+                  en: 'Daily Check-In & Streak Vault',
+                  ar: 'بوابة التسجيل اليومي وسلسلة التعلّم',
+                  fr: 'Présence Quotidienne & Série',
+                  es: 'Registro Diario y Racha',
+                  de: 'Täglicher Check-in & Lernserie',
+                  tr: 'Günlük Giriş ve Seri Merkezi',
+                })}
+              </h2>
+              <p className="text-xs sm:text-sm text-[#9CA3AF]">
+                {t({
+                  en: 'Claim your daily XP reward, repair any missed day, or open your Test-Pi Wallet.',
+                  ar: 'سجّل حضورك اليومي لحصد النقاط، ورمّم أي يوم فائت، أو انتقل إلى محفظة Test-Pi.',
+                  fr: 'Réclamez vos XP quotidiens, réparez un jour manqué ou ouvrez votre portefeuille.',
+                  es: 'Reclama tu XP diario, repara días perdidos o abre tu billetera Test-Pi.',
+                  de: 'Sichere tägliche XP, stelle verpasste Tage wieder her oder öffne dein Wallet.',
+                  tr: 'Günlük XP ödülünü al, kaçan günü onar veya Test-Pi cüzdanını aç.',
                 })}
               </p>
             </div>
@@ -187,114 +207,140 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close Daily Check-In"
-            className="self-end sm:self-auto min-w-[42px] min-h-[42px] rounded-xl border border-white/15 bg-white/5 flex items-center justify-center text-[#D1D5DB] hover:text-white"
+            className="min-w-[40px] min-h-[40px] rounded-xl border border-white/12 bg-[#0D1326] hover:border-white/30 flex items-center justify-center text-[#9CA3AF] hover:text-white shrink-0 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {noticeText && (
-          <div className="rounded-2xl border border-[#F59E0B]/45 bg-[#F59E0B]/12 px-4 py-3 text-xs sm:text-sm text-[#FEF3C7]">
+          <div className="rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-4 py-3 text-xs sm:text-sm text-[#FEF3C7]">
             {noticeText}
           </div>
         )}
 
-        {/* Primary Action Banner */}
-        <div className="rounded-2xl border border-[#B6F36A]/35 bg-gradient-to-r from-[#111936] via-[#171B3E] to-[#12262D] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Primary Today's Check-In Card */}
+        <div className="rounded-2xl border border-[#B6F36A]/35 bg-[#0D152B] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#B6F36A]">
-              {translateTriOrMulti(preferredLanguage, {
-                en: "Today's Check-In Bonus",
-                ar: 'مكافأة التسجيل لليوم',
-                fr: 'Bonus du jour',
-                es: 'Bono de hoy',
-                de: 'Heutiger Bonus',
+            <p className="text-xs font-mono-num font-bold uppercase tracking-wider text-[#B6F36A]">
+              {t({
+                en: "Today's Attendance Reward",
+                ar: 'مكافأة الحضور لليوم',
+                fr: 'Récompense du jour',
+                es: 'Recompensa de hoy',
+                de: 'Heutige Belohnung',
                 tr: 'Bugünkü Giriş Ödülü',
               })}
+              {isProSubscribed ? ' · +25% PRO' : ''}
             </p>
-            <p className="text-lg sm:text-xl font-display font-bold text-[#F8FAFC] tabular-nums">
-              +{dailyBonusXp} {copy.common.xp} ·{' '}
-              {profile.streakDays >= 6
-                ? copy.checkIn.chestReady
-                : translateTriOrMulti(preferredLanguage, {
-                    en: 'Keep your streak alive',
-                    ar: 'حافظ على استمرارية سلسلتك اليومية',
-                    fr: 'Gardez votre série active',
-                    es: 'Mantén viva tu racha diaria',
-                    de: 'Halte deine Lernserie aktiv',
-                    tr: 'Günlük serini canlı tut',
-                  })}
+            <p className="text-xl sm:text-2xl font-display font-extrabold text-[#F8FAFC] tabular-nums">
+              +{dailyBonusXp} {copy.common.xp}
+              <span className="text-sm font-normal text-[#CBD5E1] ms-2">
+                {profile.streakDays >= 6
+                  ? `· ${copy.checkIn.chestReady}`
+                  : `· ${t({
+                      en: 'Keep your 7-day cadence unbroken',
+                      ar: 'واصل السلسلة لفتح مكافأة اليوم السابع',
+                      fr: 'Maintenez votre série active sur 7 jours',
+                      es: 'Mantén activa tu racha de 7 días',
+                      de: 'Halte deine 7-Tage-Serie aufrecht',
+                      tr: '7 günlük serini kesintisiz sürdür',
+                    })}`}
+              </span>
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={claimDailyReward}
-            disabled={hasClaimedDailyToday}
-            className={`min-h-[48px] px-6 py-3 rounded-2xl text-sm font-bold inline-flex items-center justify-center gap-2.5 transition-all shrink-0 ${
-              hasClaimedDailyToday
-                ? 'bg-[#B6F36A]/18 text-[#B6F36A] border border-[#B6F36A]/45 cursor-default'
-                : 'sq-btn-lime'
-            }`}
-          >
-            {hasClaimedDailyToday ? (
-              <>
-                <Check className="w-5 h-5" />
-                <span>
-                  {translateTriOrMulti(preferredLanguage, {
-                    en: 'Checked In Today',
-                    ar: 'تم التسجيل اليوم',
-                    fr: 'Validé aujourd’hui',
-                    es: 'Registrado hoy',
-                    de: 'Heute eingecheckt',
-                    tr: 'Bugün Alındı',
-                  })}
-                </span>
-              </>
-            ) : (
-              <>
-                <Gift className="w-5 h-5" />
-                <span>
-                  {translateTriOrMulti(preferredLanguage, {
-                    en: `Check In Now (+${dailyBonusXp} XP)`,
-                    ar: `سجّل حضورك الآن (+${dailyBonusXp} XP)`,
-                    fr: `Valider (+${dailyBonusXp} XP)`,
-                    es: `Registrar hoy (+${dailyBonusXp} XP)`,
-                    de: `Jetzt einchecken (+${dailyBonusXp} XP)`,
-                    tr: `Şimdi Al (+${dailyBonusXp} XP)`,
-                  })}
-                </span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={claimDailyReward}
+              disabled={hasClaimedDailyToday}
+              className={`min-h-[48px] px-6 py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all ${
+                hasClaimedDailyToday
+                  ? 'bg-[#B6F36A]/15 text-[#B6F36A] border border-[#B6F36A]/45 cursor-default'
+                  : 'sq-btn-lime'
+              }`}
+            >
+              {hasClaimedDailyToday ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>
+                    {t({
+                      en: 'Checked In Today',
+                      ar: 'تم التسجيل اليوم',
+                      fr: 'Validé aujourd’hui',
+                      es: 'Registrado hoy',
+                      de: 'Heute eingecheckt',
+                      tr: 'Bugün Alındı',
+                    })}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Gift className="w-4 h-4" />
+                  <span>
+                    {t({
+                      en: `Check In (+${dailyBonusXp} XP)`,
+                      ar: `سجّل حضورك (+${dailyBonusXp} XP)`,
+                      fr: `Valider (+${dailyBonusXp} XP)`,
+                      es: `Registrar (+${dailyBonusXp} XP)`,
+                      de: `Einchecken (+${dailyBonusXp} XP)`,
+                      tr: `Giriş Yap (+${dailyBonusXp} XP)`,
+                    })}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenWallet}
+              className="min-h-[48px] px-4 py-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 hover:bg-[#F59E0B]/20 text-xs font-bold text-[#FDE68A] inline-flex items-center gap-2 transition-colors"
+            >
+              <Wallet className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />
+              <span>{copy.nav.wallet}</span>
+            </button>
+          </div>
         </div>
 
-        {/* 7-Day Large Interactive Calendar with Missed-Day Pi Ad Repair */}
+        {/* 7-Day Cadence Grid */}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h3 className="font-display text-base sm:text-lg font-bold text-[#F8FAFC]">
-              {translateTriOrMulti(preferredLanguage, {
-                en: 'Weekly Attendance & Missed-Day Repair',
-                ar: 'سجل الأسبوع وإصلاح الأيام الفائتة',
-                fr: 'Présence hebdomadaire & réparation',
-                es: 'Asistencia semanal y reparación',
-                de: 'Wochenübersicht & Tagesreparatur',
-                tr: 'Haftalık Katılım ve Gün Onarımı',
+            <h3 className="font-display text-base font-bold text-[#F8FAFC]">
+              {t({
+                en: '7-Day Check-In Cycle',
+                ar: 'دورة الحضور الأسبوعية (7 أيام)',
+                fr: 'Cycle hebdomadaire de 7 jours',
+                es: 'Ciclo semanal de 7 días',
+                de: '7-Tage Check-in-Zyklus',
+                tr: '7 Günlük Giriş Döngüsü',
               })}
             </h3>
-            <span className="text-xs text-[#9CA3AF]">
-              {translateTriOrMulti(preferredLanguage, {
-                en: `Repaired days: ${profile.repairedDaysCount ?? 0}`,
-                ar: `أيام تم إصلاحها: ${profile.repairedDaysCount ?? 0}`,
-                fr: `Jours réparés : ${profile.repairedDaysCount ?? 0}`,
-                es: `Días reparados: ${profile.repairedDaysCount ?? 0}`,
-                de: `Reparierte Tage: ${profile.repairedDaysCount ?? 0}`,
-                tr: `Onarılan gün: ${profile.repairedDaysCount ?? 0}`,
+            <span className="font-mono-num text-xs text-[#9CA3AF] tabular-nums">
+              {t({
+                en: `Repaired: ${profile.repairedDaysCount ?? 0} · Day 7 chest: +${
+                  isProSubscribed ? 94 : 75
+                } XP`,
+                ar: `أيام مرمّمة: ${profile.repairedDaysCount ?? 0} · مكافأة اليوم السابع: +${
+                  isProSubscribed ? 94 : 75
+                } XP`,
+                fr: `Réparés : ${profile.repairedDaysCount ?? 0} · Jour 7 : +${
+                  isProSubscribed ? 94 : 75
+                } XP`,
+                es: `Reparados: ${profile.repairedDaysCount ?? 0} · Día 7: +${
+                  isProSubscribed ? 94 : 75
+                } XP`,
+                de: `Repariert: ${profile.repairedDaysCount ?? 0} · Tag 7: +${
+                  isProSubscribed ? 94 : 75
+                } XP`,
+                tr: `Onarılan: ${profile.repairedDaysCount ?? 0} · 7. Gün: +${
+                  isProSubscribed ? 94 : 75
+                } XP`,
               })}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
             {weeklyDays.map((d, idx) => {
               const isMissed = !d.completed && (idx < highestCompletedIdx || idx < todayIndex);
               const isTodayTarget = !d.completed && !isMissed && idx === todayIndex;
@@ -303,28 +349,30 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
               return (
                 <div
                   key={d.day}
-                  className={`rounded-2xl border p-3.5 flex flex-col items-center justify-between gap-2.5 text-center transition-all min-h-[152px] ${
+                  className={`rounded-2xl border p-3 flex flex-col items-center justify-between gap-2.5 text-center min-h-[144px] ${
                     d.completed
-                      ? 'border-[#B6F36A]/55 bg-gradient-to-b from-[#B6F36A]/18 to-[#0D1429] text-[#F8FAFC]'
+                      ? 'border-[#B6F36A]/50 bg-[#102124] text-[#F8FAFC]'
                       : isMissed
-                        ? 'border-amber-400/55 bg-gradient-to-b from-amber-500/15 to-[#0D1326] text-[#FEF3C7]'
+                        ? 'border-amber-400/50 bg-[#211A0E] text-[#FEF3C7]'
                         : isTodayTarget
-                          ? 'border-[#8B5CF6]/70 bg-[#8B5CF6]/18 text-[#F8FAFC]'
+                          ? 'border-[#8B5CF6]/70 bg-[#171638] text-[#F8FAFC]'
                           : 'border-white/10 bg-[#0B1122] text-[#9CA3AF]'
                   }`}
                 >
-                  <p className="font-display text-sm font-bold">{translateDay(d.day, preferredLanguage)}</p>
+                  <p className="font-display text-xs font-bold">
+                    {translateDay(d.day, preferredLanguage)}
+                  </p>
 
                   {d.completed ? (
-                    <div className="w-10 h-10 rounded-full bg-[#B6F36A]/20 border border-[#B6F36A]/65 flex items-center justify-center text-[#B6F36A]">
-                      <Check className="w-5 h-5 stroke-[2.5]" />
+                    <div className="w-9 h-9 rounded-full bg-[#B6F36A]/18 border border-[#B6F36A]/60 flex items-center justify-center text-[#B6F36A]">
+                      <Check className="w-4 h-4 stroke-[2.5]" />
                     </div>
                   ) : isMissed ? (
-                    <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-400/60 flex items-center justify-center text-amber-300">
+                    <div className="w-9 h-9 rounded-full bg-amber-500/20 border border-amber-400/55 flex items-center justify-center text-amber-300">
                       <Wrench className="w-4 h-4" />
                     </div>
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#8B5CF6]/20 border border-[#8B5CF6]/50 flex items-center justify-center text-[#C4B5FD]">
+                    <div className="w-9 h-9 rounded-full bg-[#8B5CF6]/20 border border-[#8B5CF6]/45 flex items-center justify-center text-[#C4B5FD]">
                       <Sparkles className="w-4 h-4" />
                     </div>
                   )}
@@ -338,7 +386,7 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
                       type="button"
                       disabled={adBusy || isRepairingThis}
                       onClick={() => void handleWatchAdAndRepair(idx)}
-                      className="w-full py-1.5 px-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/60 text-[11px] font-bold text-[#FEF3C7] inline-flex items-center justify-center gap-1 transition-colors disabled:opacity-60"
+                      className="w-full py-1.5 px-2 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/55 text-[11px] font-bold text-[#FEF3C7] inline-flex items-center justify-center gap-1 transition-colors disabled:opacity-60"
                     >
                       {isRepairingThis ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -346,19 +394,19 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
                         <Play className="w-3 h-3 fill-current" />
                       )}
                       <span>
-                        {translateTriOrMulti(preferredLanguage, {
-                          en: 'Repair (Pi Ad)',
-                          ar: 'ترقيع (إعلان Pi)',
-                          fr: 'Réparer (Pub Pi)',
-                          es: 'Reparar (Ad Pi)',
-                          de: 'Reparieren (Pi)',
-                          tr: 'Onar (Pi Reklam)',
+                        {t({
+                          en: 'Repair Day',
+                          ar: 'ترقيع اليوم',
+                          fr: 'Réparer',
+                          es: 'Reparar',
+                          de: 'Reparieren',
+                          tr: 'Onar',
                         })}
                       </span>
                     </button>
                   ) : isTodayTarget ? (
                     <span className="text-[11px] font-semibold text-[#C4B5FD]">
-                      {translateTriOrMulti(preferredLanguage, {
+                      {t({
                         en: 'Today',
                         ar: 'اليوم',
                         fr: "Aujourd'hui",
@@ -368,8 +416,8 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
                       })}
                     </span>
                   ) : (
-                    <span className="text-[11px] opacity-60">
-                      {idx === 6 ? '+75 XP' : `${copy.checkIn.dayPrefix} ${idx + 1}`}
+                    <span className="text-[11px] font-mono-num opacity-75 tabular-nums">
+                      {idx === 6 ? `+${isProSubscribed ? 94 : 75} XP` : `${copy.checkIn.dayPrefix} ${idx + 1}`}
                     </span>
                   )}
                 </div>
@@ -378,143 +426,137 @@ export function DailyCheckInModal({ isOpen, onClose }: DailyCheckInModalProps) {
           </div>
         </div>
 
-        {/* Pi Network Ecosystem Panel: Pi Payments & Pi Notifications */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-white/10">
-          {/* Pi SDK Payments */}
-          <div className="rounded-2xl border border-[#F59E0B]/30 bg-[#0B1024] p-4 space-y-3">
+        {/* Bottom Row: Test-Pi Perks + Pi Notifications */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-4 border-t border-white/10">
+          <div className="lg:col-span-7 rounded-2xl border border-[#F59E0B]/30 bg-[#0B1024] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Coins className="w-4 h-4 text-[#FBBF24]" />
+                <Coins className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />
                 <h4 className="font-display text-sm font-bold text-[#F8FAFC]">
-                  {translateTriOrMulti(preferredLanguage, {
-                    en: 'Pi Network Boosts & Payments',
-                    ar: 'مدفوعات ومزايا Pi Network',
-                    fr: 'Paiements & Bonus Pi Network',
-                    es: 'Pagos y Mejoras Pi Network',
-                    de: 'Pi Network Zahlungen & Boni',
-                    tr: 'Pi Network Ödemeleri ve Güçlendirmeler',
+                  {t({
+                    en: `Pi Network Test-Pi Boosts (${isSandboxMode ? 'Sandbox' : 'Live'})`,
+                    ar: 'تعزيزات Test-Pi والاشتراك الشهري',
+                    fr: 'Boosts Test-Pi & Abonnement',
+                    es: 'Mejoras Test-Pi y Suscripción',
+                    de: 'Test-Pi-Boosts & Abo',
+                    tr: 'Test-Pi Güçlendirmeleri ve Abonelik',
                   })}
                 </h4>
               </div>
-              {!piUser && (
+              {!piUser ? (
                 <button
                   type="button"
                   onClick={() => void piSignIn()}
-                  className="text-[11px] font-semibold text-[#FBBF24] hover:underline"
+                  className="text-xs font-semibold text-[#FBBF24] hover:underline"
                 >
-                  {translateTriOrMulti(preferredLanguage, {
-                    en: 'Connect Pi',
-                    ar: 'ربط Pi',
-                    fr: 'Connecter Pi',
+                  {t({
+                    en: 'Sign in with Pi',
+                    ar: 'دخول Pi',
+                    fr: 'Connexion Pi',
                     es: 'Conectar Pi',
-                    de: 'Pi verbinden',
-                    tr: 'Pi Bağla',
+                    de: 'Pi-Login',
+                    tr: 'Pi Giriş',
                   })}
                 </button>
+              ) : (
+                <span className="font-mono-num text-[11px] text-[#FDE68A]">
+                  @{piUser.username}
+                </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
                 disabled={paymentBusy}
                 onClick={() =>
-                  void handlePiPayment('streak_shield', 0.5, 'SkillQuest 7-Day Streak Shield')
+                  void handlePiPayment('streak_shield', 0.5, 'SkillQuest 7-Day Streak Shield (Test-Pi)')
                 }
                 className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 p-3 text-start transition-colors disabled:opacity-60"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FDE68A]">
-                    <ShieldCheck className="w-4 h-4 text-[#FBBF24]" />
-                    <span>{copy.checkIn.streakShield}</span>
-                  </span>
+                <div className="flex items-center justify-between gap-1">
+                  <ShieldCheck className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />
                   <span className="font-mono-num text-xs font-bold text-[#FBBF24]">
                     {payingBenefit === 'streak_shield' ? '…' : '0.5 π'}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#CBD5E1] mt-1">
-                  {translateTriOrMulti(preferredLanguage, {
-                    en: 'Protect active streak via Pi SDK payment',
-                    ar: 'احمِ سلسلتك النشطة عبر دفع شبكة Pi',
-                    fr: 'Protégez votre série via paiement Pi',
-                    es: 'Protege tu racha con pago Pi',
-                    de: 'Schütze deine Serie via Pi-Zahlung',
-                    tr: 'Aktif serini Pi ödemesiyle koru',
-                  })}
-                </p>
+                <p className="text-xs font-bold text-[#FDE68A] mt-2">{copy.checkIn.streakShield}</p>
               </button>
 
               <button
                 type="button"
                 disabled={paymentBusy}
                 onClick={() =>
-                  void handlePiPayment('supporter_badge', 1, 'SkillQuest Pioneer Supporter Pass')
+                  void handlePiPayment('supporter_badge', 1, 'SkillQuest Pioneer Supporter Pass (Test-Pi)')
                 }
                 className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/12 hover:bg-[#8B5CF6]/22 p-3 text-start transition-colors disabled:opacity-60"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#DDD6FE]">
-                    <Sparkles className="w-4 h-4 text-[#B6F36A]" />
-                    <span>{copy.checkIn.pioneerPass}</span>
-                  </span>
+                <div className="flex items-center justify-between gap-1">
+                  <Sparkles className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
                   <span className="font-mono-num text-xs font-bold text-[#B6F36A]">
                     {payingBenefit === 'supporter_badge' ? '…' : '1.0 π'}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#CBD5E1] mt-1">
-                  {translateTriOrMulti(preferredLanguage, {
-                    en: 'Unlock Supporter badge via Pi Network',
-                    ar: 'افتح وسام الداعم الرائد عبر شبكة Pi',
-                    fr: 'Débloquez le badge Pionnier via Pi',
-                    es: 'Desbloquea insignia Pionero vía Pi',
-                    de: 'Pionier-Abzeichen via Pi freischalten',
-                    tr: 'Pi Network ile Destekçi rozetini aç',
+                <p className="text-xs font-bold text-[#DDD6FE] mt-2">{copy.checkIn.pioneerPass}</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenWallet}
+                className="rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 p-3 text-start transition-colors"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <Crown className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
+                  <span className="font-mono-num text-xs font-bold text-[#7DD3FC]">5 π / mo</span>
+                </div>
+                <p className="text-xs font-bold text-[#BAE6FD] mt-2">
+                  {t({
+                    en: 'Wallet & Monthly Pro',
+                    ar: 'المحفظة والاشتراك',
+                    fr: 'Portefeuille & Pro',
+                    es: 'Billetera y Pro',
+                    de: 'Wallet & Pro',
+                    tr: 'Cüzdan ve Pro',
                   })}
                 </p>
               </button>
             </div>
           </div>
 
-          {/* Pi & Cloud Notifications */}
-          <div className="rounded-2xl border border-white/10 bg-[#0B1024] p-4 space-y-2.5">
+          <div className="lg:col-span-5 rounded-2xl border border-white/10 bg-[#0B1024] p-4 space-y-2.5">
             <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#38BDF8]" />
+              <Bell className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
               <h4 className="font-display text-sm font-bold text-[#F8FAFC]">
-                {translateTriOrMulti(preferredLanguage, {
-                  en: 'Pi Notifications & Activity',
-                  ar: 'إشعارات Pi والنشاطات',
-                  fr: 'Notifications Pi',
-                  es: 'Notificaciones Pi',
-                  de: 'Pi-Benachrichtigungen',
-                  tr: 'Pi Bildirimleri',
+                {t({
+                  en: 'Recent Pi Activity',
+                  ar: 'سجل نشاطات Pi',
+                  fr: 'Activité Pi récente',
+                  es: 'Actividad Pi reciente',
+                  de: 'Letzte Pi-Aktivität',
+                  tr: 'Son Pi Etkinliği',
                 })}
               </h4>
             </div>
             {piNotifications.length === 0 ? (
-              <p className="text-xs text-[#9CA3AF] leading-relaxed">
-                {translateTriOrMulti(preferredLanguage, {
-                  en: 'Pi rewards, ad repairs, and payment confirmations appear here automatically.',
-                  ar: 'ستظهر هنا تنبيهات مكافآت Pi وإعلانات الترقيع والمدفوعات تلقائياً.',
-                  fr: 'Les récompenses Pi et confirmations apparaîtront ici.',
-                  es: 'Las recompensas y avisos de Pi aparecerán aquí.',
-                  de: 'Pi-Belohnungen und Hinweise erscheinen hier.',
-                  tr: 'Pi ödülleri ve reklam bildirimleri burada görünür.',
+              <p className="text-xs text-[#9CA3AF] leading-relaxed py-2">
+                {t({
+                  en: 'Streak check-in confirmations and Test-Pi payment receipts appear here automatically.',
+                  ar: 'تظهر هنا تلقائياً تأكيدات التسجيل اليومي ومدفوعات Test-Pi.',
+                  fr: 'Les confirmations quotidiennes et paiements Test-Pi s’affichent ici.',
+                  es: 'Las confirmaciones diarias y pagos Test-Pi aparecerán aquí.',
+                  de: 'Check-in-Bestätigungen und Test-Pi-Zahlungen erscheinen hier automatisch.',
+                  tr: 'Günlük giriş onayları ve Test-Pi ödemeleri burada otomatik görünür.',
                 })}
               </p>
             ) : (
-              <div className="space-y-1.5 max-h-28 overflow-y-auto pe-1">
+              <div className="divide-y divide-white/10 max-h-28 overflow-y-auto pe-1">
                 {piNotifications.slice(0, 4).map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                  >
+                  <div key={item.id} className="py-2 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
                       <p className="font-semibold text-[#F3F4F6] truncate">{item.title}</p>
                       <p className="text-[11px] text-[#9CA3AF] truncate">{item.body}</p>
                     </div>
-                    <span className="text-[10px] font-mono-num text-[#B6F36A] shrink-0">
-                      π
-                    </span>
+                    <span className="text-[11px] font-mono-num text-[#B6F36A] shrink-0">π</span>
                   </div>
                 ))}
               </div>

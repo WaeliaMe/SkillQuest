@@ -12,6 +12,7 @@ export type ViewRoute =
   | 'achievements'
   | 'levels'
   | 'profile'
+  | 'wallet'
   | 'ai-studio';
 
 export type DemoPersonaId = 'learner';
@@ -275,6 +276,35 @@ export interface TokenTransaction {
   createdAt: string;
 }
 
+export type WalletTransactionType =
+  | 'deposit'
+  | 'withdraw'
+  | 'entry'
+  | 'subscription'
+  | 'refund';
+
+export interface WalletTransaction {
+  id: string;
+  type: WalletTransactionType;
+  amountPi: number;
+  status: 'completed' | 'pending' | 'cancelled';
+  note: string;
+  counterparty?: string;
+  paymentId?: string;
+  txid?: string;
+  createdAt: string;
+}
+
+export interface MonthlySubscriptionState {
+  planId: 'pro_monthly';
+  status: 'active' | 'expired' | 'cancelled';
+  amountPi: number;
+  startedAt: string;
+  expiresAt: string;
+  paymentMethod: 'pi_sdk' | 'test_pi_wallet';
+  lastPaymentId?: string;
+}
+
 export interface LearnerProfile {
   personaId: DemoPersonaId;
   displayName: string;
@@ -291,6 +321,10 @@ export interface LearnerProfile {
   lastMiningClaimDate?: string;
   miningPowerLevel?: number;
   tokenHistory?: TokenTransaction[];
+  testPiBalance?: number;
+  piWalletAddress?: string;
+  walletHistory?: WalletTransaction[];
+  subscription?: MonthlySubscriptionState | null;
   streakDays: number;
   repairedDaysCount?: number;
   lastDailyClaimDate?: string;

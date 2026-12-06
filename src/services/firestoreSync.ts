@@ -2,6 +2,7 @@ import {
   auth,
   collection,
   db,
+  deleteDoc,
   doc,
   getDocFromServer,
   getDocs,
@@ -13,6 +14,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
 } from '../lib/firebase';
 import { normalizeLearningLanguage } from '../lib/languages';
@@ -46,7 +48,12 @@ export interface FirestorePaymentDoc {
   memo: string;
   status: 'pending' | 'completed' | 'cancelled';
   txid?: string;
-  benefit: 'supporter_badge' | 'streak_shield' | 'pro_pass';
+  benefit:
+    | 'supporter_badge'
+    | 'streak_shield'
+    | 'pro_pass'
+    | 'wallet_deposit'
+    | 'monthly_subscription';
 }
 
 function sanitizeId(raw: string): string {
@@ -81,6 +88,84 @@ function stripUndefinedDeep<T>(value: T): T {
     return out as T;
   }
   return value;
+}
+
+const REQUIRED_USER_DOC_KEYS = [
+  'uid',
+  'email',
+  'displayName',
+  'handle',
+  'preferredLanguage',
+  'xp',
+  'streakDays',
+  'weeklyGoalXp',
+  'weeklyEarnedXp',
+  'enrolledPathIds',
+  'completedQuestIds',
+  'completedLessonIds',
+  'unlockedAchievementIds',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+const ALLOWED_USER_DOC_KEYS = new Set<string>([
+  'uid',
+  'email',
+  'displayName',
+  'handle',
+  'headline',
+  'bio',
+  'avatarUrl',
+  'authProvider',
+  'piUsername',
+  'preferredLanguage',
+  'selectedCategoryId',
+  'activeSubSkillId',
+  'onboardingCompleted',
+  'xp',
+  'skillTokens',
+  'miningStreakDays',
+  'lastMiningClaimDate',
+  'miningPowerLevel',
+  'tokenHistory',
+  'testPiBalance',
+  'piWalletAddress',
+  'walletHistory',
+  'subscription',
+  'streakDays',
+  'repairedDaysCount',
+  'lastDailyClaimDate',
+  'weeklyGoalXp',
+  'weeklyEarnedXp',
+  'enrolledPathIds',
+  'completedQuestIds',
+  'completedLessonIds',
+  'lessonQuizScores',
+  'lessonSessionProgress',
+  'lastLessonBySubSkill',
+  'questChecklist',
+  'portfolioProjects',
+  'assessmentResult',
+  'learningMemory',
+  'unlockedAchievementIds',
+  'claimedRewardMilestones',
+  'weeklyDays',
+  'skillsProgress',
+  'createdAt',
+  'updatedAt',
+]);
+
+function needsUserDocMigration(data: Record<string, unknown>, uid: string): boolean {
+  if (data.uid !== uid) return true;
+  if (typeof data.email !== 'string' || data.email.length > 200) return true;
+  if (!(data.createdAt instanceof Timestamp)) return true;
+  for (const key of REQUIRED_USER_DOC_KEYS) {
+    if (!(key in data)) return true;
+  }
+  for (const key of Object.keys(data)) {
+    if (!ALLOWED_USER_DOC_KEYS.has(key)) return true;
+  }
+  return false;
 }
 
 function sanitizeNumberMap(raw: unknown, maxEntries = 200, minVal = 0, maxVal = 100): Record<string, number> {
@@ -227,6 +312,68 @@ function sanitizeLearningMemory(raw: unknown): LearnerProfile['learningMemory'] 
   return clean;
 }
 
+function safePiDecimal(val: unknown, fallback = 0): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  const clamped = Math.max(0, Math.min(1000000, val));
+  return Math.round(clamped * 10000) / 10000;
+}
+
+function sanitizeWalletHistory(raw: unknown): NonNullable<LearnerProfile['walletHistory']> {
+  if (!Array.isArray(raw)) return [];
+  const validTypes = new Set(['deposit', 'withdraw', 'entry', 'subscription', 'refund']);
+  const validStatus = new Set(['completed', 'pending', 'cancelled']);
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .slice(0, 50)
+    .map((item) => {
+      const tx: NonNullable<LearnerProfile['walletHistory']>[number] = {
+        id: String(item.id || `wtx-${Date.now()}`).slice(0, 64),
+        type: (validTypes.has(String(item.type)) ? item.type : 'entry') as NonNullable<
+          LearnerProfile['walletHistory']
+        >[number]['type'],
+        amountPi: safePiDecimal(item.amountPi, 0),
+        status: (validStatus.has(String(item.status)) ? item.status : 'completed') as
+          | 'completed'
+          | 'pending'
+          | 'cancelled',
+        note: String(item.note || 'Test-Pi transaction').slice(0, 160),
+        createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 40),
+      };
+      if (typeof item.counterparty === 'string' && item.counterparty.trim()) {
+        tx.counterparty = item.counterparty.trim().slice(0, 128);
+      }
+      if (typeof item.paymentId === 'string' && item.paymentId.trim()) {
+        tx.paymentId = item.paymentId.trim().slice(0, 128);
+      }
+      if (typeof item.txid === 'string' && item.txid.trim()) {
+        tx.txid = item.txid.trim().slice(0, 160);
+      }
+      return tx;
+    });
+}
+
+function sanitizeSubscription(raw: unknown): LearnerProfile['subscription'] {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const s = raw as Record<string, unknown>;
+  const status =
+    s.status === 'active' || s.status === 'expired' || s.status === 'cancelled'
+      ? s.status
+      : 'active';
+  const paymentMethod = s.paymentMethod === 'pi_sdk' ? 'pi_sdk' : 'test_pi_wallet';
+  const clean: NonNullable<LearnerProfile['subscription']> = {
+    planId: 'pro_monthly',
+    status,
+    amountPi: safePiDecimal(s.amountPi, 5),
+    startedAt: String(s.startedAt || new Date().toISOString()).slice(0, 40),
+    expiresAt: String(s.expiresAt || new Date().toISOString()).slice(0, 40),
+    paymentMethod,
+  };
+  if (typeof s.lastPaymentId === 'string' && s.lastPaymentId.trim()) {
+    clean.lastPaymentId = s.lastPaymentId.trim().slice(0, 128);
+  }
+  return clean;
+}
+
 function mergeNumberMapsMax(a: Record<string, number>, b: Record<string, number>, maxEntries = 200): Record<string, number> {
   const merged: Record<string, number> = { ...a };
   for (const [k, v] of Object.entries(b)) {
@@ -326,7 +473,7 @@ export async function ensureFirestoreUserProfile(
         if (memUpdatedAt) mergedMemory.updatedAt = memUpdatedAt;
       }
 
-      return {
+      const mergedProfile: LearnerProfile = {
         ...profile,
         displayName:
           typeof data.displayName === 'string' && data.displayName.trim()
@@ -377,6 +524,32 @@ export async function ensureFirestoreUserProfile(
         tokenHistory: Array.isArray(data.tokenHistory) && data.tokenHistory.length >= (profile.tokenHistory?.length ?? 0)
           ? (data.tokenHistory as LearnerProfile['tokenHistory'])?.slice(0, 50)
           : (profile.tokenHistory ?? []),
+        testPiBalance: Math.max(
+          safePiDecimal(data.testPiBalance, 0),
+          safePiDecimal(profile.testPiBalance, 0)
+        ),
+        piWalletAddress:
+          profile.piWalletAddress ||
+          (typeof data.piWalletAddress === 'string' ? data.piWalletAddress.slice(0, 128) : ''),
+        walletHistory: (() => {
+          const cloudW = sanitizeWalletHistory(data.walletHistory);
+          const localW = sanitizeWalletHistory(profile.walletHistory);
+          const byId = new Map<string, (typeof cloudW)[number]>();
+          for (const item of [...localW, ...cloudW]) {
+            if (!byId.has(item.id)) byId.set(item.id, item);
+          }
+          return Array.from(byId.values()).slice(0, 50);
+        })(),
+        subscription: (() => {
+          const localSub = sanitizeSubscription(profile.subscription);
+          const cloudSub = sanitizeSubscription(data.subscription);
+          if (localSub && cloudSub) {
+            return Date.parse(localSub.expiresAt) >= Date.parse(cloudSub.expiresAt)
+              ? localSub
+              : cloudSub;
+          }
+          return localSub ?? cloudSub ?? null;
+        })(),
         streakDays: Math.max(typeof data.streakDays === 'number' ? data.streakDays : 0, profile.streakDays),
         repairedDaysCount: Math.max(
           typeof data.repairedDaysCount === 'number' ? data.repairedDaysCount : 0,
@@ -411,6 +584,14 @@ export async function ensureFirestoreUserProfile(
           ? (data.skillsProgress as LearnerProfile['skillsProgress']).slice(0, 40)
           : profile.skillsProgress,
       };
+
+      if (needsUserDocMigration(data, uid)) {
+        const freshPayload = buildFirestoreUserPayload(uid, mergedProfile, extra, true);
+        await deleteDoc(docRef);
+        await setDoc(docRef, freshPayload);
+      }
+
+      return mergedProfile;
     }
 
     const payload = buildFirestoreUserPayload(uid, profile, extra, true);
@@ -464,6 +645,10 @@ function buildFirestoreUserPayload(
       label: String(tx.label || '').slice(0, 120),
       createdAt: String(tx.createdAt || '').slice(0, 40),
     })),
+    testPiBalance: safePiDecimal(profile.testPiBalance, 0),
+    piWalletAddress: (profile.piWalletAddress || '').trim().slice(0, 128),
+    walletHistory: sanitizeWalletHistory(profile.walletHistory),
+    subscription: sanitizeSubscription(profile.subscription),
     streakDays: safeInt(profile.streakDays, 0, 0, 10000),
     repairedDaysCount: safeInt(profile.repairedDaysCount, 0, 0, 10000),
     lastDailyClaimDate: (profile.lastDailyClaimDate || '').slice(0, 20),
@@ -545,7 +730,7 @@ export async function syncLearnerProfileToFirestore(
     delete updateFields.email;
     await updateDoc(docRef, updateFields);
   } catch (error) {
-    // If doc doesn't exist yet, create cleanly
+    // If doc doesn't exist yet or uses an older legacy schema, migrate/create cleanly
     const code = (error as { code?: string })?.code ?? '';
     const msg = error instanceof Error ? error.message : String(error);
     if (
@@ -558,6 +743,26 @@ export async function syncLearnerProfileToFirestore(
         return;
       } catch (createErr) {
         handleFirestoreError(createErr, OperationType.CREATE, userPath);
+      }
+    }
+    if (
+      code === 'permission-denied' ||
+      msg.toLowerCase().includes('insufficient permissions')
+    ) {
+      try {
+        const snap = await getDocFromServer(docRef);
+        if (!snap.exists()) {
+          await setDoc(docRef, buildFirestoreUserPayload(uid, profile, extra, true));
+          return;
+        }
+        const existingData = snap.data() as Record<string, unknown>;
+        if (needsUserDocMigration(existingData, uid)) {
+          await deleteDoc(docRef);
+          await setDoc(docRef, buildFirestoreUserPayload(uid, profile, extra, true));
+          return;
+        }
+      } catch {
+        // Fall through to structured error reporting below
       }
     }
     handleFirestoreError(error, OperationType.UPDATE, userPath);

@@ -108,6 +108,7 @@ const SECTION_BACKDROPS: Record<SectionBackdropKey, SectionBackdropConfig> = {
 export function mapViewToSectionBackdrop(view: ViewRoute): SectionBackdropKey | null {
   switch (view) {
     case 'dashboard':
+    case 'wallet':
       return 'home';
     case 'assessment':
       return 'assessment';

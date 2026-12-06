@@ -27,7 +27,12 @@ export interface PiRewardedAdResult {
   reason?: string;
 }
 
-export type PiBenefitType = 'supporter_badge' | 'streak_shield' | 'pro_pass';
+export type PiBenefitType =
+  | 'supporter_badge'
+  | 'streak_shield'
+  | 'pro_pass'
+  | 'wallet_deposit'
+  | 'monthly_subscription';
 
 export interface PiPaymentResult {
   success: boolean;
@@ -107,10 +112,13 @@ interface PiAuthContextValue {
   error: string | null;
   isSandboxMode: boolean;
   piSdkAvailable: boolean;
+  piApiConfigured: boolean;
+  nativeFeatures: string[];
+  adsSupported: boolean;
   piNotifications: PiNotificationItem[];
   signIn: () => Promise<PiUser | null>;
   signOut: () => Promise<void>;
-  showRewardedAd: (purpose?: 'repair' | 'mining') => Promise<PiRewardedAdResult>;
+  showRewardedAd: (purpose?: 'repair' | 'mining' | 'wallet_bonus') => Promise<PiRewardedAdResult>;
   startPiPayment: (options: {
     amount: number;
     memo: string;
@@ -200,6 +208,8 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
   const [adBusy, setAdBusy] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [piApiConfigured, setPiApiConfigured] = useState<boolean>(false);
+  const [nativeFeatures, setNativeFeatures] = useState<string[]>([]);
   const [piSdkAvailable, setPiSdkAvailable] = useState<boolean>(
     () => typeof window !== 'undefined' && Boolean(window.Pi)
   );
@@ -284,12 +294,18 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
 
     const hydratePiSession = async () => {
       try {
-        const res = await fetch('/api/pi/session', {
+        const res = await fetch('/api/pi/status', {
           method: 'GET',
           credentials: 'include',
         });
         if (!res.ok || !active) return;
-        const payload = (await res.json()) as { user?: PiUser | null };
+        const payload = (await res.json()) as {
+          user?: PiUser | null;
+          piApiConfigured?: boolean;
+        };
+        if (active) {
+          setPiApiConfigured(Boolean(payload.piApiConfigured));
+        }
         if (active && payload.user?.uid && payload.user?.username) {
           setUser(payload.user);
           linkPiAccountHandle(payload.user.username);
@@ -301,8 +317,19 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
 
     void hydratePiSession();
     void loadPiSdk()
-      .then(() => {
-        if (active) setPiSdkAvailable(true);
+      .then(async (pi) => {
+        if (!active) return;
+        setPiSdkAvailable(true);
+        if (typeof pi.nativeFeaturesList === 'function') {
+          try {
+            const features = await pi.nativeFeaturesList();
+            if (active && Array.isArray(features)) {
+              setNativeFeatures(features);
+            }
+          } catch {
+            // Native features detection unavailable outside Pi Browser
+          }
+        }
       })
       .catch(() => {
         if (active) setPiSdkAvailable(false);
@@ -409,8 +436,11 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const showRewardedAd = useCallback(
-    async (purpose: 'repair' | 'mining' = 'repair'): Promise<PiRewardedAdResult> => {
+    async (
+      purpose: 'repair' | 'mining' | 'wallet_bonus' = 'repair'
+    ): Promise<PiRewardedAdResult> => {
       const isMining = purpose === 'mining';
+      const isWalletBonus = purpose === 'wallet_bonus';
       setAdBusy(true);
       try {
         const pi = await loadPiSdk();
@@ -418,12 +448,12 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
           return {
             rewarded: false,
             reason: translateTriOrMulti(preferredLanguage, {
-              en: 'Pi Ads requires opening SkillQuest inside Pi Browser.',
-              ar: 'يتطلب عرض إعلانات Pi فتح التطبيق داخل متصفح Pi Browser.',
-              fr: 'Pi Ads nécessite d’ouvrir SkillQuest dans Pi Browser.',
-              es: 'Pi Ads requiere abrir SkillQuest dentro de Pi Browser.',
-              de: 'Pi Ads erfordert das Öffnen in Pi Browser.',
-              tr: 'Pi Ads için uygulamayı Pi Browser içinde açmanız gerekir.',
+              en: 'Open SkillQuest inside Pi Browser to complete verification.',
+              ar: 'افتح التطبيق داخل متصفح Pi Browser لإتمام هذا الإجراء.',
+              fr: 'Ouvrez SkillQuest dans Pi Browser pour valider.',
+              es: 'Abre SkillQuest dentro de Pi Browser para validar.',
+              de: 'Öffne SkillQuest im Pi Browser, um fortzufahren.',
+              tr: 'Doğrulamayı tamamlamak için SkillQuest’i Pi Browser içinde açın.',
             }),
           };
         }
@@ -435,12 +465,12 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
             return {
               rewarded: false,
               reason: translateTriOrMulti(preferredLanguage, {
-                en: 'No rewarded Pi ad is currently available. Please try again in a moment.',
-                ar: 'لا يتوفر إعلان Pi حالياً، حاول مرة أخرى بعد قليل.',
-                fr: 'Aucune publicité Pi disponible pour le moment.',
-                es: 'No hay anuncios Pi disponibles ahora mismo.',
-                de: 'Derzeit ist keine Pi-Anzeige verfügbar.',
-                tr: 'Şu anda uygun Pi reklamı yok.',
+                en: 'Reward session is not available right now. Please try again shortly.',
+                ar: 'جلسة التحقق غير متاحة حالياً، حاول مرة أخرى بعد قليل.',
+                fr: 'Session temporairement indisponible, réessayez dans un instant.',
+                es: 'Sesión no disponible ahora mismo. Inténtalo en un momento.',
+                de: 'Sitzung derzeit nicht verfügbar. Bitte gleich erneut versuchen.',
+                tr: 'Şu anda uygun oturum yok. Lütfen biraz sonra tekrar deneyin.',
               }),
             };
           }
@@ -454,22 +484,22 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
               showRes.result === 'AD_CLOSED'
                 ? isMining
                   ? translateTriOrMulti(preferredLanguage, {
-                      en: 'Watch the full Pi ad to claim today’s SQT mining yield.',
-                      ar: 'يرجى إكمال مشاهدة إعلان Pi لاستلام عائد تعدين SQT اليومي.',
-                      fr: 'Regardez la publicité jusqu’au bout pour réclamer vos SQT minés.',
-                      es: 'Mira el anuncio completo para reclamar tu minado diario de SQT.',
-                      de: 'Sieh dir die Anzeige vollständig an, um dein tägliches SQT-Mining zu erhalten.',
-                      tr: 'Günlük SQT madenciliği ödülünü almak için reklamı sonuna kadar izleyin.',
+                      en: 'Complete the full session to claim your daily yield.',
+                      ar: 'يرجى إكمال الجلسة لاستلام المكافأة اليومية.',
+                      fr: 'Terminez la session complète pour réclamer la récompense.',
+                      es: 'Completa la sesión para reclamar tu recompensa diaria.',
+                      de: 'Schließe die Sitzung vollständig ab, um die Belohnung zu erhalten.',
+                      tr: 'Günlük ödülü almak için oturumu tamamlayın.',
                     })
                   : translateTriOrMulti(preferredLanguage, {
-                      en: 'Watch the full Pi ad to unlock the missed-day repair.',
-                      ar: 'يرجى إكمال مشاهدة إعلان Pi لإصلاح اليوم الفائت.',
-                      fr: 'Regardez la publicité jusqu’au bout pour réparer le jour manqué.',
-                      es: 'Mira el anuncio completo para reparar el día perdido.',
-                      de: 'Sieh dir die Anzeige vollständig an, um den Tag zu reparieren.',
-                      tr: 'Kaçırılan günü onarmak için reklamı sonuna kadar izleyin.',
+                      en: 'Complete the full session to repair the missed day.',
+                      ar: 'يرجى إكمال الجلسة لإصلاح اليوم الفائت.',
+                      fr: 'Terminez la session complète pour réparer le jour manqué.',
+                      es: 'Completa la sesión para reparar el día perdido.',
+                      de: 'Schließe die Sitzung ab, um den Tag zu retten.',
+                      tr: 'Kaçırılan günü onarmak için oturumu tamamlayın.',
                     })
-                : `Pi Ad status: ${showRes.result}`,
+                : `Session status: ${showRes.result}`,
           };
         }
 
@@ -487,31 +517,64 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
 
         pushPiNotification(
           translateTriOrMulti(preferredLanguage, {
-            en: isMining ? 'SQT Daily Mining Rewarded' : 'Pi Ad Reward Unlocked',
-            ar: isMining ? 'تم تأكيد مكافأة تعدين SQT' : 'تم تفعيل مكافأة إعلان Pi',
-            fr: isMining ? 'Minage SQT récompensé' : 'Récompense Pi Ad débloquée',
-            es: isMining ? 'Minado diario SQT recompensado' : 'Recompensa de anuncio Pi desbloqueada',
-            de: isMining ? 'Tägliches SQT-Mining bestätigt' : 'Pi-Anzeigenbelohnung freigeschaltet',
-            tr: isMining ? 'Günlük SQT Madenciliği Onaylandı' : 'Pi Reklam Ödülü Açıldı',
+            en: isWalletBonus
+              ? 'Wallet Bonus Credited'
+              : isMining
+                ? 'SQT Balance Credited'
+                : 'Streak Day Repaired',
+            ar: isWalletBonus
+              ? 'تمت إضافة مكافأة المحفظة'
+              : isMining
+                ? 'تم تأكيد مكافأة SQT'
+                : 'تم إصلاح اليوم الفائت بنجاح',
+            fr: isWalletBonus
+              ? 'Bonus Portefeuille crédité'
+              : isMining
+                ? 'Solde SQT crédité'
+                : 'Jour de série réparé',
+            es: isWalletBonus
+              ? 'Bono de Billetera acreditado'
+              : isMining
+                ? 'Saldo SQT acreditado'
+                : 'Día de racha reparado',
+            de: isWalletBonus
+              ? 'Wallet-Bonus gutgeschrieben'
+              : isMining
+                ? 'SQT-Guthaben bestätigt'
+                : 'Serientag wiederhergestellt',
+            tr: isWalletBonus
+              ? 'Cüzdan Bonusu Eklendi'
+              : isMining
+                ? 'SQT Bakiyesi Onaylandı'
+                : 'Seri Günü Onarıldı',
           }),
-          isMining
+          isWalletBonus
             ? translateTriOrMulti(preferredLanguage, {
-                en: 'Pi Ad verified! Your daily SQT mining yield has been credited.',
-                ar: 'تم التحقق من إعلان Pi وإضافة عائد تعدين SQT اليومي إلى رصيدك.',
-                fr: 'Publicité Pi vérifiée ! Vos SQT minés du jour ont été crédités.',
-                es: 'Anuncio Pi verificado. Tu minado diario de SQT ha sido acreditado.',
-                de: 'Pi-Anzeige bestätigt! Dein täglicher SQT-Ertrag wurde gutgeschrieben.',
-                tr: 'Pi Reklamı doğrulandı! Günlük SQT kazancın hesabına eklendi.',
+                en: 'Test-Pi bonus credited to your wallet.',
+                ar: 'تمت إضافة مكافأة Test-Pi إلى محفظتك.',
+                fr: 'Bonus Test-Pi crédité sur votre portefeuille.',
+                es: 'Bono Test-Pi acreditado en tu billetera.',
+                de: 'Test-Pi-Bonus gutgeschrieben.',
+                tr: 'Test-Pi bonusu cüzdanına eklendi.',
               })
-            : translateTriOrMulti(preferredLanguage, {
-                en: 'Your streak day repair has been credited.',
-                ar: 'تم إصلاح اليوم الفائت وإضافة مكافأة السلسلة.',
-                fr: 'Votre jour de série manqué a été réparé.',
-                es: 'Tu día de racha perdido ha sido reparado.',
-                de: 'Dein verpasster Tag wurde wiederhergestellt.',
-                tr: 'Kaçırılan seri günün başarıyla onarıldı.',
-              }),
-          isMining ? 'pi_reward' : 'streak'
+            : isMining
+              ? translateTriOrMulti(preferredLanguage, {
+                  en: 'Your SQT balance has been updated.',
+                  ar: 'تم تحديث رصيد SQT في محفظتك.',
+                  fr: 'Votre solde SQT a été mis à jour.',
+                  es: 'Tu saldo SQT ha sido actualizado.',
+                  de: 'Dein SQT-Bestand wurde aktualisiert.',
+                  tr: 'SQT bakiyen güncellendi.',
+                })
+              : translateTriOrMulti(preferredLanguage, {
+                  en: 'Your streak day repair has been credited.',
+                  ar: 'تم إصلاح اليوم الفائت وإضافة مكافأة السلسلة.',
+                  fr: 'Votre jour de série manqué a été réparé.',
+                  es: 'Tu día de racha perdido ha sido reparado.',
+                  de: 'Dein verpasster Tag wurde wiederhergestellt.',
+                  tr: 'Kaçırılan seri günün başarıyla onarıldı.',
+                }),
+          isMining || isWalletBonus ? 'pi_reward' : 'streak'
         );
 
         return { rewarded: true, adId: showRes.adId };
@@ -521,7 +584,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
         reason:
           err instanceof Error
             ? err.message
-            : 'Unable to load Pi Rewarded Ad outside Pi Browser.',
+            : 'Unable to verify reward session outside Pi Browser.',
       };
     } finally {
       setAdBusy(false);
@@ -673,6 +736,13 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     [preferredLanguage, pushPiNotification, signIn, user]
   );
 
+  const adsSupported = useMemo(
+    () =>
+      nativeFeatures.includes('ad_network') ||
+      (piSdkAvailable && typeof window !== 'undefined' && Boolean(window.Pi?.Ads)),
+    [nativeFeatures, piSdkAvailable]
+  );
+
   const value = useMemo<PiAuthContextValue>(
     () => ({
       user,
@@ -682,6 +752,9 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
       error,
       isSandboxMode: PI_SANDBOX_ENABLED,
       piSdkAvailable,
+      piApiConfigured,
+      nativeFeatures,
+      adsSupported,
       piNotifications,
       signIn,
       signOut,
@@ -697,6 +770,9 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
       paymentBusy,
       error,
       piSdkAvailable,
+      piApiConfigured,
+      nativeFeatures,
+      adsSupported,
       piNotifications,
       signIn,
       signOut,
@@ -720,23 +796,34 @@ export function usePiUser(): PiAuthContextValue {
 
 export function PiSignInButton() {
   const { user, busy, error, signIn, signOut } = usePiUser();
+  const { preferredLanguage } = useSkillQuest();
+
+  const labelConnect = translateTriOrMulti(preferredLanguage, {
+    en: 'Sign in with Pi',
+    ar: 'دخول Pi',
+    fr: 'Pi Network',
+    es: 'Entrar con Pi',
+    de: 'Pi-Login',
+    tr: 'Pi Giriş',
+  });
 
   return (
     <button
       type="button"
       onClick={() => void (user ? signOut() : signIn())}
       disabled={busy}
-      title={error ?? (user ? 'Sign out of Pi' : 'Sign in with Pi')}
-      className="sq-glass-btn min-h-[38px] px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs md:text-sm font-medium text-[#F3F4F6] whitespace-nowrap shrink-0 disabled:opacity-60"
+      title={error ?? (user ? `π @${user.username}` : labelConnect)}
+      className="min-h-[38px] px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 hover:bg-[#F59E0B]/20 text-xs md:text-sm font-semibold text-[#FDE68A] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
     >
+      <span className="font-display font-bold text-[#FBBF24]">π</span>
       {busy ? (
-        'Connecting…'
+        <span>…</span>
       ) : user ? (
-        `π @${user.username}`
+        <span className="font-mono-num">@{user.username}</span>
       ) : (
         <>
-          <span className="sm:hidden">π Pi</span>
-          <span className="hidden sm:inline">π Sign in with Pi</span>
+          <span className="sm:hidden">Pi</span>
+          <span className="hidden sm:inline">{labelConnect}</span>
         </>
       )}
     </button>
