@@ -137,6 +137,11 @@ const PiAuthContext = createContext<PiAuthContextValue | null>(null);
 
 function detectSandboxMode(): boolean {
   if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const sandboxParam = params.get('sandbox')?.toLowerCase();
+    if (sandboxParam === 'true') return true;
+    if (sandboxParam === 'false') return false;
+
     const referrer = (document.referrer || '').toLowerCase();
     const loc = window.location as Location & { ancestorOrigins?: DOMStringList };
     const ancestors = loc.ancestorOrigins ? Array.from(loc.ancestorOrigins).join(' ').toLowerCase() : '';
@@ -153,8 +158,52 @@ function detectSandboxMode(): boolean {
 
 const PI_SANDBOX_ENABLED = detectSandboxMode();
 const PI_NOTIF_STORAGE_KEY = 'skillquest_pi_notifications_v1';
+const PI_OAUTH_STATE_KEY = 'sq_pi_oauth_state_v1';
+const PI_OAUTH_RETURN_KEY = 'sq_pi_oauth_return_v1';
+const PI_OAUTH_CLIENT_ID = (
+  import.meta.env.VITE_PI_OAUTH_CLIENT_ID || 'bA4pH6uV7NrotsZNBbT4FOeXgRAs5M_A5-EQkecF29o'
+).trim();
 let sdkInitialized = false;
 let sdkLoadPromise: Promise<PiSdk> | null = null;
+
+function isPiBrowserOrSandboxHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = (navigator.userAgent || '').toLowerCase();
+  const referrer = (document.referrer || '').toLowerCase();
+  const loc = window.location as Location & { ancestorOrigins?: DOMStringList };
+  const ancestors = loc.ancestorOrigins ? Array.from(loc.ancestorOrigins).join(' ').toLowerCase() : '';
+  return (
+    ua.includes('pibrowser') ||
+    referrer.includes('minepi.com') ||
+    referrer.includes('pinet.com') ||
+    ancestors.includes('minepi.com') ||
+    ancestors.includes('pinet.com')
+  );
+}
+
+function generateOAuthState(): string {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function buildPiOAuthAuthorizeUrl(state: string): string {
+  const redirectUri = `${window.location.origin}/signin/callback`;
+  const params = new URLSearchParams({
+    response_type: 'token',
+    client_id: PI_OAUTH_CLIENT_ID,
+    redirect_uri: redirectUri,
+    scope: 'username',
+    state,
+  });
+  return `https://accounts.pinet.com/oauth/authorize?${params.toString()}`;
+}
 
 function ensurePiInitialized(pi: PiSdk): PiSdk {
   if (typeof window !== 'undefined' && window.__sqPiSdkInitialized) {
@@ -347,7 +396,139 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
 
+    const verifyPiAccessToken = async (accessToken: string): Promise<PiUser> => {
+      const verifyRes = await fetch('/api/pi/verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'SkillQuest',
+        },
+        body: JSON.stringify({ accessToken }),
+      });
+
+      const body = (await verifyRes.json().catch(() => ({}))) as Partial<PiUser> & {
+        error?: string;
+      };
+
+      if (!verifyRes.ok || !body.uid || !body.username) {
+        throw new Error(
+          body.error || `Server verification for Pi sign-in failed (HTTP ${verifyRes.status}).`
+        );
+      }
+
+      return {
+        uid: body.uid,
+        username: body.username,
+      };
+    };
+
+    const handleOAuthCallbackIfPresent = async (): Promise<boolean> => {
+      if (typeof window === 'undefined') return false;
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search);
+      const isCallbackPath = window.location.pathname.replace(/\/+$/, '') === '/signin/callback';
+      const accessToken = hashParams.get('access_token') || queryParams.get('access_token');
+      const oauthError = hashParams.get('error') || queryParams.get('error');
+      const oauthErrorDesc =
+        hashParams.get('error_description') || queryParams.get('error_description');
+      const returnedState = hashParams.get('state') || queryParams.get('state');
+
+      if (!isCallbackPath && !accessToken && !oauthError) {
+        return false;
+      }
+
+      let returnPath = '/';
+      let expectedState: string | null = null;
+      try {
+        expectedState = window.sessionStorage.getItem(PI_OAUTH_STATE_KEY);
+        const savedReturn = window.sessionStorage.getItem(PI_OAUTH_RETURN_KEY);
+        if (savedReturn && savedReturn.startsWith('/')) {
+          returnPath = savedReturn;
+        }
+        window.sessionStorage.removeItem(PI_OAUTH_STATE_KEY);
+        window.sessionStorage.removeItem(PI_OAUTH_RETURN_KEY);
+      } catch {
+        // Ignore storage restrictions
+      }
+
+      const cleanUrl = () => {
+        try {
+          window.history.replaceState({}, document.title, returnPath || '/');
+        } catch {
+          // Ignore history error
+        }
+      };
+
+      if (oauthError) {
+        cleanUrl();
+        const message = oauthErrorDesc || `Pi Sign-In cancelled (${oauthError}).`;
+        if (active) {
+          setError(message);
+          showToast('Pi Sign-In', message, 'info');
+        }
+        return true;
+      }
+
+      if (!accessToken) {
+        if (isCallbackPath) cleanUrl();
+        return false;
+      }
+
+      if (expectedState && returnedState !== expectedState) {
+        cleanUrl();
+        const message = 'Pi Sign-In state mismatch. Please try signing in again.';
+        if (active) {
+          setError(message);
+          showToast('Pi Sign-In', message, 'info');
+        }
+        return true;
+      }
+
+      cleanUrl();
+      if (active) setBusy(true);
+      try {
+        const verifiedUser = await verifyPiAccessToken(accessToken);
+        if (!active) return true;
+        setUser(verifiedUser);
+        linkPiAccountHandle(verifiedUser.username);
+        const title = translateTriOrMulti(preferredLanguage, {
+          en: 'Connected with Pi Network',
+          ar: 'تم الاتصال بشبكة Pi',
+          fr: 'Connecté avec Pi Network',
+          es: 'Conectado con Pi Network',
+          de: 'Mit Pi Network verbunden',
+          tr: 'Pi Network ile bağlanıldı',
+        });
+        showToast(title, `@${verifiedUser.username}`, 'success');
+        pushPiNotification(
+          title,
+          translateTriOrMulti(preferredLanguage, {
+            en: `Signed in via Pi Sign-In as @${verifiedUser.username}.`,
+            ar: `تم تسجيل الدخول عبر Pi Sign-In بالحساب @${verifiedUser.username}.`,
+            fr: `Connecté via Pi Sign-In en tant que @${verifiedUser.username}.`,
+            es: `Conectado mediante Pi Sign-In como @${verifiedUser.username}.`,
+            de: `Über Pi Sign-In als @${verifiedUser.username} angemeldet.`,
+            tr: `Pi Sign-In ile @${verifiedUser.username} olarak giriş yapıldı.`,
+          }),
+          'system'
+        );
+      } catch (err) {
+        if (active) {
+          const msg = err instanceof Error ? err.message : 'Pi Sign-In verification failed.';
+          setError(msg);
+          showToast('Pi Sign-In', msg, 'info');
+        }
+      } finally {
+        if (active) setBusy(false);
+      }
+      return true;
+    };
+
     const hydratePiSession = async () => {
+      const handledCallback = await handleOAuthCallbackIfPresent();
+      if (handledCallback || !active) return;
+
       try {
         const res = await fetch('/api/pi/status', {
           method: 'GET',
@@ -393,12 +574,49 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [linkPiAccountHandle]);
+  }, [linkPiAccountHandle, preferredLanguage, pushPiNotification, showToast]);
+
+  const startOAuthImplicitSignIn = useCallback((): boolean => {
+    if (typeof window === 'undefined' || !PI_OAUTH_CLIENT_ID) return false;
+    if (window.self !== window.top) {
+      const msg = translateTriOrMulti(preferredLanguage, {
+        en: 'Open the direct app URL or Pi Browser to complete Pi Sign-In.',
+        ar: 'افتح رابط التطبيق مباشرة أو داخل متصفح Pi لإتمام تسجيل الدخول بـ Pi.',
+        fr: 'Ouvrez l’URL directe ou Pi Browser pour terminer Pi Sign-In.',
+        es: 'Abre la URL directa o Pi Browser para completar Pi Sign-In.',
+        de: 'Öffne die direkte App-URL oder den Pi Browser für Pi Sign-In.',
+        tr: 'Pi Sign-In için doğrudan uygulama bağlantısını veya Pi Browser’ı açın.',
+      });
+      setError(msg);
+      showToast('Pi Sign-In', msg, 'info');
+      return false;
+    }
+
+    const state = generateOAuthState();
+    try {
+      window.sessionStorage.setItem(PI_OAUTH_STATE_KEY, state);
+      const currentRelative = `${window.location.pathname}${window.location.search}`;
+      window.sessionStorage.setItem(
+        PI_OAUTH_RETURN_KEY,
+        currentRelative && currentRelative !== '/signin/callback' ? currentRelative : '/'
+      );
+    } catch {
+      // Proceed even if sessionStorage is restricted
+    }
+
+    window.location.assign(buildPiOAuthAuthorizeUrl(state));
+    return true;
+  }, [preferredLanguage, showToast]);
 
   const signIn = useCallback(async (): Promise<PiUser | null> => {
     setBusy(true);
     setError(null);
     try {
+      if (!isPiBrowserOrSandboxHost()) {
+        startOAuthImplicitSignIn();
+        return null;
+      }
+
       const pi = await loadPiSdk();
       setPiSdkAvailable(true);
 
@@ -476,7 +694,14 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [handleIncompletePayment, linkPiAccountHandle, preferredLanguage, pushPiNotification, showToast]);
+  }, [
+    handleIncompletePayment,
+    linkPiAccountHandle,
+    preferredLanguage,
+    pushPiNotification,
+    showToast,
+    startOAuthImplicitSignIn,
+  ]);
 
   const signOut = useCallback(async () => {
     setBusy(true);

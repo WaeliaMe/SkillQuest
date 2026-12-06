@@ -34,6 +34,7 @@
           if (window.Pi && !window.__sqPiSdkInitialized) {
             var ref = (document.referrer || '').toLowerCase();
             var host = (window.location.hostname || '').toLowerCase();
+            var search = (window.location.search || '').toLowerCase();
             var ancestors = '';
             try {
               if (window.location.ancestorOrigins) {
@@ -44,11 +45,16 @@
               }
             } catch (e) {}
             var envSandbox = '%VITE_PI_SANDBOX%';
-            var isSandbox =
-              ref.indexOf('sandbox.minepi.com') !== -1 ||
-              ancestors.indexOf('sandbox.minepi.com') !== -1 ||
-              host.indexOf('sandbox') !== -1 ||
-              envSandbox !== 'false';
+            var explicitTrue = search.indexOf('sandbox=true') !== -1;
+            var explicitFalse = search.indexOf('sandbox=false') !== -1;
+            var isSandbox = explicitTrue
+              ? true
+              : explicitFalse
+                ? false
+                : ref.indexOf('sandbox.minepi.com') !== -1 ||
+                  ancestors.indexOf('sandbox.minepi.com') !== -1 ||
+                  host.indexOf('sandbox') !== -1 ||
+                  envSandbox !== 'false';
             window.Pi.init({ version: '2.0', sandbox: isSandbox });
             window.__sqPiSdkInitialized = true;
           }
