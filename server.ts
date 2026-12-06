@@ -23,7 +23,9 @@ const PI_COOKIE_NAME = 'sq_pi_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const SESSION_SECRET: Buffer = (() => {
-  const configured = process.env.SESSION_SECRET?.trim();
+  const configured =
+    process.env.SESSION_SECRET?.trim() ||
+    (process.env.PI_API_KEY?.trim() ? `sq-pi-session:${process.env.PI_API_KEY.trim()}` : '');
   if (configured && configured.length >= 16) {
     return crypto.createHash('sha256').update(configured).digest();
   }
@@ -71,8 +73,8 @@ function buildCspHeader(req: Request): string {
   const strictSandbox = process.env.PI_SANDBOX_STRICT_CSP === 'true' || isDirectLocalHost;
 
   const frameAncestors = strictSandbox
-    ? "'self' https://*.pinet.com https://*.minepi.com"
-    : "'self' https://*.pinet.com https://*.minepi.com https://aistudio.google.com";
+    ? "'self' https://sandbox.minepi.com https://minepi.com https://*.pinet.com https://*.minepi.com https://app-cdn.minepi.com"
+    : "'self' https://sandbox.minepi.com https://minepi.com https://*.pinet.com https://*.minepi.com https://app-cdn.minepi.com https://aistudio.google.com";
 
   const connectSources = [
     "'self'",
@@ -730,10 +732,17 @@ const TUTOR_EVALUATION_SCHEMA = {
   ],
 };
 
-async function startServer() {
+export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    const reqWithBodyFlag = req as Request & { _body?: boolean };
+    if (req.body !== undefined && !reqWithBodyFlag._body) {
+      reqWithBodyFlag._body = true;
+    }
+    next();
+  });
   app.use(express.json({ limit: '128kb' }));
 
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -2808,6 +2817,12 @@ async function startServer() {
     }
   );
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -2837,4 +2852,6 @@ async function startServer() {
   });
 }
 
-void startServer();
+if (!process.env.VERCEL && process.env.DISABLE_SERVER_LISTEN !== 'true') {
+  void startServer();
+}

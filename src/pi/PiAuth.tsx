@@ -134,10 +134,34 @@ interface PiAuthContextValue {
 
 const PiAuthContext = createContext<PiAuthContextValue | null>(null);
 
-const PI_SANDBOX_ENABLED = import.meta.env.VITE_PI_SANDBOX !== 'false';
+function detectSandboxMode(): boolean {
+  if (typeof window !== 'undefined') {
+    const referrer = (document.referrer || '').toLowerCase();
+    const loc = window.location as Location & { ancestorOrigins?: DOMStringList };
+    const ancestors = loc.ancestorOrigins ? Array.from(loc.ancestorOrigins).join(' ').toLowerCase() : '';
+    if (
+      referrer.includes('sandbox.minepi.com') ||
+      ancestors.includes('sandbox.minepi.com') ||
+      window.location.hostname.includes('sandbox')
+    ) {
+      return true;
+    }
+  }
+  return import.meta.env.VITE_PI_SANDBOX !== 'false';
+}
+
+const PI_SANDBOX_ENABLED = detectSandboxMode();
 const PI_NOTIF_STORAGE_KEY = 'skillquest_pi_notifications_v1';
 let sdkInitialized = false;
 let sdkLoadPromise: Promise<PiSdk> | null = null;
+
+function ensurePiInitialized(pi: PiSdk): PiSdk {
+  if (!sdkInitialized) {
+    pi.init({ version: '2.0', sandbox: detectSandboxMode() });
+    sdkInitialized = true;
+  }
+  return pi;
+}
 
 function loadPiSdk(): Promise<PiSdk> {
   if (typeof window === 'undefined') {
@@ -145,11 +169,7 @@ function loadPiSdk(): Promise<PiSdk> {
   }
 
   if (window.Pi) {
-    if (!sdkInitialized) {
-      window.Pi.init({ version: '2.0', sandbox: PI_SANDBOX_ENABLED });
-      sdkInitialized = true;
-    }
-    return Promise.resolve(window.Pi);
+    return Promise.resolve(ensurePiInitialized(window.Pi));
   }
 
   if (sdkLoadPromise) {
@@ -157,31 +177,62 @@ function loadPiSdk(): Promise<PiSdk> {
   }
 
   sdkLoadPromise = new Promise<PiSdk>((resolve, reject) => {
+    let settled = false;
+    let pollTimer: number | null = null;
+    let timeoutTimer: number | null = null;
+
+    const cleanup = () => {
+      if (pollTimer !== null) window.clearInterval(pollTimer);
+      if (timeoutTimer !== null) window.clearTimeout(timeoutTimer);
+    };
+
+    const succeed = (pi: PiSdk) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(ensurePiInitialized(pi));
+    };
+
+    const fail = (msg: string) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      sdkLoadPromise = null;
+      reject(new Error(msg));
+    };
+
+    const finalize = () => {
+      if (window.Pi) {
+        succeed(window.Pi);
+      } else {
+        fail('Pi SDK unavailable. Open SkillQuest inside Pi Browser or Pi Sandbox.');
+      }
+    };
+
+    // Poll briefly in case the preloaded <script defer> finished right before listeners attached
+    pollTimer = window.setInterval(() => {
+      if (window.Pi) {
+        succeed(window.Pi);
+      }
+    }, 100);
+
+    timeoutTimer = window.setTimeout(() => {
+      if (window.Pi) {
+        succeed(window.Pi);
+      } else {
+        fail('Could not load Pi SDK script.');
+      }
+    }, 8000);
+
     const existing = document.querySelector<HTMLScriptElement>(
       'script[src="https://sdk.minepi.com/pi-sdk.js"]'
     );
-
-    const finalize = () => {
-      if (!window.Pi) {
-        sdkLoadPromise = null;
-        reject(new Error('Pi SDK unavailable. Open SkillQuest inside Pi Browser or Pi Sandbox.'));
-        return;
-      }
-      if (!sdkInitialized) {
-        window.Pi.init({ version: '2.0', sandbox: PI_SANDBOX_ENABLED });
-        sdkInitialized = true;
-      }
-      resolve(window.Pi);
-    };
 
     if (existing) {
       existing.addEventListener('load', finalize, { once: true });
       existing.addEventListener(
         'error',
-        () => {
-          sdkLoadPromise = null;
-          reject(new Error('Could not load Pi SDK script.'));
-        },
+        () => fail('Could not load Pi SDK script.'),
         { once: true }
       );
       return;
@@ -191,10 +242,7 @@ function loadPiSdk(): Promise<PiSdk> {
     script.src = 'https://sdk.minepi.com/pi-sdk.js';
     script.async = true;
     script.onload = finalize;
-    script.onerror = () => {
-      sdkLoadPromise = null;
-      reject(new Error('Could not load Pi SDK script.'));
-    };
+    script.onerror = () => fail('Could not load Pi SDK script.');
     document.head.appendChild(script);
   });
 
