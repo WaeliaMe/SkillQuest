@@ -167,4 +167,15 @@ export const Wallet = createLucideIcon("wallet", [ [ "path", { d: "M19 7V4a1 1 0
 export const Wrench = createLucideIcon("wrench", [ [ "path", { d: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z", key: "1ngwbx" } ] ] as IconNodeElement[]);
 export const X = createLucideIcon("x", [ ["path", { d: "M18 6 6 18", key: "1bl5f8" }], ["path", { d: "m6 6 12 12", key: "d8bk6v" }] ] as IconNodeElement[]);
 export const XCircle = createLucideIcon("circle-x", [ ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["path", { d: "m15 9-6 6", key: "1uzhvr" }], ["path", { d: "m9 9 6 6", key: "z0biqf" }] ] as IconNodeElement[]);
+export const Fingerprint = createLucideIcon("fingerprint", [
+  ["path", { d: "M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4", key: "fp1" }],
+  ["path", { d: "M14 13.12c0 2.38 0 6.38-1 8.88", key: "fp2" }],
+  ["path", { d: "M17.29 21.02c.12-.6.43-2.3.5-3.02", key: "fp3" }],
+  ["path", { d: "M2 12a10 10 0 0 1 18-6", key: "fp4" }],
+  ["path", { d: "M2 16h.01", key: "fp5" }],
+  ["path", { d: "M21.8 16c.2-2 .131-5.354 0-6", key: "fp6" }],
+  ["path", { d: "M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2", key: "fp7" }],
+  ["path", { d: "M8.65 22c.21-.66.45-1.32.57-2", key: "fp8" }],
+  ["path", { d: "M9 6.8a6 6 0 0 1 9 5.2v2", key: "fp9" }],
+] as IconNodeElement[]);
 export const Zap = createLucideIcon("zap", [ [ "path", { d: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z", key: "1xq2db" } ] ] as IconNodeElement[]);

@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Fingerprint,
   Gift,
   Lock,
   PlusCircle,
@@ -12,6 +13,13 @@ import {
   Tv,
   Wallet,
 } from '@/src/components/ui/lucideIcons';
+import {
+  disableDeviceBiometric,
+  isDeviceBiometricAvailable,
+  isDeviceBiometricEnabled,
+  registerDeviceBiometric,
+  verifyDeviceBiometric,
+} from '../lib/biometrics';
 import { AISTUDIO_ASSET_PATHS } from '../components/ui/AssetKitPrimitives';
 import { SectionBackdrop } from '../components/ui/SectionBackdrop';
 import {
@@ -69,6 +77,19 @@ export function WalletPage() {
   );
   const [submittingWithdraw, setSubmittingWithdraw] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(() => isDeviceBiometricEnabled());
+  const [biometricBusy, setBiometricBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void isDeviceBiometricAvailable().then((supported) => {
+      if (active) setBiometricAvailable(supported);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setActiveTab(selectedWalletTab);
@@ -146,11 +167,91 @@ export function WalletPage() {
     setDepositNote('');
   };
 
+  const handleToggleBiometric = async () => {
+    setStatusFeedback(null);
+    if (biometricEnabled) {
+      disableDeviceBiometric();
+      setBiometricEnabled(false);
+      showToast(
+        t({
+          en: 'Biometric Lock Disabled',
+          ar: 'تم إيقاف قفل البصمة',
+          fr: 'Verrouillage biométrique désactivé',
+          es: 'Bloqueo biométrico desactivado',
+          de: 'Biometrische Sperre deaktiviert',
+          tr: 'Biyometrik Kilit Devre Dışı',
+        }),
+        '',
+        'info'
+      );
+      return;
+    }
+
+    setBiometricBusy(true);
+    try {
+      const accountLabel = piUser?.username || profile.handle || profile.displayName || 'pioneer';
+      const result = await registerDeviceBiometric(accountLabel);
+      if (!result.ok) {
+        setStatusFeedback(
+          result.error ||
+            t({
+              en: 'Biometric verification was not completed.',
+              ar: 'تعذر تفعيل التحقق بالبصمة على هذا الجهاز.',
+              fr: 'La biométrie n’a pas pu être activée.',
+              es: 'No se pudo activar la biometría.',
+              de: 'Biometrie konnte nicht aktiviert werden.',
+              tr: 'Biyometrik doğrulama etkinleştirilemedi.',
+            })
+        );
+        return;
+      }
+      setBiometricEnabled(true);
+      showToast(
+        t({
+          en: 'Biometrics Activated',
+          ar: 'تم تفعيل البصمة بنجاح',
+          fr: 'Biométrie activée',
+          es: 'Biometría activada',
+          de: 'Biometrie aktiviert',
+          tr: 'Biyometri Etkinleştirildi',
+        }),
+        t({
+          en: 'Fingerprint / Face ID will confirm withdrawals and wallet subscriptions.',
+          ar: 'سيتم تأكيد عمليات السحب والاشتراك ببصمة الجهاز.',
+          fr: 'Les retraits et abonnements seront confirmés par biométrie.',
+          es: 'Los retiros y suscripciones se confirmarán con biometría.',
+          de: 'Auszahlungen und Abos werden per Biometrie bestätigt.',
+          tr: 'Çekim ve abonelikler biyometri ile onaylanacaktır.',
+        }),
+        'success'
+      );
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusFeedback(null);
     setSubmittingWithdraw(true);
     try {
+      if (biometricEnabled) {
+        const bioRes = await verifyDeviceBiometric();
+        if (!bioRes.ok) {
+          setStatusFeedback(
+            bioRes.error ||
+              t({
+                en: 'Biometric verification failed.',
+                ar: 'فشل التحقق بالبصمة.',
+                fr: 'Échec de la vérification biométrique.',
+                es: 'Falló la verificación biométrica.',
+                de: 'Biometrische Prüfung fehlgeschlagen.',
+                tr: 'Biyometrik doğrulama başarısız.',
+              })
+          );
+          return;
+        }
+      }
       const parsed = Number(withdrawAmount);
       const ok = await withdrawTestPi(parsed, withdrawAddress, withdrawNote);
       if (ok) {
@@ -159,6 +260,28 @@ export function WalletPage() {
     } finally {
       setSubmittingWithdraw(false);
     }
+  };
+
+  const handleSubscribeFromWallet = async () => {
+    setStatusFeedback(null);
+    if (biometricEnabled) {
+      const bioRes = await verifyDeviceBiometric();
+      if (!bioRes.ok) {
+        setStatusFeedback(
+          bioRes.error ||
+            t({
+              en: 'Biometric verification failed.',
+              ar: 'فشل التحقق بالبصمة.',
+              fr: 'Échec de la vérification biométrique.',
+              es: 'Falló la verificación biométrica.',
+              de: 'Biometrische Prüfung fehlgeschlagen.',
+              tr: 'Biyometrik doğrulama başarısız.',
+            })
+        );
+        return;
+      }
+    }
+    activateMonthlySubscription('test_pi_wallet');
   };
 
   const handleSubscribeViaPiSdk = async () => {
@@ -286,6 +409,41 @@ export function WalletPage() {
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <PiSignInButton />
+            {biometricAvailable && (
+              <button
+                type="button"
+                disabled={biometricBusy}
+                onClick={() => void handleToggleBiometric()}
+                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors disabled:opacity-60 ${
+                  biometricEnabled
+                    ? 'border-[#B6F36A]/55 bg-[#B6F36A]/15 text-[#D9F99D]'
+                    : 'border-white/15 bg-[#0D1326]/90 hover:border-[#8B5CF6]/55 text-[#F3F4F6]'
+                }`}
+              >
+                <Fingerprint className="w-4 h-4 text-[#B6F36A]" aria-hidden="true" />
+                <span>
+                  {biometricBusy
+                    ? '…'
+                    : biometricEnabled
+                      ? t({
+                          en: 'Biometrics Active',
+                          ar: 'البصمة مفعّلة',
+                          fr: 'Biométrie active',
+                          es: 'Biometría activa',
+                          de: 'Biometrie aktiv',
+                          tr: 'Biyometri Etkin',
+                        })
+                      : t({
+                          en: 'Enable Biometrics',
+                          ar: 'تفعيل البصمة',
+                          fr: 'Activer biométrie',
+                          es: 'Activar biometría',
+                          de: 'Biometrie aktivieren',
+                          tr: 'Biyometriyi Etkinleştir',
+                        })}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDailyCheckInModalOpen(true)}
@@ -1085,7 +1243,7 @@ export function WalletPage() {
 
             <button
               type="button"
-              onClick={() => activateMonthlySubscription('test_pi_wallet')}
+              onClick={() => void handleSubscribeFromWallet()}
               className="w-full min-h-[44px] px-4 rounded-xl border border-[#B6F36A]/45 bg-[#B6F36A]/12 hover:bg-[#B6F36A]/22 text-xs sm:text-sm font-bold text-[#D9F99D] inline-flex items-center justify-center gap-2 transition-colors"
             >
               <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />

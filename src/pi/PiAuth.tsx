@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { auth } from '../lib/firebase';
 import { translateTriOrMulti } from '../lib/languages';
 import {
@@ -317,6 +317,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
   const [piSdkAvailable, setPiSdkAvailable] = useState<boolean>(
     () => typeof window !== 'undefined' && Boolean(window.Pi)
   );
+  const sdkPaymentsAuthenticatedRef = useRef<boolean>(false);
   const [piNotifications, setPiNotifications] = useState<PiNotificationItem[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -623,11 +624,13 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
       let authRes;
       try {
         authRes = await pi.authenticate(['username', 'payments'], handleIncompletePayment);
+        sdkPaymentsAuthenticatedRef.current = true;
       } catch (scopeErr) {
         const scopeMsg =
           scopeErr instanceof Error ? scopeErr.message.toLowerCase() : String(scopeErr || '').toLowerCase();
         if (scopeMsg.includes('payment') || scopeMsg.includes('scope')) {
           authRes = await pi.authenticate(['username'], handleIncompletePayment);
+          sdkPaymentsAuthenticatedRef.current = false;
         } else {
           throw scopeErr;
         }
@@ -716,6 +719,7 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore transient failure
     } finally {
+      sdkPaymentsAuthenticatedRef.current = false;
       setUser(null);
       setError(null);
       setBusy(false);
@@ -891,10 +895,20 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
     }): Promise<PiPaymentResult> => {
       setPaymentBusy(true);
       try {
-        const activeUser = user ?? (await signIn());
-        if (!activeUser) {
-          return { success: false, error: 'Sign in with Pi Network first.' };
+        if (!isPiBrowserOrSandboxHost()) {
+          return {
+            success: false,
+            error: translateTriOrMulti(preferredLanguage, {
+              en: 'Open SkillQuest inside Pi Browser or Pi Sandbox to approve Test-Pi payments with your Pi Wallet.',
+              ar: 'افتح التطبيق داخل متصفح Pi Browser أو Pi Sandbox لتأكيد الدفع عبر محفظة Pi والبصمة.',
+              fr: 'Ouvrez SkillQuest dans Pi Browser ou Pi Sandbox pour valider le paiement Test-Pi.',
+              es: 'Abre SkillQuest en Pi Browser o Pi Sandbox para aprobar pagos Test-Pi.',
+              de: 'Öffne SkillQuest im Pi Browser oder Pi Sandbox, um Test-Pi-Zahlungen zu bestätigen.',
+              tr: 'Test-Pi ödemelerini onaylamak için SkillQuest’i Pi Browser veya Pi Sandbox içinde açın.',
+            }),
+          };
         }
+
         const pi = await loadPiSdk();
         if (typeof pi.createPayment !== 'function') {
           return {
@@ -908,6 +922,44 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
               tr: 'Pi ödemeleri için Pi Browser gereklidir.',
             }),
           };
+        }
+
+        let activeUser = user;
+        if (!activeUser || !sdkPaymentsAuthenticatedRef.current) {
+          const authRes = await pi.authenticate(['username', 'payments'], handleIncompletePayment);
+          sdkPaymentsAuthenticatedRef.current = true;
+          if (!activeUser || authRes.accessToken) {
+            const verifyRes = await fetch('/api/pi/verify', {
+              method: 'POST',
+              credentials: 'include',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'SkillQuest',
+              },
+              body: JSON.stringify({ accessToken: authRes.accessToken }),
+            });
+            const verifiedBody = (await verifyRes.json().catch(() => ({}))) as Partial<PiUser> & {
+              error?: string;
+            };
+            if (!verifyRes.ok || !verifiedBody.uid || !verifiedBody.username) {
+              return {
+                success: false,
+                error:
+                  verifiedBody.error ||
+                  `Server verification for Pi payment failed (HTTP ${verifyRes.status}).`,
+              };
+            }
+            activeUser = {
+              uid: verifiedBody.uid,
+              username: verifiedBody.username,
+            };
+            setUser(activeUser);
+            linkPiAccountHandle(activeUser.username);
+          }
+        }
+
+        if (!activeUser) {
+          return { success: false, error: 'Sign in with Pi Network first.' };
         }
 
         return await new Promise<PiPaymentResult>((resolve) => {
@@ -927,71 +979,98 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
             },
             {
               onReadyForServerApproval: async (paymentId) => {
-                const fbUid = auth.currentUser?.uid;
-                if (fbUid && auth.currentUser?.emailVerified) {
-                  void createOrCompletePaymentInFirestore(fbUid, {
-                    paymentId,
-                    amountPi: amount,
-                    memo,
-                    status: 'pending',
-                    benefit,
-                  }).catch(() => {});
-                }
-                const approveRes = await fetch('/api/pi/payments/approve', {
-                  method: 'POST',
-                  credentials: 'include',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'SkillQuest',
-                  },
-                  body: JSON.stringify({ paymentId }),
-                });
-                if (!approveRes.ok) {
-                  const errBody = (await approveRes.json().catch(() => ({}))) as { error?: string };
-                  finish({
-                    success: false,
-                    paymentId,
-                    error: errBody.error || 'Server payment approval failed.',
-                  });
-                }
-              },
-              onReadyForServerCompletion: async (paymentId, txid) => {
-                const completeRes = await fetch('/api/pi/payments/complete', {
-                  method: 'POST',
-                  credentials: 'include',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'SkillQuest',
-                  },
-                  body: JSON.stringify({ paymentId, txid }),
-                });
-                const fbUid = auth.currentUser?.uid;
-                if (completeRes.ok) {
+                try {
+                  const fbUid = auth.currentUser?.uid;
                   if (fbUid && auth.currentUser?.emailVerified) {
                     void createOrCompletePaymentInFirestore(fbUid, {
                       paymentId,
                       amountPi: amount,
                       memo,
-                      status: 'completed',
-                      txid,
+                      status: 'pending',
                       benefit,
                     }).catch(() => {});
                   }
-                  pushPiNotification(
-                    'Pi Payment Completed',
-                    `${memo} (${amount} π)`,
-                    'pi_reward'
-                  );
-                  finish({ success: true, paymentId, txid });
-                } else {
-                  const errBody = (await completeRes.json().catch(() => ({}))) as {
-                    error?: string;
-                  };
+                  const approveRes = await fetch('/api/pi/payments/approve', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'X-Requested-With': 'SkillQuest',
+                    },
+                    body: JSON.stringify({ paymentId }),
+                  });
+                  if (!approveRes.ok) {
+                    const errBody = (await approveRes.json().catch(() => ({}))) as { error?: string };
+                    finish({
+                      success: false,
+                      paymentId,
+                      error:
+                        errBody.error ||
+                        `Server payment approval failed (HTTP ${approveRes.status}).`,
+                    });
+                  }
+                } catch (approveErr) {
+                  finish({
+                    success: false,
+                    paymentId,
+                    error:
+                      approveErr instanceof Error
+                        ? approveErr.message
+                        : 'Server payment approval network error.',
+                  });
+                }
+              },
+              onReadyForServerCompletion: async (paymentId, txid) => {
+                try {
+                  const completeRes = await fetch('/api/pi/payments/complete', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'X-Requested-With': 'SkillQuest',
+                    },
+                    body: JSON.stringify({ paymentId, txid }),
+                  });
+                  const fbUid = auth.currentUser?.uid;
+                  if (completeRes.ok) {
+                    if (fbUid && auth.currentUser?.emailVerified) {
+                      void createOrCompletePaymentInFirestore(fbUid, {
+                        paymentId,
+                        amountPi: amount,
+                        memo,
+                        status: 'completed',
+                        txid,
+                        benefit,
+                      }).catch(() => {});
+                    }
+                    pushPiNotification(
+                      'Pi Payment Completed',
+                      `${memo} (${amount} π)`,
+                      'pi_reward'
+                    );
+                    finish({ success: true, paymentId, txid });
+                  } else {
+                    const errBody = (await completeRes.json().catch(() => ({}))) as {
+                      error?: string;
+                    };
+                    finish({
+                      success: false,
+                      paymentId,
+                      txid,
+                      error:
+                        errBody.error ||
+                        `Server payment completion failed (HTTP ${completeRes.status}).`,
+                    });
+                  }
+                } catch (completeErr) {
                   finish({
                     success: false,
                     paymentId,
                     txid,
-                    error: errBody.error || 'Server payment completion failed.',
+                    error:
+                      completeErr instanceof Error
+                        ? completeErr.message
+                        : 'Server payment completion network error.',
                   });
                 }
               },
@@ -1017,11 +1096,19 @@ export function PiAuthProvider({ children }: { children: React.ReactNode }) {
             }
           );
         });
+      } catch (err) {
+        return {
+          success: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Pi payment could not be initiated.',
+        };
       } finally {
         setPaymentBusy(false);
       }
     },
-    [preferredLanguage, pushPiNotification, signIn, user]
+    [handleIncompletePayment, linkPiAccountHandle, preferredLanguage, pushPiNotification, user]
   );
 
   const adsSupported = useMemo(
